@@ -1,5 +1,5 @@
 /*
- * Tokens do Régua (docs/design/proposta-regua.md). Único arquivo com cores literais:
+ * Tokens do Cota (antes Régua; docs/design/proposta-regua.md). Único arquivo com cores literais:
  * `src/styles/noHardcodedColors.test.ts` falha se aparecer hex/rgb fora daqui
  * (exceção documentada: cores de bancos em `shared/lib/bankColors.ts`).
  *
@@ -10,17 +10,17 @@
  */
 :root,
 [data-theme='light'] {
-  --canvas: #eceef3;
+  --canvas: #f1f2f4;
   --surface: #ffffff;
-  --surface-2: #f3f4f8;
-  --ink: #151a2d;
-  --ink-2: #454c63;
-  --ink-3: #5e6680;
+  --surface-2: #f4f5f7;
+  --ink: #12151b;
+  --ink-2: #3f4652;
+  --ink-3: #4a515e;
   --line: #8a91a6;
   --line-strong: #7f879d;
-  --divider: #d5d9e3;
-  --brand: #24316e;
-  --brand-soft: #e2e6f6;
+  --divider: #e1e4e8;
+  --brand: #12151b;
+  --brand-soft: #e4e6ea;
   --on-brand: #ffffff;
   --ok: #0d683c;
   --ok-bg: #dcf0e4;
@@ -32,11 +32,35 @@
   --over-bg: #fadeda;
   --over-fill: #c9372b;
   --track: #8a91a6;
-  --focus: #24316e;
+  --focus: #2b54d6;
   --scrim: rgba(21, 26, 45, 0.46);
   --shadow-1: 0 1px 2px rgba(21, 26, 45, 0.08);
   --shadow-2: 0 -8px 32px rgba(21, 26, 45, 0.18);
   --frame: #1b2036;
+
+  /* Cota: o herói assume a cor do estado; o texto acompanha. */
+  --hero-ok-bg: #0f4a35;
+  --hero-ok-ink: #ffffff;
+  --hero-ok-chip-bg: #d8f5e5;
+  --hero-ok-chip-ink: #0c5a3a;
+  --hero-ok-fill: #8ee0b4;
+  --hero-warn-bg: #f5b841;
+  --hero-warn-ink: #1c1503;
+  --hero-warn-chip-bg: #1c1503;
+  --hero-warn-chip-ink: #ffd77a;
+  --hero-warn-fill: #1c1503;
+  --hero-over-bg: #b3261e;
+  --hero-over-ink: #ffffff;
+  --hero-over-chip-bg: #ffffff;
+  --hero-over-chip-ink: #9a1f18;
+  --hero-over-fill: #ffffff;
+  --hero-veil-light: rgba(255, 255, 255, 0.16);
+  --hero-veil-dark: rgba(28, 21, 3, 0.1);
+  /* Mapa do mês: barra por dia, acima da cota e dias que ainda não chegaram. */
+  --bar: #5b6372;
+  --bar-over: #d2362a;
+  --bar-empty: #e3e6ea;
+  --bar-line: #12151b;
 
   /* Gráfico "Por categoria" (Chart.js lê estes valores em tempo de execução). */
   --chart-1: #24316e;
@@ -64,9 +88,9 @@
   --line: #5f6783;
   --divider: #2c324a;
   --line-strong: #6b7390;
-  --brand: #b3bff8;
+  --brand: #eef0f8;
   --brand-soft: #262d4d;
-  --on-brand: #11162c;
+  --on-brand: #12151b;
   --ok: #7bdca5;
   --ok-bg: #11301f;
   --ok-fill: #3fae74;
@@ -81,6 +105,14 @@
   --scrim: rgba(4, 6, 14, 0.62);
   --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-2: 0 -8px 32px rgba(0, 0, 0, 0.55);
+
+  --hero-ok-bg: #0f4a35;
+  --hero-warn-bg: #e9ad3a;
+  --hero-over-bg: #a3241c;
+  --bar: #9ca4bc;
+  --bar-over: #f06a5c;
+  --bar-empty: #2c324a;
+  --bar-line: #eef0f8;
 
   --chart-1: #b3bff8;
   --chart-2: #3fae74;

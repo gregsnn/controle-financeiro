@@ -87,3 +87,49 @@
   font-size: var(--t-14);
   font-weight: 500;
 }
+
+/* Cabeçalho do dia: total contra a cota planejada, barra e aviso quando passou. */
+.sec.day {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+.sec.day .tot {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.sec.day .tot .of {
+  font-weight: 400;
+  color: var(--ink-2);
+}
+
+.sec.day.above .tot {
+  color: var(--over);
+}
+
+.day-bar {
+  flex: 1 0 100%;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--bar-empty);
+  overflow: hidden;
+}
+
+.day-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--bar);
+}
+
+.sec.day.above .day-bar span {
+  background: var(--bar-over);
+}
+
+.day-warn {
+  flex: 1 0 100%;
+  font-size: var(--t-14);
+  font-weight: 600;
+  color: var(--over);
+}

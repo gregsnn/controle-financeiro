@@ -11,6 +11,7 @@ import {
   type OpenCycle,
   type ProjectedCardBill,
 } from '../selectors/cardCycle';
+import { selectDailySpend } from '../selectors/dailySpend';
 import { selectMonthMargin } from '../selectors/monthMargin';
 import type { StoreState } from './financeStore';
 
@@ -133,6 +134,14 @@ const monthMargin = memoizeByRefs((view: MonthView, viewMonth: string, today: st
 /** Margem do mês visualizado (Hoje, impacto da captura e menu lateral). */
 export const selectViewMonthMargin = (state: StoreState) =>
   monthMargin(selectMonthView(state), state.viewMonth, state.today);
+
+const dailySpend = memoizeByRefs((view: MonthView, viewMonth: string) =>
+  selectDailySpend(view, viewMonth)
+);
+
+/** Gasto variável por dia do mês visualizado (Mapa do mês e Lançamentos). */
+export const selectViewMonthDailySpend = (state: StoreState) =>
+  dailySpend(selectMonthView(state), state.viewMonth);
 
 const cardProjections = memoizeByRefs(
   (

@@ -16,7 +16,7 @@ interface SideNavProps {
 /** Menu lateral do desktop: marca, mês, destinos e o resumo do ritmo. */
 export function SideNav({ current, onNavigate }: SideNavProps) {
   const margin = useFinanceSelector(selectViewMonthMargin);
-  const showPerDay = margin.Q !== null && margin.tense === 'current';
+  const showToday = margin.leftToday !== null && margin.S >= 0;
   // Mesmos rótulos do herói de Hoje para mês futuro (previsão) e passado (sobrou/faltou).
   const chipLabel =
     margin.reason === 'noRevenue'
@@ -42,9 +42,11 @@ export function SideNav({ current, onNavigate }: SideNavProps) {
           <>
             <p className="pace-label">{margin.S < 0 ? t('side.overBy') : t('side.leftover')}</p>
             <p className="pace-value">{formatBRL(margin.S)}</p>
-            {showPerDay ? (
+            {showToday && margin.leftToday !== null ? (
               <p className="pace-note num">
-                {t('side.perDay', { amount: formatBRL(margin.Q), last: margin.D })}
+                {margin.leftToday >= 0
+                  ? t('side.today', { amount: formatBRL(margin.leftToday) })
+                  : t('side.todayOver', { amount: formatBRL(-margin.leftToday) })}
               </p>
             ) : null}
           </>

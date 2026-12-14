@@ -65,6 +65,15 @@ export interface MonthMargin {
   r: number | null;
   /** Plano diário original (`L / D`) quando há Livre. */
   perDayPlan: number | null;
+  /** Variáveis com data de hoje (só no mês corrente). */
+  Vday: number;
+  /**
+   * Cota de hoje: o que sobrava ao começar o dia dividido pelos dias restantes,
+   * `max(S + Vday, 0) / dr`. `null` fora do mês corrente ou sem Livre.
+   */
+  cota: number | null;
+  /** Quanto da cota de hoje ainda cabe: `cota − Vday` (negativo quando passou). */
+  leftToday: number | null;
 }
 
 export interface MonthMarginInput {
@@ -80,6 +89,21 @@ const sumCents = <T>(items: readonly T[], pick: (item: T) => unknown) =>
   items.reduce((total, item) => total + cents(pick(item)), 0);
 const reais = (value: number) => value / 100;
 
+/** Totais do mês em centavos: tudo de que a margem depende. */
+interface MarginTotals {
+  tense: MarginTense;
+  D: number;
+  d: number;
+  dr: number;
+  R: number;
+  Rrec: number;
+  F: number;
+  P: number;
+  V: number;
+  Vtoday: number;
+  Vday: number;
+}
+
 function tenseOf(monthKey: string, today: string): MarginTense {
   const current = today.slice(0, 7);
   if (monthKey < current) return 'past';
@@ -88,7 +112,6 @@ function tenseOf(monthKey: string, today: string): MarginTense {
 }
 
 export function selectMonthMargin({ monthView, monthKey, today }: MonthMarginInput): MonthMargin {
-  const T = MARGIN_THRESHOLDS;
   const tense = tenseOf(monthKey, today);
   const D = daysInMonth(monthKey);
   const d = tense === 'current' ? Number(today.slice(8, 10)) : tense === 'past' ? D : 0;
@@ -111,6 +134,30 @@ export function selectMonthMargin({ monthView, monthKey, today }: MonthMarginInp
       : tense === 'past'
         ? V
         : 0;
+  const Vday =
+    tense === 'current'
+      ? sumCents(
+          monthView.variableExpenses.filter((item) => item.date === today),
+          (item) => item.amount
+        )
+      : 0;
+  return computeMargin({ tense, D, d, dr, R, Rrec, F, P, V, Vtoday, Vday });
+}
+
+function computeMargin({
+  tense,
+  D,
+  d,
+  dr,
+  R,
+  Rrec,
+  F,
+  P,
+  V,
+  Vtoday,
+  Vday,
+}: MarginTotals): MonthMargin {
+  const T = MARGIN_THRESHOLDS;
   const L = R - F - P;
   const S = L - V;
   const E =
@@ -124,6 +171,7 @@ export function selectMonthMargin({ monthView, monthKey, today }: MonthMarginInp
   let reason: MarginReason = 'normal';
   let r: number | null = null;
   let Q: number | null = null;
+  let cota: number | null = null;
 
   if (R <= 0) {
     status = 'neutral';
@@ -140,6 +188,7 @@ export function selectMonthMargin({ monthView, monthKey, today }: MonthMarginInp
   } else {
     r = E > 0 ? Vtoday / E : 0;
     Q = Math.max(S, 0) / dr;
+    cota = Math.max(S + Vday, 0) / dr;
     if (S < 0 || r > T.paceWarn) status = 'over';
     else if (r > T.paceOk || (S < T.lowSlackRatio * L && dr > T.lowSlackMinDays)) status = 'warn';
     else status = 'ok';
@@ -165,5 +214,30 @@ export function selectMonthMargin({ monthView, monthKey, today }: MonthMarginInp
     E: reais(E),
     r,
     perDayPlan: L > 0 ? Math.round(L / D) / 100 : null,
+    Vday: reais(Vday),
+    cota: cota === null ? null : Math.round(cota) / 100,
+    leftToday: cota === null ? null : (Math.round(cota) - Vday) / 100,
   };
+}
+
+/**
+ * A margem se um gasto variável de `amount` reais entrasse hoje: base do impacto ao vivo
+ * do "Anotar gasto", antes de salvar. Fora do mês corrente o gasto só pesa na sobra.
+ */
+export function simulateSpend(margin: MonthMargin, amount: number): MonthMargin {
+  const add = cents(amount);
+  const current = margin.tense === 'current';
+  return computeMargin({
+    tense: margin.tense,
+    D: margin.D,
+    d: margin.d,
+    dr: margin.dr,
+    R: cents(margin.R),
+    Rrec: cents(margin.Rrec),
+    F: cents(margin.F),
+    P: cents(margin.P),
+    V: cents(margin.V) + add,
+    Vtoday: cents(margin.Vtoday) + (current || margin.tense === 'past' ? add : 0),
+    Vday: cents(margin.Vday) + (current ? add : 0),
+  });
 }

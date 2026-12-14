@@ -30,6 +30,8 @@ export const expensesPtBR = {
   'entries.empty': 'Nenhum gasto em {month} ainda. Anote o primeiro na barra abaixo.',
   'entries.emptyDesktop': 'Nenhum gasto em {month} ainda. Anote o primeiro na barra acima.',
   'entries.today': 'Hoje, {date}',
+  'entries.ofPlan': ' de {plan}',
+  'entries.abovePlan': 'Passou {amount} da cota do dia',
   'entries.yesterday': 'Ontem, {date}',
   'entries.edit': 'Editar',
   'entries.delete': 'Excluir',

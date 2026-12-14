@@ -111,43 +111,61 @@ export function PaceHero({ margin, monthKey, onAddRevenue, onOpenCommitments }: 
 
   const overspent = margin.S < 0;
   const daysLeft = margin.dr > 1 ? t('hero.daysLeft', { days: margin.dr - 1 }) : t('hero.lastDay');
+  const diff = margin.Vtoday - margin.E;
+  const chipNote =
+    margin.status === 'ok'
+      ? t('hero.chipBelow', { amount: formatBRL(Math.max(-diff, 0)) })
+      : diff > 0
+        ? t('hero.chipAbove', { amount: formatBRL(diff) })
+        : null;
+  const cota = margin.cota ?? 0;
+  const leftToday = margin.leftToday ?? 0;
+  const todayOver = !overspent && leftToday < 0;
+  const todayPct = cota > 0 ? Math.min(100, Math.max(0, (margin.Vday / cota) * 100)) : 100;
+  const plan = margin.perDayPlan;
+  const cotaNote =
+    plan === null || Math.abs(cota - plan) < 0.01
+      ? t('hero.cotaSame', { cota: formatBRL(cota), last: margin.D })
+      : cota > plan
+        ? t('hero.cotaUp', { plan: formatBRL(plan), cota: formatBRL(cota) })
+        : t('hero.cotaDown', { plan: formatBRL(plan), cota: formatBRL(cota) });
 
   return (
-    <section className={`hero ${margin.status}`} aria-label={t('screen.title')}>
-      <PaceChip status={margin.status} />
-      <h2 className="lbl">{overspent ? t('hero.overLabel') : t('hero.leftoverLabel')}</h2>
-      <Amount value={margin.S} tone={overspent ? 'over' : undefined} />
+    <section className={`hero cota ${margin.status}`} aria-label={t('screen.title')}>
+      <div className="hero-state">
+        <PaceChip status={margin.status} />
+        {chipNote ? <span className="hero-note">{chipNote}</span> : null}
+      </div>
+      <h2 className="lbl">
+        {overspent
+          ? t('hero.overLabel')
+          : todayOver
+            ? t('hero.todayOverLabel')
+            : t('hero.todayLabel')}
+      </h2>
+      <Amount value={overspent ? margin.S : leftToday} />
       <p className="say">
         {overspent ? (
           <>
-            <RichText text={t('hero.over', { amount: formatBRL(margin.S) })} />
+            <RichText
+              text={t('hero.overSpent', {
+                spent: formatBRL(margin.V),
+                free: formatBRL(margin.L),
+              })}
+            />
             <span className="aside">{daysLeft}</span>
           </>
         ) : (
-          <>
-            <RichText text={t('hero.perDay', { perDay: formatBRL(margin.Q), last: margin.D })} />
-            {margin.status === 'warn' && margin.perDayPlan !== null ? (
-              <span className="aside">
-                {t('hero.plan', { plan: formatBRL(margin.perDayPlan) })}
-              </span>
-            ) : null}
-            {margin.status === 'over' ? (
-              <span className="aside">
-                {t('hero.paceOver', { diff: formatBRL(margin.Vtoday - margin.E) })}
-              </span>
-            ) : null}
-          </>
+          <RichText
+            text={t('hero.cotaLine', { cota: formatBRL(cota), spent: formatBRL(margin.Vday) })}
+          />
         )}
         {toReceive}
       </p>
-      <Ruler
-        V={margin.Vtoday}
-        L={margin.L}
-        E={margin.E}
-        day={margin.d}
-        D={margin.D}
-        status={margin.status}
-      />
+      <div className="hero-today" aria-hidden="true">
+        <span style={{ width: `${overspent ? 100 : todayPct}%` }} />
+      </div>
+      <p className="hero-foot">{overspent ? t('hero.overAdvice') : <RichText text={cotaNote} />}</p>
     </section>
   );
 }

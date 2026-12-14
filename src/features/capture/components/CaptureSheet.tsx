@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import { useFinanceStore } from '../../../shared/state/hooks';
+import { useFinanceSelector, useFinanceStore } from '../../../shared/state/hooks';
+import { selectToday, selectViewMonthMargin } from '../../../shared/state/selectors';
 import { ModalShell } from '../../../shared/ui/modals';
 import { executeCaptureDraft } from '../engine/executor';
 import { recordCaptureMetric } from '../engine/metrics';
@@ -11,6 +12,7 @@ import { useCaptureWiring } from '../hooks/useCaptureWiring';
 import { t } from '../i18n';
 import { CaptureForm } from './CaptureForm';
 import { CaptureImpact, impactAnnouncement } from './CaptureImpact';
+import { CaptureLive, liveImpact } from './CaptureLive';
 import { CaptureReviewModal } from './CaptureReviewModal';
 import {
   buildImpact,
@@ -55,6 +57,9 @@ export function CaptureSheet({ open, onClose, photoRequest = 0 }: CaptureSheetPr
   const preview = draft ? buildCapturePreview(draft) : null;
   const rows = draft ? buildParsedRows(draft, captureContext) : [];
   const canSave = Boolean(preview?.canExecute && draft && draft.warnings.length === 0);
+  const margin = useFinanceSelector(selectViewMonthMargin);
+  const today = useFinanceSelector(selectToday);
+  const live = liveImpact(draft, margin, today);
 
   useEffect(() => {
     if (photoRequest > 0) fileRef.current?.click();
@@ -211,6 +216,7 @@ export function CaptureSheet({ open, onClose, photoRequest = 0 }: CaptureSheetPr
             rows={rows}
             canSave={canSave}
             repeatText={repeatText}
+            live={live ? <CaptureLive before={live.before} after={live.after} /> : null}
             onTextChange={(value) => {
               setText(value);
               setError(null);

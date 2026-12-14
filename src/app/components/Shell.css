@@ -79,9 +79,10 @@
   align-items: stretch;
   height: 52px;
   margin: 10px var(--s-4) 2px;
-  border: 1.5px solid var(--brand);
-  border-radius: var(--r-md);
-  background: var(--surface);
+  border: 0;
+  border-radius: 14px;
+  background: var(--brand);
+  color: var(--on-brand);
   overflow: hidden;
 }
 
@@ -99,15 +100,19 @@
 .capture .ph {
   flex: 1;
   min-width: 0;
-  color: var(--ink-2);
+  color: var(--on-brand);
   font-size: var(--t-16);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+.capture .ph .ex {
+  opacity: 0.78;
+}
+
 .capture .ph b {
-  color: var(--ink);
+  color: var(--on-brand);
   font-weight: 600;
   margin-right: 6px;
 }
@@ -115,8 +120,8 @@
 .capture kbd {
   font-family: var(--font);
   font-size: var(--t-12);
-  color: var(--ink-2);
-  border: 1px solid var(--line-strong);
+  color: var(--on-brand);
+  border: 1px solid var(--on-brand);
   border-radius: 4px;
   padding: 1px 6px;
 }
@@ -126,12 +131,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--brand);
-  border-left: 1px solid var(--divider);
+  color: var(--on-brand);
+  border-left: 1px solid var(--hero-veil-light);
   border-radius: 0;
 }
 
 .capture :focus-visible {
+  outline-color: var(--on-brand);
   outline-offset: -4px;
 }
 
