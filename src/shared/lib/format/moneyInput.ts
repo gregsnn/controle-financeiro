@@ -23,20 +23,21 @@ export function applyMoneyMask(raw: unknown): string {
   return moneyInputFormatter.format(parsed);
 }
 
-function caretAfterDigitCount(value: string, digitCount: number) {
-  if (digitCount <= 0) {
-    const firstDigitIndex = value.search(/\d/);
-    return firstDigitIndex >= 0 ? firstDigitIndex : value.length;
-  }
+/**
+ * A máscara de centavos cresce da direita para a esquerda (zeros à esquerda somem,
+ * separadores mudam), então só a contagem de dígitos à direita do cursor é estável.
+ */
+function caretBeforeTrailingDigits(value: string, trailingDigits: number) {
+  if (trailingDigits <= 0) return value.length;
 
   let seenDigits = 0;
-  for (let index = 0; index < value.length; index += 1) {
+  for (let index = value.length - 1; index >= 0; index -= 1) {
     if (/\d/.test(value[index])) {
       seenDigits += 1;
-      if (seenDigits === digitCount) return index + 1;
+      if (seenDigits === trailingDigits) return index;
     }
   }
-  return value.length;
+  return value.search(/\d/) >= 0 ? value.search(/\d/) : 0;
 }
 
 function restoreInputCaret(input: HTMLInputElement, caret: number) {
@@ -49,9 +50,9 @@ function restoreInputCaret(input: HTMLInputElement, caret: number) {
 export function applyMoneyMaskPreservingCaret(input: HTMLInputElement): string {
   const rawValue = input.value;
   const selectionStart = input.selectionStart ?? rawValue.length;
-  const digitsBeforeCaret = rawValue.slice(0, selectionStart).replace(/\D/g, '').length;
+  const digitsAfterCaret = rawValue.slice(selectionStart).replace(/\D/g, '').length;
   const masked = applyMoneyMask(rawValue);
-  const nextCaret = caretAfterDigitCount(masked, digitsBeforeCaret);
+  const nextCaret = caretBeforeTrailingDigits(masked, digitsAfterCaret);
 
   restoreInputCaret(input, nextCaret);
   return masked;
