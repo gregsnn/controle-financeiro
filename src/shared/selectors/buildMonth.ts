@@ -94,7 +94,9 @@ export function buildMonthView(state: BuildMonthParams, monthDate: Date | null =
     // Check all conditions in one pass
     if (item.active === false) continue;
     if (item.recurring === false) {
+      // Avulso: só no mês de início, e "Encerrar" (endMonth antes dele) o remove.
       if (item.startMonth !== currentMonthKey) continue;
+      if (item.endMonth && currentMonthKey > item.endMonth) continue;
     } else if (!isMonthInRange(currentMonthKey, item.startMonth, item.endMonth)) {
       continue;
     }
@@ -137,7 +139,9 @@ export function buildMonthView(state: BuildMonthParams, monthDate: Date | null =
     // Check all conditions in one pass
     if (item.active === false) continue;
     if (item.recurring === false) {
+      // Avulso: só no mês de início, e "Encerrar" (endMonth antes dele) o remove.
       if (item.startMonth !== currentMonthKey) continue;
+      if (item.endMonth && currentMonthKey > item.endMonth) continue;
     } else if (!isMonthInRange(currentMonthKey, item.startMonth, item.endMonth)) {
       continue;
     }

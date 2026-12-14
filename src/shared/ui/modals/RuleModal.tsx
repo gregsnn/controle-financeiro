@@ -7,6 +7,8 @@ interface RuleModalProps {
   onClose: () => void;
   onSubmit: (e: FormEvent<HTMLFormElement>) => void;
   submitLabel: string;
+  /** Pendência do último envio recusado. */
+  error?: string | null;
   children: ReactNode;
 }
 
@@ -16,12 +18,16 @@ export function RuleModal({
   onClose,
   onSubmit,
   submitLabel,
+  error = null,
   children,
 }: RuleModalProps) {
   return (
     <ModalShell open={open} title={title} onClose={onClose}>
-      <form className="modal-form" onSubmit={onSubmit}>
+      <form className="modal-form" onSubmit={onSubmit} noValidate>
         {children}
+        <p className="form-error" role="alert">
+          {error ?? ''}
+        </p>
         <div className="factions">
           <button className="btn-save" type="submit">
             {submitLabel}

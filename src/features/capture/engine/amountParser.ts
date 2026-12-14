@@ -4,7 +4,11 @@ import { tokenizeCaptureText } from './tokenizer';
 export interface ParsedAmount {
   amount: number;
   raw: string;
+  /** "-50": estorno/crédito não é gasto; a captura recusa em vez de gravar 50 positivo. */
+  negative?: boolean;
 }
+
+const isNegativeToken = (raw: string) => /^[-−–]\s*(?:r\$\s*)?\d/i.test(raw);
 
 function parseNumericValue(raw: string): number | null {
   const cleaned = raw.replace(/[^\d,.]/g, '');
@@ -97,7 +101,9 @@ export function parseAmount(input: string): ParsedAmount | null {
     const amount = parseNumericValue(token.raw);
     if (amount !== null) {
       const multiplier = next === 'mil' ? 1000 : 1;
-      return { amount: amount * multiplier, raw: token.raw };
+      return isNegativeToken(token.raw)
+        ? { amount: amount * multiplier, raw: token.raw, negative: true }
+        : { amount: amount * multiplier, raw: token.raw };
     }
   }
 

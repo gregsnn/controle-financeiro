@@ -14,6 +14,7 @@ const base: MonthMargin = {
   P: 730,
   L: 5494.2,
   V: 2184.2,
+  Vtoday: 2184.2,
   S: 3310,
   D: 31,
   d: 14,
@@ -55,6 +56,7 @@ describe('PaceHero', () => {
     const { container } = renderHero({
       status: 'warn',
       V: 3974.2,
+      Vtoday: 3974.2,
       S: 1520,
       Q: 126.67,
       E: 3544.65,
@@ -71,6 +73,7 @@ describe('PaceHero', () => {
     const { container } = renderHero({
       status: 'over',
       V: 5806.7,
+      Vtoday: 5806.7,
       S: -312.5,
       Q: 0,
       E: 4785.27,
@@ -102,7 +105,7 @@ describe('PaceHero', () => {
   });
 
   it('estourou pelo ritmo com sobra: mantém o R$/dia e avisa quanto passou do esperado', () => {
-    renderHero({ status: 'over', V: 3200, E: 2481.25, S: 2294.2, Q: 127.46 });
+    renderHero({ status: 'over', V: 3200, Vtoday: 3200, E: 2481.25, S: 2294.2, Q: 127.46 });
     expect(screen.getByText('Estourou')).toBeInTheDocument();
     expect(screen.getByText('Sobra até o fim do mês')).toBeInTheDocument();
     expect(
@@ -135,7 +138,7 @@ describe('PaceHero', () => {
   it('mês futuro: previsão neutra com o Livre por dia', () => {
     renderHero({ tense: 'future', status: 'neutral', Q: 177.23, d: 0, dr: 31, r: null });
     expect(screen.getByText('Previsão')).toBeInTheDocument();
-    expect(screen.getByText('Livre previsto para dezembro')).toBeInTheDocument();
+    expect(screen.getByText('Sobra prevista para dezembro')).toBeInTheDocument();
     expect(screen.getByText(/se nada mudar/)).toHaveTextContent('Dá R$ 177,23 por dia');
   });
 

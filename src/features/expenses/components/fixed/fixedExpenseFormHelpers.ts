@@ -15,6 +15,13 @@ type FixedExpensePayload = {
   category: string;
 };
 
+/** Dia de vencimento entre 1 e 31; fora disso a fixa sumiria da fatura do cartão. */
+function toDueDay(value: string): number | null {
+  if (!value) return null;
+  const day = Math.round(Number(value));
+  return Number.isFinite(day) ? Math.min(31, Math.max(1, day)) : null;
+}
+
 function isSpecialPaymentMethod(value: string) {
   return ALLOWED_PAYMENT_METHODS.includes(value as (typeof ALLOWED_PAYMENT_METHODS)[number]);
 }
@@ -47,7 +54,7 @@ const fixedExpenseFormHelpers = createFormHelpers<
     category: item.category || 'outro',
   }),
   buildPayload: (currentForm, cards) => {
-    const amount = parseMoneyInput(currentForm.amount);
+    const amount = parseMoneyInput(currentForm.amount, { allowZero: false });
     if (amount === null) return null;
 
     const selectedCard = cards.find((card) => card.id === currentForm.paymentMethod);
@@ -58,7 +65,7 @@ const fixedExpenseFormHelpers = createFormHelpers<
     return {
       name: currentForm.name,
       amount,
-      dueDay: currentForm.dueDay ? Number(currentForm.dueDay) : null,
+      dueDay: toDueDay(currentForm.dueDay),
       startMonth: currentForm.startMonth,
       paymentMethod: selectedCard || legacyCard ? 'cartao' : currentForm.paymentMethod,
       card: selectedCard

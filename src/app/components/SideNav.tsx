@@ -17,6 +17,17 @@ interface SideNavProps {
 export function SideNav({ current, onNavigate }: SideNavProps) {
   const margin = useFinanceSelector(selectViewMonthMargin);
   const showPerDay = margin.Q !== null && margin.tense === 'current';
+  // Mesmos rótulos do herói de Hoje para mês futuro (previsão) e passado (sobrou/faltou).
+  const chipLabel =
+    margin.reason === 'noRevenue'
+      ? undefined
+      : margin.tense === 'future'
+        ? t('side.forecast')
+        : margin.tense === 'past'
+          ? margin.S >= 0
+            ? t('side.pastOk')
+            : t('side.pastOver')
+          : undefined;
 
   return (
     <aside className="side">
@@ -24,7 +35,7 @@ export function SideNav({ current, onNavigate }: SideNavProps) {
       <MonthStepper className="month-boxed" />
       <SideLinks current={current} onNavigate={onNavigate} />
       <div className={`pace ${margin.status}`}>
-        <PaceChip status={margin.status} />
+        <PaceChip status={margin.status} label={chipLabel} />
         {margin.reason === 'noRevenue' ? (
           <p className="pace-note">{t('side.noRevenue')}</p>
         ) : (

@@ -14,6 +14,7 @@ const before: MonthMargin = {
   P: 730,
   L: 5494.2,
   V: 2184.2,
+  Vtoday: 2184.2,
   S: 3310,
   D: 31,
   d: 14,
@@ -68,7 +69,7 @@ describe('CaptureImpact', () => {
 
   it('avisa quando o estado do mês piora, com quanto passou do esperado', () => {
     renderImpact(
-      { status: 'warn', V: 2580, E: 2481.25, S: 2914.2, Q: 161.9, r: 1.04 },
+      { status: 'warn', V: 2580, Vtoday: 2580, E: 2481.25, S: 2914.2, Q: 161.9, r: 1.04 },
       { note: undefined, saved: 'Jantar, R$ 180,00 no Pix' }
     );
 
@@ -78,7 +79,7 @@ describe('CaptureImpact', () => {
   });
 
   it('mês estourado: "Passou" em vez de "Sobram" e sem valor por dia', () => {
-    renderImpact({ status: 'over', V: 5800, S: -305.8, Q: 0, r: 2.3 });
+    renderImpact({ status: 'over', V: 5800, Vtoday: 5800, S: -305.8, Q: 0, r: 2.3 });
 
     expect(screen.getByText(/^Passou R\$\s305,80 do Livre$/)).toBeInTheDocument();
     expect(screen.getByText('no mês')).toBeInTheDocument();

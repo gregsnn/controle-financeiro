@@ -127,6 +127,7 @@ export function CommitmentList<TItem extends { id: string; name: string }, TForm
         labels={labels.modal}
         onClose={crud.closeModal}
         onSubmit={crud.submit}
+        error={crud.error}
       >
         {renderForm(crud.form, crud.setForm)}
       </EntityFormModal>

@@ -11,6 +11,23 @@ interface ModalShellProps {
   children: ReactNode;
 }
 
+/** Janela em que um toque logo depois de mexer no diálogo não conta como "fora dele". */
+const GHOST_TAP_MS = 400;
+let lastModalActivity = 0;
+
+/**
+ * Houve toque dentro de um diálogo, ou um diálogo fechou, há menos de `GHOST_TAP_MS`?
+ * O segundo toque de um duplo toque cai no que ficou embaixo (o fundo de um diálogo que
+ * encolheu, a barra "Anotar gasto" sob o botão do sheet que fechou) e não deve agir.
+ */
+export function isGhostTap(now = Date.now()) {
+  return now - lastModalActivity < GHOST_TAP_MS;
+}
+
+const markModalActivity = () => {
+  lastModalActivity = Date.now();
+};
+
 const FOCUSABLE =
   'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
 
@@ -81,6 +98,7 @@ export function ModalShell({
     });
 
     return () => {
+      markModalActivity();
       window.removeEventListener('keydown', handleKeyDown);
       restore.forEach((undo) => undo());
       if (opener && document.contains(opener)) opener.focus();
@@ -91,13 +109,21 @@ export function ModalShell({
 
   return (
     <div className="modal-bg">
-      <div className="modal-fg" onClick={onClose} aria-hidden="true"></div>
+      <div
+        className="modal-fg"
+        onClick={() => {
+          if (!isGhostTap()) onClose();
+        }}
+        aria-hidden="true"
+      ></div>
       <div
         className="modal-box"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         ref={boxRef}
+        onPointerDown={markModalActivity}
+        onClick={markModalActivity}
       >
         <h2 className={hideTitle ? 'sr-only' : 'modal-title'} id={titleId}>
           {title}

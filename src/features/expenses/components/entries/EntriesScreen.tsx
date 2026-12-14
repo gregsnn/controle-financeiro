@@ -18,10 +18,16 @@ import {
   selectViewMonthMargin,
 } from '../../../../shared/state/selectors';
 import { EntityFormModal } from '../../../../shared/ui/crud/EntityFormModal';
+import {
+  FORM_MESSAGES,
+  firstPending,
+  hasText,
+  isPositiveMoney,
+} from '../../../../shared/ui/crud/formValidation';
 import { useEntityCrud } from '../../../../shared/ui/crud/useEntityCrud';
 import { useIsDesktop } from '../../../../shared/ui/hooks/useMediaQuery';
 import { ExpandableRow } from '../../../../shared/ui/list/ExpandableRow';
-import { Toast, toastId, type ToastMessage } from '../../../../shared/ui/Toast';
+import { showToast } from '../../../../shared/ui/Toast';
 import { t } from '../../i18n';
 import { VariableExpenseForm } from '../variable/VariableExpenseForm';
 import {
@@ -62,7 +68,6 @@ export function EntriesScreen() {
   const isDesktop = useIsDesktop();
   const [openId, setOpenId] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
-  const [toast, setToast] = useState<ToastMessage | null>(null);
 
   const cardNames = useMemo(
     () => Object.fromEntries(cards.map((card) => [card.id, normalizeCardName(card.name)])),
@@ -83,7 +88,12 @@ export function EntriesScreen() {
     emptyForm: newForm,
     toForm: variableExpenseToForm,
     fromForm: (form) => buildVariableExpensePayload(form, monthKey),
-    validate: (form) => form.name.trim() !== '',
+    validate: (form) =>
+      firstPending([
+        [hasText(form.name), FORM_MESSAGES.description],
+        [isPositiveMoney(form.amount), FORM_MESSAGES.amount],
+        [form.date === '' || /^\d{4}-\d{2}-\d{2}$/.test(form.date), FORM_MESSAGES.date],
+      ]),
     onSaved: saveVariableExpensePreferences,
   });
 
@@ -110,8 +120,7 @@ export function EntriesScreen() {
     remove('variableExpenses', item.id);
     setConfirmId(null);
     setOpenId(null);
-    setToast({
-      id: toastId(),
+    showToast({
       text: t('entries.deleted'),
       action: { label: t('entries.undo'), onClick: () => restore('variableExpenses', item) },
     });
@@ -217,10 +226,10 @@ export function EntriesScreen() {
         labels={MODAL_LABELS}
         onClose={crud.closeModal}
         onSubmit={crud.submit}
+        error={crud.error}
       >
         <VariableExpenseForm form={crud.form} setForm={crud.setForm} cards={cards} />
       </EntityFormModal>
-      <Toast message={toast} onDismiss={() => setToast(null)} />
     </div>
   );
 }

@@ -10,6 +10,13 @@ import {
 } from '../../../shared/state/selectors';
 import { useMonthOverridesActions } from '../../../shared/state/useMonthOverridesActions';
 import { CommitmentList } from '../../../shared/ui/crud/CommitmentList';
+import {
+  FORM_MESSAGES,
+  firstPending,
+  hasText,
+  isOptionalDay,
+  isPositiveMoney,
+} from '../../../shared/ui/crud/formValidation';
 import { MonthAmountField } from '../../../shared/ui/crud/MonthAmountField';
 import { PaidStatus } from '../../../shared/ui/crud/PaidStatus';
 import { t } from '../i18n';
@@ -72,7 +79,13 @@ export function RevenueCommitments({ autoCreate = false }: { autoCreate?: boolea
       emptyForm={() => createRevenueEmptyForm(monthKey)}
       toForm={(item) => createRevenueEditForm(item, monthKey)}
       fromForm={(form) => buildRevenuePayload(form, monthKey)}
-      validate={(form) => !!(form.name.trim() && form.amount !== '')}
+      validate={(form) =>
+        firstPending([
+          [hasText(form.name), FORM_MESSAGES.name],
+          [isPositiveMoney(form.amount), FORM_MESSAGES.amount],
+          [isOptionalDay(form.paymentDay), FORM_MESSAGES.day],
+        ])
+      }
       renderForm={(form, setForm) => <RevenueForm form={form} setForm={setForm} />}
       renderRow={(item) => ({
         tile: item.paymentDay ?? 1,

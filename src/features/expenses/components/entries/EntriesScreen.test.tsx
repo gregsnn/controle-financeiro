@@ -2,6 +2,7 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { card, TODAY, variable } from '../../../../test/fixtures';
 import { renderWithStore } from '../../../../test/renderWithStore';
+import { ToastHost } from '../../../../shared/ui/Toast';
 import { EntriesScreen } from './EntriesScreen';
 
 const data = {
@@ -43,7 +44,13 @@ describe('EntriesScreen', () => {
   });
 
   it('excluir pede confirmação na linha e oferece Desfazer', async () => {
-    const { store } = await renderWithStore(<EntriesScreen />, { now: TODAY, data });
+    const { store } = await renderWithStore(
+      <>
+        <EntriesScreen />
+        <ToastHost />
+      </>,
+      { now: TODAY, data }
+    );
 
     const row = screen.getByRole('button', { name: /Uber/ });
     expect(row).toHaveAttribute('aria-expanded', 'false');

@@ -79,6 +79,9 @@ export function FixedExpenseForm({ form, setForm, cards }: FixedExpenseFormProps
         <Input
           label="Dia de vencimento"
           type="number"
+          min="1"
+          max="31"
+          step="1"
           value={form.dueDay}
           onChange={(e: ChangeEvent<HTMLInputElement>) =>
             setForm((prev) => ({ ...prev, dueDay: e.target.value }))

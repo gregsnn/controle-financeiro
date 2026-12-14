@@ -34,7 +34,7 @@ const revenueFormHelpers = createFormHelpers<
     recurring: item.recurring !== false,
   }),
   buildPayload: (currentForm, currentMonthKey) => {
-    const amount = parseMoneyInput(currentForm.amount);
+    const amount = parseMoneyInput(currentForm.amount, { allowZero: false });
     if (amount === null) return null;
     const paymentDay = currentForm.paymentDay ? Number(currentForm.paymentDay) : null;
 

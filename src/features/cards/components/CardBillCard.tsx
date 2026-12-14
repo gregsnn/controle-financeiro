@@ -15,10 +15,16 @@ import { ClosingDayPrompt } from './ClosingDayPrompt';
 
 interface CardBillCardProps {
   projection: CardProjection;
+  /** Hoje de verdade: "fecha em N dias" e o progresso do ciclo contam a partir dele. */
   today: string;
+  /** Mês visto: decide se o vencimento precisa dizer o mês. */
+  viewMonth: string;
   paid: boolean;
+  /** Fatura fechada no mês (se houver) já paga. */
+  closedPaid: boolean;
   deleteReason?: string;
   onTogglePaid: (paid: boolean) => void;
+  onToggleClosedPaid: (paid: boolean) => void;
   onSaveClosingDay: (day: number) => void;
   onSetManual: (amount: number | null) => void;
   onEdit: () => void;
@@ -45,22 +51,25 @@ function closesWhen(closingDate: string, today: string) {
 export function CardBillCard({
   projection,
   today,
+  viewMonth,
   paid,
+  closedPaid,
   deleteReason,
   onTogglePaid,
+  onToggleClosedPaid,
   onSaveClosingDay,
   onSetManual,
   onEdit,
   onDelete,
 }: CardBillCardProps) {
-  const { card, cycle, bill } = projection;
+  const { card, cycle, bill, closed } = projection;
   const name = normalizeCardName(card.name);
   const [manualInput, setManualInput] = useState(
     formatMoneyInput(bill.manual, { hideNonPositive: true })
   );
   const cycleLength = dayDiff(cycle.start, cycle.end) + 1;
   const elapsed = Math.min(cycleLength, Math.max(0, dayDiff(cycle.start, today) + 1));
-  const dueSameMonth = cycle.dueDate?.slice(0, 7) === today.slice(0, 7);
+  const dueSameMonth = cycle.dueDate?.slice(0, 7) === viewMonth;
   const missing = bill.manual !== null ? bill.manual - bill.launched : 0;
   const headingId = `card-${card.id}`;
 
@@ -96,6 +105,40 @@ export function CardBillCard({
         <p className="cap ccard-month">
           {t('bill.cycleMonth', { month: formatMonthName(cycle.start.slice(0, 7)) })}
         </p>
+      ) : null}
+      {closed ? (
+        <section
+          className="ccard-closed"
+          aria-label={t('closed.title', { date: formatDayMonth(closed.cycle.end) })}
+        >
+          <p className="cap">
+            {t('closed.title', { date: formatDayMonth(closed.cycle.end) })}
+            {closed.cycle.dueDate
+              ? `, ${t('closed.due', { date: formatDayMonth(closed.cycle.dueDate) })}`
+              : ''}
+            : <span className="num">{formatBRL(closed.bill.manual ?? closed.bill.launched)}</span>
+          </p>
+          <PaidStatus
+            paid={closedPaid}
+            paidLabel={t('bill.paid')}
+            todoLabel={t('bill.markPaid')}
+            name={`${name}, ${t('closed.title', { date: formatDayMonth(closed.cycle.end) })}`}
+            onChange={onToggleClosedPaid}
+          />
+          {closed.bill.items.length > 0 ? (
+            <details className="ccard-more">
+              <summary>{t('closed.items')}</summary>
+              <ul className="ccard-items">
+                {closed.bill.items.map((item) => (
+                  <li key={`${item.kind}-${item.id}`}>
+                    <span>{item.name}</span>
+                    <span className="num">{formatBRL(item.amount)}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+        </section>
       ) : null}
       {bill.manual !== null ? (
         <p className="cap num">
@@ -169,7 +212,11 @@ export function CardBillCard({
             autoComplete="off"
             value={manualInput}
             onChange={(event) => setManualInput(applyMoneyMaskPreservingCaret(event.target))}
-            onBlur={() => onSetManual(parseMoneyInput(manualInput, { allowZero: false }))}
+            onBlur={() => {
+              // Só grava se o valor mudou: sair do campo sem editar não cria fatura.
+              const next = parseMoneyInput(manualInput, { allowZero: false });
+              if (next !== bill.manual) onSetManual(next);
+            }}
           />
         </label>
         <div className="ccard-edit">

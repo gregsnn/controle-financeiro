@@ -13,6 +13,11 @@ export function sentenceCase(value: string): string {
   return lower.charAt(0).toUpperCase() + lower.slice(1);
 }
 
+/** Só a primeira letra em maiúscula, o resto como veio ("padaria" → "Padaria", "FH6" fica). */
+export function capitalizeFirst(value: string): string {
+  return value.charAt(0).toLocaleUpperCase('pt-BR') + value.slice(1);
+}
+
 interface PaymentLike {
   paymentMethod?: string;
   card?: string | null;

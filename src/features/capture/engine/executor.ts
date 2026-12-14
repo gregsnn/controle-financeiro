@@ -1,5 +1,15 @@
-import type { CaptureDraft } from './types';
+import type { CaptureDraft, CaptureFields, CaptureIntent } from './types';
 import type { CardBillItem } from '../../../shared/domain/types';
+import { capitalizeFirst } from '../../../shared/lib/format/labels';
+
+/**
+ * Forma de pagamento quando a frase não diz: cartão se há cartão; fixa (conta do mês)
+ * em boleto; o resto em Pix. Usada pelo sheet, pela conferência e pela gravação.
+ */
+export function defaultPaymentMethod(intent: CaptureIntent | string, fields: CaptureFields) {
+  if (fields.card) return 'cartao';
+  return intent === 'fixedExpense' ? 'boleto' : 'pix';
+}
 
 export interface CaptureExecutorActions {
   addVariableExpense: (payload: Record<string, unknown>) => void | Promise<void>;
@@ -27,13 +37,25 @@ function amountFrom(draft: CaptureDraft) {
   return Number(draft.fields.amount || 0);
 }
 
+/** Grava o nome como o sheet mostra ("padaria" → "Padaria"). */
 function descriptionFrom(draft: CaptureDraft) {
-  return String(draft.fields.description || '').trim();
+  const description = String(draft.fields.description || '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return capitalizeFirst(description);
 }
 
 function dateFrom(draft: CaptureDraft, currentMonthKey: string) {
   return String(draft.fields.date || `${currentMonthKey}-01`);
 }
+
+const isRealDate = (date: string) => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!match) return false;
+  const [year, month, day] = match.slice(1).map(Number);
+  const parsed = new Date(year, month - 1, day);
+  return parsed.getMonth() === month - 1 && parsed.getDate() === day;
+};
 
 function monthFrom(draft: CaptureDraft, currentMonthKey: string) {
   const monthKey = dateFrom(draft, currentMonthKey).slice(0, 7);
@@ -77,6 +99,14 @@ function assertExecutable(draft: CaptureDraft): CaptureExecutionResult | null {
   if (draft.missingFields.length > 0) {
     return { executed: false, reason: `missing:${draft.missingFields.join(',')}` };
   }
+  // Última barreira: nunca gravar 2026-02-31 (vindo de um cupom ou de uma edição).
+  if (
+    (draft.intent === 'variableExpense' || draft.intent === 'installment') &&
+    draft.fields.date &&
+    !isRealDate(String(draft.fields.date))
+  ) {
+    return { executed: false, reason: 'missing:day' };
+  }
   return null;
 }
 
@@ -99,7 +129,7 @@ export async function executeCaptureDraft(
       date,
       monthKey: date.slice(0, 7),
       category: draft.fields.category || 'outro',
-      paymentMethod: draft.fields.paymentMethod || (draft.fields.card ? 'cartao' : 'pix'),
+      paymentMethod: draft.fields.paymentMethod || defaultPaymentMethod(draft.intent, draft.fields),
       card: draft.fields.card || null,
       paid: draft.fields.card ? false : true,
       notes: draft.fields.notes || '',
@@ -113,7 +143,7 @@ export async function executeCaptureDraft(
       amount,
       dueDay: Number(draft.fields.day),
       startMonth: context.currentMonthKey,
-      paymentMethod: draft.fields.paymentMethod || (draft.fields.card ? 'cartao' : 'boleto'),
+      paymentMethod: draft.fields.paymentMethod || defaultPaymentMethod(draft.intent, draft.fields),
       card: draft.fields.card || null,
       category: draft.fields.category || 'outro',
       notes: draft.fields.notes || '',

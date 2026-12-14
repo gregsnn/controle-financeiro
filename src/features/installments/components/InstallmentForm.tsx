@@ -1,4 +1,5 @@
 import type { ChangeEvent, Dispatch, SetStateAction } from 'react';
+import { DEFAULT_CARD_ID } from '../../../shared/domain/constants';
 import type { CardBillItem } from '../../../shared/domain/types';
 import { normalizeCardName } from '../../../shared/lib/i18n';
 import { applyMoneyMaskPreservingCaret } from '../../../shared/lib/format/moneyInput';
@@ -21,11 +22,16 @@ interface InstallmentFormProps {
 function buildCardOptions(cards: CardBillItem[], selectedCard: string) {
   const options = cards.map((card) => ({ value: card.id, label: normalizeCardName(card.name) }));
 
-  if (selectedCard && !options.some((option) => option.value === selectedCard)) {
+  // `outro` é como uma parcela sem cartão volta do banco: não é um cartão removido.
+  if (
+    selectedCard &&
+    selectedCard !== DEFAULT_CARD_ID &&
+    !options.some((option) => option.value === selectedCard)
+  ) {
     options.unshift({ value: selectedCard, label: `${selectedCard} (removido)` });
   }
 
-  return options;
+  return [{ value: '', label: 'Sem cartão' }, ...options];
 }
 
 export function InstallmentForm({ form, setForm, cards }: InstallmentFormProps) {
@@ -59,6 +65,8 @@ export function InstallmentForm({ form, setForm, cards }: InstallmentFormProps) 
         <Input
           label="Total de parcelas"
           type="number"
+          min="1"
+          step="1"
           value={form.totalInstallments}
           onChange={(e: ChangeEvent<HTMLInputElement>) =>
             setForm((prev) => ({ ...prev, totalInstallments: e.target.value }))
@@ -78,7 +86,7 @@ export function InstallmentForm({ form, setForm, cards }: InstallmentFormProps) 
         <label className="field">
           <span>Cartão</span>
           <select
-            value={form.card}
+            value={form.card === DEFAULT_CARD_ID ? '' : form.card}
             onChange={(e: ChangeEvent<HTMLSelectElement>) =>
               setForm((prev) => ({ ...prev, card: e.target.value }))
             }

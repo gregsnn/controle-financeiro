@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { OVERRIDE_TYPES } from '../../../shared/domain/constants';
+import { DEFAULT_CARD_ID, OVERRIDE_TYPES } from '../../../shared/domain/constants';
 import type { MonthViewInstallment } from '../../../shared/domain/types';
 import { formatBRL } from '../../../shared/lib/format/currency';
 import { initials } from '../../../shared/lib/format/labels';
@@ -8,6 +8,13 @@ import { useFinanceActions, useFinanceSelector } from '../../../shared/state/hoo
 import { selectCards, selectMonthInstallments } from '../../../shared/state/selectors';
 import { useMonthOverridesActions } from '../../../shared/state/useMonthOverridesActions';
 import { CommitmentList } from '../../../shared/ui/crud/CommitmentList';
+import {
+  FORM_MESSAGES,
+  firstPending,
+  hasText,
+  isIntegerIn,
+  isPositiveMoney,
+} from '../../../shared/ui/crud/formValidation';
 import { PaidStatus } from '../../../shared/ui/crud/PaidStatus';
 import { t } from '../i18n';
 import { InstallmentForm, type InstallmentFormState } from './InstallmentForm';
@@ -53,7 +60,11 @@ export function InstallmentCommitments() {
     <CommitmentList<MonthViewInstallment, InstallmentFormState, InstallmentPayload>
       labels={LABELS}
       items={items}
-      total={t('section.total', { amount: formatBRL(total) })}
+      total={t('section.total', {
+        amount: formatBRL(total),
+        paid: items.filter((item) => item.paid).length,
+        count: items.length,
+      })}
       actions={{
         add: (payload) => add('installments', payload),
         update: (id, payload) => update('installments', id, payload),
@@ -63,12 +74,12 @@ export function InstallmentCommitments() {
       toForm={createInstallmentEditForm}
       fromForm={buildInstallmentPayload}
       validate={(form) =>
-        !!(
-          form.name.trim() &&
-          form.installmentValue !== '' &&
-          Number(form.totalInstallments) > 0 &&
-          form.startMonth
-        )
+        firstPending([
+          [hasText(form.name), FORM_MESSAGES.name],
+          [isPositiveMoney(form.installmentValue), FORM_MESSAGES.amount],
+          [isIntegerIn(form.totalInstallments, 1, 999), FORM_MESSAGES.totalInstallments],
+          [hasText(form.startMonth), FORM_MESSAGES.startMonth],
+        ])
       }
       renderForm={(form, setForm) => (
         <InstallmentForm form={form} setForm={setForm} cards={cards} />
@@ -78,10 +89,14 @@ export function InstallmentCommitments() {
         subtitle: t('row.progress', {
           current: item.currentInstallment,
           total: item.totalInstallments,
-          card: cardNames[item.card] ?? (item.card ? normalizeCardName(item.card) : t('card.none')),
+          card:
+            cardNames[item.card] ??
+            (item.card && item.card !== DEFAULT_CARD_ID
+              ? normalizeCardName(item.card)
+              : t('card.none')),
         }),
         value: formatBRL(item.installmentValue),
-        extra: (
+        trailing: (
           <PaidStatus
             paid={item.paid}
             paidLabel={t('row.paid')}

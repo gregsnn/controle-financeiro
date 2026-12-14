@@ -57,5 +57,11 @@ export function useRoute() {
     setRoute({ id, params });
   }, []);
 
-  return { route, navigate };
+  /** Troca a rota sem criar entrada no histórico (ex.: tirar `?novo=` depois de usá-lo). */
+  const replace = useCallback((id: RouteId, params: Record<string, string> = {}) => {
+    window.history.replaceState(window.history.state, '', routeHash(id, params));
+    setRoute({ id, params });
+  }, []);
+
+  return { route, navigate, replace };
 }

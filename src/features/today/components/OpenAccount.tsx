@@ -6,7 +6,10 @@ import { t } from '../i18n';
 export function OpenAccount({ margin }: { margin: MonthMargin }) {
   const noRevenue = margin.reason === 'noRevenue';
   const variablesLabel =
-    margin.tense === 'current' ? t('calc.variables') : t('calc.variablesMonth');
+    // "até hoje" só quando não há gasto com data adiante somado na linha.
+    margin.tense === 'current' && margin.V === margin.Vtoday
+      ? t('calc.variables')
+      : t('calc.variablesMonth');
   const over = margin.S < 0;
 
   return (

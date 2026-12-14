@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import { executeCaptureDraft, type CaptureExecutorActions } from '../engine/executor';
+import {
+  defaultPaymentMethod,
+  executeCaptureDraft,
+  type CaptureExecutorActions,
+} from '../engine/executor';
+import { daysInMonth } from '../../../shared/lib/dates';
 import { recordCaptureMetric } from '../engine/metrics';
 import { rememberCaptureDraft } from '../engine/preferences';
 import type { CaptureContext, CaptureDraft, CaptureFields, CaptureIntent } from '../engine/types';
@@ -50,6 +55,9 @@ function requiredFields(intent: CaptureIntent, fields: CaptureFields) {
   }
   if (intent === 'markAsPaid' && !fields.card && !fields.paymentTarget) missing.push('target');
   if (intent === 'fixedExpense' && !fields.day) missing.push('day');
+  if (['variableExpense', 'installment'].includes(intent) && fields.dateInvalid) {
+    missing.push('day');
+  }
   if (intent === 'installment' && !fields.totalInstallments) missing.push('totalInstallments');
 
   return missing;
@@ -125,7 +133,19 @@ export function CaptureReviewModal({
   );
 
   const updateField = (key: string, value: string | boolean) => {
-    setFields((prev) => ({ ...prev, [key]: value }));
+    setFields((prev) => {
+      const next: CaptureFields = { ...prev, [key]: value };
+      // O dia da conferência manda na data gravada (mesmo mês da data entendida).
+      if (key === 'day') {
+        const day = Number(value);
+        const month = String(prev.date || `${captureContext.currentMonthKey}-01`).slice(0, 7);
+        if (Number.isInteger(day) && day >= 1) {
+          next.date = `${month}-${String(Math.min(day, daysInMonth(month))).padStart(2, '0')}`;
+          next.dateInvalid = false;
+        }
+      }
+      return next;
+    });
   };
 
   const updatePaymentTarget = (value: string) => {
@@ -271,7 +291,7 @@ export function CaptureReviewModal({
           <label className="field">
             <span>{t('review.payment')}</span>
             <select
-              value={String(fields.paymentMethod || 'pix')}
+              value={String(fields.paymentMethod || defaultPaymentMethod(intent, fields))}
               onChange={(event) => updateField('paymentMethod', event.target.value)}
             >
               {captureContext.paymentMethods.map((method) => (
