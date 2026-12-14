@@ -1,0 +1,1 @@
+export { InstallmentsSection } from './InstallmentsSection';

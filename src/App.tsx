@@ -1,4 +1,4 @@
-import { FinanceApp } from './features/finance';
+import { FinanceApp } from './app';
 
 function App() {
   return <FinanceApp />;

@@ -43,44 +43,28 @@ por linguagem natural.
 src/
 ├── App.tsx                    # Componente raiz
 ├── main.tsx                   # Entry point
-├── styles.css                 # Estilos globais
-├── styles/                    # Tokens, temas, secoes, forms e navegacao
-└── features/finance/
-    ├── FinanceApp.tsx         # Componente principal
-    ├── capture/               # Parser, intent, preview, executor, OCR e metricas
-    ├── domain/
-    │   ├── constants.ts       # Constantes e configurações
-    │   ├── types.ts           # Tipagens de domínio
-    │   ├── stateReducers.ts   # Reducers puros
-    │   └── factories.ts       # Defaults de criacao
-    ├── context/
-    │   └── FinanceContext.tsx # Provider de estado
-    ├── components/
-    │   ├── capture/           # QuickCaptureBar e CaptureReviewModal
-    │   ├── summary/           # Dashboard e graficos do resumo
-    │   ├── ExportButton.tsx   # Botão de exportar
-    │   ├── ErrorBoundary.tsx  # Tratamento de erros
-    │   ├── RuleSection.tsx    # Seção genérica com tabela
-    │   ├── inputs/            # Componentes de entrada
-    │   ├── modals/            # Componentes de modal
-    │   └── sections/          # Seções principais
-    ├── hooks/                 # Hooks customizados
-    ├── lib/                   # Utilitários e helpers
-    │   ├── utils.ts           # Funções utilitárias
-    │   ├── moneyInput.ts      # Máscara de moeda
-    │   ├── storage.ts         # Persistência IndexedDB
-    │   ├── schema.ts          # Schema de dados
-    │   ├── ids.ts             # Geração de IDs
-    │   ├── i18n.tsx           # Internacionalização
-    │   ├── chartLoader.ts     # Lazy load de charts
-    │   └── chartSeries.ts     # Dados para gráficos
-    ├── selectors/             # Selectors (derive de dados)
-    │   ├── buildMonth.ts      # Construção da view mensal
-    │   ├── summarySelectors.ts# Dados para o resumo
-    │   └── monthOverrideSelectors.ts
-    ├── tests/                 # Testes automatizados
-    └── ui/                    # Constantes de UI
+├── styles.css / styles/       # Estilos globais, tokens e secoes
+├── app/                       # Shell: FinanceApp, abas, loading, backup (export/import)
+├── features/                  # Um modulo por funcionalidade (sem imports entre features)
+│   ├── capture/               # Captura rapida: components/ + engine/ (parser, OCR, executor)
+│   ├── expenses/              # Despesas: ExpensesSection, fixed/ e variable/
+│   ├── revenues/              # Receitas: section, form, row, helpers e hooks
+│   ├── installments/          # Parcelamentos (aba Cartoes)
+│   ├── cards/                 # Faturas por cartao (CardBillsSection, MonthNav)
+│   └── summary/               # Resumo e graficos (charts/: loader, series, configs)
+└── shared/                    # Codigo usado por mais de uma feature
+    ├── domain/                # Tipos, constantes, reducers puros, migracoes
+    ├── selectors/             # Dados derivados (buildMonth, summary, overrides)
+    ├── state/                 # FinanceContext e hooks de fachada de estado
+    ├── crud/                  # CrudSection, RowActions e hooks de CRUD
+    ├── ui/                    # Input, modais, RuleSection e constantes de UI
+    ├── hooks/                 # useCardList, useDebounce
+    └── lib/                   # i18n, ids, utils, bankColors
+        ├── format/            # currency, moneyInput
+        └── persistence/       # storage, schema, repository, exportData
 ```
+
+Cada feature expoe sua API publica em `index.ts` e guarda seus testes em `tests/`.
 
 ## Comandos
 

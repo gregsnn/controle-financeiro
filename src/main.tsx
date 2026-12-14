@@ -3,9 +3,9 @@ import 'overlayscrollbars/overlayscrollbars.css';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
-import { FinanceProvider } from './features/finance';
-import { ErrorBoundary } from './features/finance/components/ErrorBoundary';
-import { I18nProvider } from './features/finance/lib/i18n';
+import { FinanceProvider } from './app';
+import { ErrorBoundary } from './app/components/ErrorBoundary';
+import { I18nProvider } from './shared/lib/i18n';
 import './styles.css';
 
 const rootElement = document.getElementById('root');
