@@ -7,7 +7,9 @@ import { buildMonthView } from '../selectors/buildMonth';
 import {
   projectCardBill,
   selectCardCycle,
+  selectCardBillGaps,
   selectClosedCycle,
+  type CardBillGap,
   type OpenCycle,
   type ProjectedCardBill,
 } from '../selectors/cardCycle';
@@ -127,13 +129,46 @@ export const selectMonthRevenueAmounts = (state: StoreState) =>
 
 export const selectToday = (state: StoreState) => state.today;
 
-const monthMargin = memoizeByRefs((view: MonthView, viewMonth: string, today: string) =>
-  selectMonthMargin({ monthView: view, monthKey: viewMonth, today })
+const billGaps = memoizeByRefs(
+  (
+    cards: StoreState['data']['cards'],
+    fixedExpenses: StoreState['data']['fixedExpenses'],
+    variableExpenses: StoreState['data']['variableExpenses'],
+    installments: StoreState['data']['installments'],
+    monthOverrides: StoreState['data']['monthOverrides'],
+    viewMonth: string
+  ): CardBillGap[] =>
+    selectCardBillGaps(
+      cards,
+      { fixedExpenses, variableExpenses, installments, monthOverrides },
+      viewMonth
+    )
+);
+
+/** Faturas informadas acima do lançado que fecham no mês visualizado. */
+export const selectViewMonthBillGaps = (state: StoreState) =>
+  billGaps(
+    state.data.cards,
+    state.data.fixedExpenses,
+    state.data.variableExpenses,
+    state.data.installments,
+    state.data.monthOverrides,
+    state.viewMonth
+  );
+
+const monthMargin = memoizeByRefs(
+  (view: MonthView, viewMonth: string, today: string, gaps: CardBillGap[]) =>
+    selectMonthMargin({
+      monthView: view,
+      monthKey: viewMonth,
+      today,
+      billGap: gaps.reduce((total, item) => total + Math.round(item.gap * 100), 0) / 100,
+    })
 );
 
 /** Margem do mês visualizado (Hoje, impacto da captura e menu lateral). */
 export const selectViewMonthMargin = (state: StoreState) =>
-  monthMargin(selectMonthView(state), state.viewMonth, state.today);
+  monthMargin(selectMonthView(state), state.viewMonth, state.today, selectViewMonthBillGaps(state));
 
 const dailySpend = memoizeByRefs((view: MonthView, viewMonth: string) =>
   selectDailySpend(view, viewMonth)

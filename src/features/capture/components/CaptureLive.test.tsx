@@ -17,6 +17,7 @@ const margin: MonthMargin = {
   L: 4500,
   V: 2184.2,
   Vtoday: 2184.2,
+  G: 0,
   S: 2315.8,
   D: 31,
   d: 14,

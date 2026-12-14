@@ -15,6 +15,7 @@ const before: MonthMargin = {
   L: 5494.2,
   V: 2184.2,
   Vtoday: 2184.2,
+  G: 0,
   S: 3310,
   D: 31,
   d: 14,
