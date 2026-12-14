@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { validateBackup } from '../lib/persistence/backupValidation';
-import { buildExportData } from '../lib/persistence/exportData';
-import { emptyFinanceState } from '../lib/persistence/schema';
+import { validateBackup } from '../persistence/backup/backupValidation';
+import { buildExportData } from '../persistence/backup/exportData';
+import { emptyFinanceData } from '../persistence/schema';
 import { normalizeFixedExpense, normalizeVariableExpense } from './normalizers';
-import type { FinanceState } from './types';
+import type { FinanceData } from './types';
 
 describe('normalizers preservam valores desconhecidos', () => {
   it('mantém categoria "Pet" e meio "VR" num gasto variável', () => {
@@ -30,8 +30,8 @@ describe('normalizers preservam valores desconhecidos', () => {
   });
 
   it('round-trip export → import preserva "Pet" e "VR"', () => {
-    const state: FinanceState = {
-      ...emptyFinanceState(),
+    const state: FinanceData = {
+      ...emptyFinanceData(),
       fixedExpenses: [
         {
           id: 'f1',
@@ -68,8 +68,8 @@ describe('normalizers preservam valores desconhecidos', () => {
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.state.fixedExpenses[0]).toMatchObject({ category: 'Pet', paymentMethod: 'VR' });
-    expect(result.state.variableExpenses[0]).toMatchObject({
+    expect(result.data.fixedExpenses[0]).toMatchObject({ category: 'Pet', paymentMethod: 'VR' });
+    expect(result.data.variableExpenses[0]).toMatchObject({
       category: 'Pet',
       paymentMethod: 'VR',
     });

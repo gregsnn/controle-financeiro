@@ -59,7 +59,7 @@
   --layout-gap-lg: 24px;
 }
 
-body[data-theme='premium'] {
+body[data-theme='dark'] {
   --color-background-highlight: #111827;
   --color-background-glow: rgba(22, 163, 74, 0.04);
   --color-background-canvas: #090d14;

@@ -19,7 +19,7 @@
   backdrop-filter: blur(10px);
 }
 
-body[data-theme='premium'] .modal-fg {
+body[data-theme='dark'] .modal-fg {
   background: color-mix(in srgb, #020617 76%, transparent);
   backdrop-filter: blur(12px);
 }

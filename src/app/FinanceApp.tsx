@@ -9,10 +9,26 @@ import { prefetchChartModule, SummaryDashboard, useCharts } from '../features/su
 import { AppTabs } from './components/AppTabs';
 import { LoadingScreen } from './components/LoadingScreen';
 import { ExportButton } from './components/ExportButton';
-import { useFinance } from '../shared/state/FinanceContext';
 import { type PieMode, ALLOWED_PAYMENT_METHODS, OVERRIDE_TYPES } from '../shared/domain/constants';
-import { useFinanceActions } from '../shared/state/useFinanceActions';
-import { useFinanceSettings } from '../shared/state/useFinanceData';
+import type { CardBillItem } from '../shared/domain/types';
+import {
+  useEntityActions,
+  useFinanceActions,
+  useFinanceSelector,
+  useThemeSync,
+} from '../shared/state/hooks';
+import {
+  selectCards,
+  selectFixedExpenses,
+  selectMonthCardBills,
+  selectMonthOverrides,
+  selectMonthRevenueAmounts,
+  selectMonthView,
+  selectStatus,
+  selectTheme,
+  selectViewDate,
+  selectViewMonth,
+} from '../shared/state/selectors';
 import { useHashImport } from './hooks/useHashImport';
 import { useMonthOverridesActions } from '../shared/state/useMonthOverridesActions';
 import { useI18n } from '../shared/lib/i18n';
@@ -21,13 +37,24 @@ import { CATEGORIES, TABS } from '../shared/ui/constants';
 
 export default function FinanceApp() {
   const { t, normalizeCardName } = useI18n();
-  const finance = useFinance();
-  const { monthView, currentKey, currentDate } = finance;
-  const { fixedExpenses, monthOverrides } = finance;
-  const settings = useFinanceSettings();
-  const ThemeIcon = settings.theme === 'premium' ? Sun : Moon;
-  const { isReady } = finance;
+  const status = useFinanceSelector(selectStatus);
+  const isReady = status === 'ready';
+  const monthView = useFinanceSelector(selectMonthView);
+  const currentKey = useFinanceSelector(selectViewMonth);
+  const currentDate = useFinanceSelector(selectViewDate);
+  const fixedExpenses = useFinanceSelector(selectFixedExpenses);
+  const monthOverrides = useFinanceSelector(selectMonthOverrides);
+  const monthCardBills = useFinanceSelector(selectMonthCardBills);
+  const monthRevenueAmounts = useFinanceSelector(selectMonthRevenueAmounts);
+  const cardBillsList = useFinanceSelector(selectCards);
+  const theme = useFinanceSelector(selectTheme);
+  const ThemeIcon = theme === 'dark' ? Sun : Moon;
   const actions = useFinanceActions();
+  useThemeSync();
+  const fixedActions = useEntityActions('fixedExpenses');
+  const variableActions = useEntityActions('variableExpenses');
+  const installmentActions = useEntityActions('installments');
+  const revenueActions = useEntityActions('revenues');
   const [activeTab, setActiveTab] = useState('resumo');
   const [pieMode, setPieMode] = useState<PieMode>('categories');
   const [reviewDraft, setReviewDraft] = useState<CaptureDraft | null>(null);
@@ -36,37 +63,29 @@ export default function FinanceApp() {
   const [isQuickCaptureOpen, setIsQuickCaptureOpen] = useState(false);
   const { pieChartRef, barChartRef } = useCharts(monthView, pieMode, activeTab);
   const {
-    monthCardBills,
-    monthRevenueAmounts,
     setMonthCardBill,
     setMonthFixedExpenseAmount,
     setMonthRevenueAmount,
     setMonthRevenueReceived,
     toggleMonthPaid,
-  } = useMonthOverridesActions({
-    monthOverrides,
-    monthView,
-    currentKey,
-    ...actions,
-  });
+  } = useMonthOverridesActions();
 
-  const handleSetCardList = (nextCardList: typeof settings.cardBills) => {
+  const handleSetCardList = (nextCardList: CardBillItem[]) => {
     actions.setCardBills(nextCardList);
   };
 
-  const cardBillsList = settings.cardBills;
-  const cardListMapped = settings.cardBills?.map((cb) => ({
+  const cardListMapped = cardBillsList.map((cb) => ({
     key: cb.id,
     label: normalizeCardName(cb.name),
   }));
   const captureContext = useMemo(
     () => ({
       currentMonthKey: currentKey,
-      cards: settings.cardBills || [],
+      cards: cardBillsList,
       categories: CATEGORIES,
       paymentMethods: [...ALLOWED_PAYMENT_METHODS],
       paymentTargets: [
-        ...(settings.cardBills || []).map((card) => ({
+        ...cardBillsList.map((card) => ({
           id: card.id,
           label: normalizeCardName(card.name),
           type: 'cardBill' as const,
@@ -94,15 +113,15 @@ export default function FinanceApp() {
       monthView.installments,
       monthView.revenues,
       normalizeCardName,
-      settings.cardBills,
+      cardBillsList,
     ]
   );
   const captureExecutorActions = useMemo(
     () => ({
-      addVariableExpense: actions.addVariableExpense,
-      addFixedExpense: actions.addFixedExpense,
-      addInstallment: actions.addInstallment,
-      addRevenue: actions.addRevenue,
+      addVariableExpense: variableActions.add,
+      addFixedExpense: fixedActions.add,
+      addInstallment: installmentActions.add,
+      addRevenue: revenueActions.add,
       setMonthCardBill,
       setCardBillPaid: (cardId: string, paid: boolean) =>
         toggleMonthPaid(OVERRIDE_TYPES.CARD_BILL_PAYMENT, cardId, paid),
@@ -113,10 +132,10 @@ export default function FinanceApp() {
       setRevenueReceived: setMonthRevenueReceived,
     }),
     [
-      actions.addFixedExpense,
-      actions.addInstallment,
-      actions.addRevenue,
-      actions.addVariableExpense,
+      fixedActions.add,
+      installmentActions.add,
+      revenueActions.add,
+      variableActions.add,
       setMonthCardBill,
       setMonthRevenueReceived,
       toggleMonthPaid,
@@ -124,7 +143,7 @@ export default function FinanceApp() {
   );
 
   const cardDeleteReasons = useCardDeleteReasons({
-    cardBills: settings.cardBills || [],
+    cardBills: cardBillsList,
     fixedExpenses,
     monthViewVariableExpenses: monthView.variableExpenses,
     monthViewInstallments: monthView.installments,
@@ -162,7 +181,7 @@ export default function FinanceApp() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  useHashImport({ isReady, onImport: actions.importFinanceState });
+  useHashImport({ isReady, onImport: actions.importBackup });
 
   const renderTabContent = (tabId: string) => {
     if (tabId === 'resumo') {
@@ -191,13 +210,13 @@ export default function FinanceApp() {
           currentMonthKey={currentKey}
           monthOverrides={monthOverrides}
           cardList={cardBillsList}
-          onAdd={actions.addFixedExpense}
-          onEdit={actions.updateFixedExpense}
-          onDelete={actions.removeFixedExpense}
-          onAddVariable={actions.addVariableExpense}
-          onEditVariable={actions.updateVariableExpense}
-          onDeleteVariable={actions.removeVariableExpense}
-          onToggleVariablePaid={(id, paid) => actions.updateVariableExpense(id, { paid })}
+          onAdd={fixedActions.add}
+          onEdit={fixedActions.update}
+          onDelete={fixedActions.remove}
+          onAddVariable={variableActions.add}
+          onEditVariable={variableActions.update}
+          onDeleteVariable={variableActions.remove}
+          onToggleVariablePaid={(id, paid) => variableActions.update(id, { paid })}
           onMonthFixedExpenseAmount={setMonthFixedExpenseAmount}
           onTogglePaid={(itemId, paid) =>
             toggleMonthPaid(OVERRIDE_TYPES.FIXED_EXPENSE_PAYMENT, itemId, paid)
@@ -222,9 +241,9 @@ export default function FinanceApp() {
             currentMonthKey={currentKey}
             monthOverrides={monthOverrides}
             cardList={cardBillsList}
-            onAdd={actions.addInstallment}
-            onEdit={actions.updateInstallment}
-            onDelete={actions.removeInstallment}
+            onAdd={installmentActions.add}
+            onEdit={installmentActions.update}
+            onDelete={installmentActions.remove}
             onTogglePaid={(itemId, paid) =>
               toggleMonthPaid(OVERRIDE_TYPES.INSTALLMENT_PAYMENT, itemId, paid)
             }
@@ -238,14 +257,25 @@ export default function FinanceApp() {
         items={monthView.revenues}
         currentMonthKey={currentKey}
         monthRevenueAmounts={monthRevenueAmounts}
-        onAdd={actions.addRevenue}
-        onEdit={actions.updateRevenue}
-        onDelete={actions.removeRevenue}
+        onAdd={revenueActions.add}
+        onEdit={revenueActions.update}
+        onDelete={revenueActions.remove}
         onMonthRevenueAmount={setMonthRevenueAmount}
         onToggleReceived={setMonthRevenueReceived}
       />
     );
   };
+
+  if (status === 'error') {
+    return (
+      <div className="app">
+        <p role="alert" className="app-load-error">
+          Não foi possível abrir os dados salvos neste navegador. Nada foi alterado; recarregue a
+          página para tentar de novo.
+        </p>
+      </div>
+    );
+  }
 
   if (!isReady) {
     return (
@@ -301,9 +331,9 @@ export default function FinanceApp() {
           <ExportButton />
           <button
             className="theme-btn"
-            onClick={() => actions.setTheme(settings.theme === 'premium' ? 'default' : 'premium')}
-            aria-label={`Mudar para tema ${settings.theme === 'premium' ? 'Claro' : 'Escuro'}`}
-            title={`Mudar para tema ${settings.theme === 'premium' ? 'Claro' : 'Escuro'}`}
+            onClick={() => actions.setTheme(theme === 'dark' ? 'light' : 'dark')}
+            aria-label={`Mudar para tema ${theme === 'dark' ? 'Claro' : 'Escuro'}`}
+            title={`Mudar para tema ${theme === 'dark' ? 'Claro' : 'Escuro'}`}
           >
             <ThemeIcon aria-hidden="true" className="theme-btn-icon" size={15} strokeWidth={2} />
           </button>

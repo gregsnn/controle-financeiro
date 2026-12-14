@@ -3,7 +3,7 @@ import 'overlayscrollbars/overlayscrollbars.css';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
-import { FinanceProvider } from './app';
+import { StoreProvider } from './app';
 import { ErrorBoundary } from './app/components/ErrorBoundary';
 import { I18nProvider } from './shared/lib/i18n';
 import './styles.css';
@@ -29,9 +29,9 @@ ReactDOM.createRoot(rootElement).render(
             },
           }}
         >
-          <FinanceProvider>
+          <StoreProvider>
             <App />
-          </FinanceProvider>
+          </StoreProvider>
         </OverlayScrollbarsComponent>
       </I18nProvider>
     </ErrorBoundary>

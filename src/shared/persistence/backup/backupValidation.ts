@@ -1,9 +1,9 @@
 import { OVERRIDE_TYPES } from '../../domain/constants';
-import type { FinanceState } from '../../domain/types';
-import { buildFinanceStateFromBackup } from './exportData';
+import type { FinanceData } from '../../domain/types';
+import { buildFinanceDataFromBackup } from './exportData';
 
 export type BackupValidationResult =
-  | { ok: true; state: FinanceState }
+  | { ok: true; data: FinanceData }
   | { ok: false; errors: string[] };
 
 export class BackupValidationError extends Error {
@@ -161,6 +161,8 @@ export function validateBackup(input: unknown): BackupValidationResult {
       .boolean('hidden')
   );
 
+  checkTable(root, 'cards', errors, (c) => c.id().id('name').day('dueDay').day('closingDay'));
+
   const settings = root.settings;
   if (settings !== undefined && !isRecord(settings)) {
     errors.push('settings: deve ser um objeto');
@@ -171,11 +173,11 @@ export function validateBackup(input: unknown): BackupValidationResult {
   }
 
   if (errors.length > 0) return { ok: false, errors };
-  return { ok: true, state: buildFinanceStateFromBackup(input) };
+  return { ok: true, data: buildFinanceDataFromBackup(input) };
 }
 
 /** Lê e valida um arquivo de backup; lança `BackupValidationError` se for inválido. */
-export async function importFinanceBackupFile(file: File): Promise<FinanceState> {
+export async function importFinanceBackupFile(file: File): Promise<FinanceData> {
   let raw: unknown;
   try {
     raw = JSON.parse(await file.text());
@@ -184,5 +186,5 @@ export async function importFinanceBackupFile(file: File): Promise<FinanceState>
   }
   const result = validateBackup(raw);
   if (!result.ok) throw new BackupValidationError(result.errors);
-  return result.state;
+  return result.data;
 }

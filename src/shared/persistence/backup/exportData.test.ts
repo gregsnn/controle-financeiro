@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FinanceState } from '../../domain/types';
-import { buildExportData, buildFinanceStateFromBackup, type ExportData } from './exportData';
-import { DEFAULT_CARD_BILLS, emptyFinanceState, financeSchemaVersion } from './schema';
+import type { FinanceData } from '../../domain/types';
+import { createTestStore } from '../../../test/renderWithStore';
+import { buildExportData, buildFinanceDataFromBackup, type ExportData } from './exportData';
+import { emptyFinanceData, financeSchemaVersion } from '../schema';
 
-describe('exportData.ts - buildFinanceStateFromBackup', () => {
+describe('exportData.ts - buildFinanceDataFromBackup', () => {
   it('builds a finance state from a complete exported backup', () => {
-    const state = buildFinanceStateFromBackup({
+    const state = buildFinanceDataFromBackup({
       version: 2,
       data: {
         fixedExpenses: [
@@ -50,9 +51,8 @@ describe('exportData.ts - buildFinanceStateFromBackup', () => {
       },
     });
 
-    expect(state.currentDate.toISOString().startsWith('2026-04-01')).toBe(true);
-    expect(state.settings.theme).toBe('premium');
-    expect(state.settings.cardBills).toEqual([{ id: 'amex', name: 'Amex', color: '#123456' }]);
+    expect(state.settings.theme).toBe('dark');
+    expect(state.cards).toEqual([{ id: 'amex', name: 'Amex', color: '#123456', order: 0 }]);
     expect(state.fixedExpenses[0].paymentMethod).toBe('cartao');
     expect(state.fixedExpenses[0].card).toBe('nubank');
     expect(state.installments[0].card).toBe('santander');
@@ -60,7 +60,7 @@ describe('exportData.ts - buildFinanceStateFromBackup', () => {
   });
 
   it('handles backup with empty arrays', () => {
-    const state = buildFinanceStateFromBackup({
+    const state = buildFinanceDataFromBackup({
       version: 2,
       data: {
         fixedExpenses: [],
@@ -76,12 +76,12 @@ describe('exportData.ts - buildFinanceStateFromBackup', () => {
     expect(state.installments).toEqual([]);
     expect(state.revenues).toEqual([]);
     expect(state.monthOverrides).toEqual([]);
-    expect(state.settings.theme).toBe('default');
+    expect(state.settings.theme).toBe('light');
     expect(state.meta.schemaVersion).toBe(financeSchemaVersion);
   });
 
   it('handles backup without data property (legacy format)', () => {
-    const state = buildFinanceStateFromBackup({
+    const state = buildFinanceDataFromBackup({
       fixedExpenses: [
         {
           id: 'f1',
@@ -104,11 +104,10 @@ describe('exportData.ts - buildFinanceStateFromBackup', () => {
 
     expect(state.fixedExpenses).toHaveLength(1);
     expect(state.fixedExpenses[0].name).toBe('Internet');
-    expect(state.currentDate.toISOString().startsWith('2026-03-01')).toBe(true);
   });
 
   it('handles backup with invalid/missing currentMonthKey', () => {
-    const state = buildFinanceStateFromBackup({
+    const state = buildFinanceDataFromBackup({
       version: 2,
       data: {
         fixedExpenses: [],
@@ -120,12 +119,11 @@ describe('exportData.ts - buildFinanceStateFromBackup', () => {
       },
     });
 
-    expect(state.currentDate).toBeInstanceOf(Date);
-    expect(!Number.isNaN(state.currentDate.getTime())).toBe(true);
+    expect(state.meta.createdAt).toBeInstanceOf(Date);
   });
 
   it('handles backup with multiple revenues', () => {
-    const state = buildFinanceStateFromBackup({
+    const state = buildFinanceDataFromBackup({
       version: 2,
       data: {
         fixedExpenses: [],
@@ -162,7 +160,7 @@ describe('exportData.ts - buildFinanceStateFromBackup', () => {
     // The actual FinanceState uses monthOverrides as Record, but during import it gets converted
     const monthOverridesArray = [{ monthKey: '2026-02', income: 6000, expense: 3000 }];
 
-    const state = buildFinanceStateFromBackup({
+    const state = buildFinanceDataFromBackup({
       version: 2,
       data: {
         fixedExpenses: [],
@@ -181,7 +179,7 @@ describe('exportData.ts - buildFinanceStateFromBackup', () => {
   });
 
   it('handles backup with null and undefined values gracefully', () => {
-    const state = buildFinanceStateFromBackup({
+    const state = buildFinanceDataFromBackup({
       version: 2,
       data: {
         fixedExpenses: null,
@@ -202,17 +200,16 @@ describe('exportData.ts - buildFinanceStateFromBackup', () => {
   });
 
   it('handles completely invalid input', () => {
-    const state = buildFinanceStateFromBackup(null);
+    const state = buildFinanceDataFromBackup(null);
 
     expect(state.fixedExpenses).toEqual([]);
     expect(state.installments).toEqual([]);
     expect(state.revenues).toEqual([]);
-    expect(state.currentDate).toBeInstanceOf(Date);
     expect(state.meta.schemaVersion).toBe(financeSchemaVersion);
   });
 
   it('handles input that is a string (invalid)', () => {
-    const state = buildFinanceStateFromBackup('invalid data');
+    const state = buildFinanceDataFromBackup('invalid data');
 
     expect(state.fixedExpenses).toEqual([]);
     expect(state.installments).toEqual([]);
@@ -220,7 +217,7 @@ describe('exportData.ts - buildFinanceStateFromBackup', () => {
   });
 
   it('handles input that is an array (invalid)', () => {
-    const state = buildFinanceStateFromBackup([{ some: 'data' }]);
+    const state = buildFinanceDataFromBackup([{ some: 'data' }]);
 
     expect(state.fixedExpenses).toEqual([]);
     expect(state.installments).toEqual([]);
@@ -230,7 +227,7 @@ describe('exportData.ts - buildFinanceStateFromBackup', () => {
     const createdAtString = '2025-12-15T10:30:00.000Z';
     const lastResetAtString = '2026-01-10T08:00:00.000Z';
 
-    const state = buildFinanceStateFromBackup({
+    const state = buildFinanceDataFromBackup({
       version: 2,
       data: {
         fixedExpenses: [],
@@ -251,7 +248,7 @@ describe('exportData.ts - buildFinanceStateFromBackup', () => {
   });
 
   it('handles lastResetAt as null correctly', () => {
-    const state = buildFinanceStateFromBackup({
+    const state = buildFinanceDataFromBackup({
       version: 2,
       data: {
         fixedExpenses: [],
@@ -270,7 +267,7 @@ describe('exportData.ts - buildFinanceStateFromBackup', () => {
   });
 
   it('handles empty string lastResetAt as null', () => {
-    const state = buildFinanceStateFromBackup({
+    const state = buildFinanceDataFromBackup({
       version: 2,
       data: {
         fixedExpenses: [],
@@ -289,7 +286,7 @@ describe('exportData.ts - buildFinanceStateFromBackup', () => {
   });
 
   it('handles invalid date strings gracefully', () => {
-    const state = buildFinanceStateFromBackup({
+    const state = buildFinanceDataFromBackup({
       version: 2,
       data: {
         fixedExpenses: [],
@@ -311,7 +308,7 @@ describe('exportData.ts - buildFinanceStateFromBackup', () => {
   });
 
   it('merges backup settings with default settings', () => {
-    const state = buildFinanceStateFromBackup({
+    const state = buildFinanceDataFromBackup({
       version: 2,
       data: {
         fixedExpenses: [],
@@ -326,15 +323,15 @@ describe('exportData.ts - buildFinanceStateFromBackup', () => {
       },
     });
 
-    expect(state.settings.theme).toBe('dark');
-    expect(state.settings.cardBills).toEqual([{ id: 'itau', name: 'Itaú' }]);
+    expect(state.settings).toEqual({ theme: 'dark' });
+    expect(state.cards).toEqual([{ id: 'itau', name: 'Itaú', order: 0 }]);
   });
 });
 
 describe('exportData.ts - buildExportData', () => {
   it('exports all data in the correct format', () => {
-    const mockState = {
-      currentDate: new Date('2026-04-15'),
+    const mockState: FinanceData = {
+      cards: [{ id: 'c1', name: 'Inter', order: 0 }],
       fixedExpenses: [
         {
           id: 'f1',
@@ -385,7 +382,7 @@ describe('exportData.ts - buildExportData', () => {
         },
       ],
       variableExpenses: [],
-      settings: { theme: 'default' as 'default' | 'premium', cardBills: DEFAULT_CARD_BILLS },
+      settings: { theme: 'light' },
       meta: {
         schemaVersion: financeSchemaVersion,
         createdAt: new Date('2026-01-01'),
@@ -395,7 +392,7 @@ describe('exportData.ts - buildExportData', () => {
 
     const exported = buildExportData(mockState);
 
-    expect(exported.version).toBe(2);
+    expect(exported.version).toBe(3);
     expect(exported.exportedAt).toBeDefined();
     expect(new Date(exported.exportedAt)).toBeInstanceOf(Date);
     expect(exported.data.fixedExpenses).toHaveLength(1);
@@ -411,16 +408,17 @@ describe('exportData.ts - buildExportData', () => {
         amount: 6000,
       },
     ]);
-    expect(exported.data.settings).toEqual({ ...mockState.settings, currentMonthKey: '2026-04' });
+    expect(exported.data.settings).toEqual({ theme: 'light' });
+    expect(exported.data.cards).toEqual([{ id: 'c1', name: 'Inter', order: 0 }]);
     expect((exported.data.meta as any).schemaVersion).toBe(financeSchemaVersion);
   });
 
   it('exports empty state when no data exists', () => {
-    const emptyState = emptyFinanceState();
+    const emptyState = emptyFinanceData();
 
     const exported = buildExportData(emptyState);
 
-    expect(exported.version).toBe(2);
+    expect(exported.version).toBe(3);
     expect(exported.data.fixedExpenses).toEqual([]);
     expect(exported.data.installments).toEqual([]);
     expect(exported.data.revenues).toEqual([]);
@@ -428,7 +426,7 @@ describe('exportData.ts - buildExportData', () => {
   });
 
   it('exports data with correct export timestamp', () => {
-    const mockState = emptyFinanceState();
+    const mockState = emptyFinanceData();
     const beforeExport = new Date();
     const exported = buildExportData(mockState);
     const afterExport = new Date();
@@ -482,7 +480,7 @@ describe('exportData.ts - Data integrity round-trip', () => {
           },
         ],
         monthOverrides: [],
-        settings: { theme: 'default', cardBills: DEFAULT_CARD_BILLS },
+        settings: { theme: 'default', cardBills: [] },
         meta: {
           schemaVersion: financeSchemaVersion,
           createdAt: '2026-01-01T00:00:00.000Z',
@@ -491,13 +489,13 @@ describe('exportData.ts - Data integrity round-trip', () => {
       },
     };
 
-    const importedState = buildFinanceStateFromBackup(originalBackup);
+    const importedState = buildFinanceDataFromBackup(originalBackup);
 
     // Verify core data is preserved
     expect(importedState.fixedExpenses[0].name).toBe('Internet');
     expect(importedState.installments[0].name).toBe('Phone');
     expect(importedState.revenues[0].name).toBe('Salário');
-    expect(importedState.settings.theme).toBe('default');
+    expect(importedState.settings.theme).toBe('light');
   });
 
   it('multiple imports should produce consistent results', () => {
@@ -525,12 +523,12 @@ describe('exportData.ts - Data integrity round-trip', () => {
       },
     };
 
-    const firstImport = buildFinanceStateFromBackup(backupData);
-    const secondImport = buildFinanceStateFromBackup(backupData);
+    const firstImport = buildFinanceDataFromBackup(backupData);
+    const secondImport = buildFinanceDataFromBackup(backupData);
 
     expect(firstImport.fixedExpenses[0].name).toBe(secondImport.fixedExpenses[0].name);
     expect(firstImport.fixedExpenses[0].amount).toBe(secondImport.fixedExpenses[0].amount);
-    expect(firstImport.currentDate.toDateString()).toBe(secondImport.currentDate.toDateString());
+    expect(firstImport.meta.createdAt.getTime()).toBe(secondImport.meta.createdAt.getTime());
   });
 });
 
@@ -621,7 +619,7 @@ describe('exportData.ts - generateExportLink', () => {
     const { generateExportLink } = await import('./exportData');
     const flush = vi.fn(async () => {});
 
-    const link = await generateExportLink(emptyFinanceState(), flush);
+    const link = await generateExportLink(emptyFinanceData(), flush);
     expect(flush).toHaveBeenCalledTimes(1);
     expect(link).toBeTruthy();
     expect(typeof link).toBe('string');
@@ -637,7 +635,7 @@ describe('Card usage bug fix - isMonthInRange filter', () => {
   ) => boolean;
 
   beforeEach(async () => {
-    const utils = await import('../utils');
+    const utils = await import('../../lib/utils');
     isMonthInRange = utils.isMonthInRange;
   });
 
@@ -725,22 +723,18 @@ describe('exportData.ts - export do estado em memória', () => {
   it('uma edição feita 100 ms antes aparece no arquivo e é gravada antes do export', async () => {
     vi.useFakeTimers();
     try {
-      const { createPersistQueue } = await import('../../state/persistQueue');
-      const { addVariableExpense } = await import('../../domain/stateReducers');
+      vi.useRealTimers();
+      const { store, repo } = await createTestStore();
+      vi.useFakeTimers();
       const { downloadJSON } = await import('./exportData');
-      const saved: FinanceState[] = [];
-      const queue = createPersistQueue<FinanceState>(async (state) => {
-        saved.push(state);
-      }, 250);
+      const putMany = vi.spyOn(repo.variableExpenses, 'putMany');
 
-      const edited = addVariableExpense(emptyFinanceState(), {
-        id: 'var_recent',
-        name: 'Padaria',
-        amount: 12,
-      });
-      queue.schedule(edited);
-      await vi.advanceTimersByTimeAsync(100);
-      expect(saved).toHaveLength(0);
+      store.actions.add('variableExpenses', { id: 'var_recent', name: 'Padaria', amount: 12 });
+      await vi.advanceTimersByTimeAsync(0);
+      putMany.mockClear();
+      // Fila com atraso real: o item ainda não foi gravado quando o export começa.
+      store.actions.update('variableExpenses', 'var_recent', { amount: 15 });
+      expect(putMany).not.toHaveBeenCalled();
 
       let exportedJson = '';
       const OriginalBlob = globalThis.Blob;
@@ -757,12 +751,14 @@ describe('exportData.ts - export do estado em memória', () => {
       URL.revokeObjectURL = vi.fn();
       vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 
-      await downloadJSON(edited, () => queue.flush());
+      await downloadJSON(store.getState().data, store.actions.flush);
 
-      expect(saved).toEqual([edited]);
+      expect(putMany).toHaveBeenCalledWith([
+        expect.objectContaining({ id: 'var_recent', amount: 15 }),
+      ]);
       const exported = JSON.parse(exportedJson) as ExportData;
       expect(exported.data.variableExpenses).toEqual([
-        expect.objectContaining({ id: 'var_recent', name: 'Padaria', amount: 12 }),
+        expect.objectContaining({ id: 'var_recent', name: 'Padaria', amount: 15 }),
       ]);
     } finally {
       vi.unstubAllGlobals();

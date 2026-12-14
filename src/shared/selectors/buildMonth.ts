@@ -1,6 +1,5 @@
 import { OVERRIDE_TYPES } from '../domain/constants';
 import type {
-  FinanceState,
   FixedExpense,
   Installment,
   MonthOverride,
@@ -54,20 +53,18 @@ function calculateCurrentInstallment(
   return Math.max(1, (currentInstallment || 1) + monthDiff(startMonth, currentMonthKey));
 }
 
-interface BuildMonthParams {
+export interface BuildMonthParams {
   fixedExpenses: FixedExpense[];
   variableExpenses?: VariableExpense[];
   installments: Installment[];
   revenues: Revenue[];
   monthOverrides: MonthOverride[];
-  currentDate: Date;
+  /** Mês usado quando `monthDate` não é informado. */
+  currentDate?: Date;
 }
 
-export function buildMonthView(
-  state: BuildMonthParams | FinanceState,
-  monthDate: Date | null = null
-): MonthView {
-  const targetDate = monthDate || state.currentDate;
+export function buildMonthView(state: BuildMonthParams, monthDate: Date | null = null): MonthView {
+  const targetDate = monthDate || state.currentDate || new Date();
   const currentMonthKey = monthKey(targetDate);
   const overridesMap = getOverridesMap(state.monthOverrides, currentMonthKey);
 

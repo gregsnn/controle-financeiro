@@ -1,0 +1,101 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Synced, VariableExpense } from '../domain/types';
+import { InMemoryFinanceRepository } from '../persistence/memory/inMemoryFinanceRepository';
+import { createWriteQueue, installLifecycleFlush } from './writeQueue';
+
+const item = (id: string, amount: number): Synced<VariableExpense> => ({
+  id,
+  name: id,
+  amount,
+  date: '2026-12-14',
+  monthKey: '2026-12',
+  category: 'outro',
+  paymentMethod: 'pix',
+  card: null,
+  paid: true,
+  notes: '',
+  updatedAt: '2026-12-14T12:00:00.000Z',
+  deletedAt: null,
+});
+
+describe('writeQueue', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('coalesce por entidade:id e só o item alterado chega a put, após o debounce', async () => {
+    vi.useFakeTimers();
+    const repo = new InMemoryFinanceRepository();
+    const putMany = vi.spyOn(repo.variableExpenses, 'putMany');
+    const fixedPut = vi.spyOn(repo.fixedExpenses, 'putMany');
+    const queue = createWriteQueue(repo, 250);
+
+    queue.put('variableExpenses', item('a', 1));
+    queue.put('variableExpenses', item('a', 2));
+    queue.put('variableExpenses', item('b', 3));
+    await vi.advanceTimersByTimeAsync(200);
+    expect(putMany).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(100);
+    await queue.flush();
+    expect(putMany).toHaveBeenCalledTimes(1);
+    expect(putMany).toHaveBeenCalledWith([item('a', 2), item('b', 3)]);
+    expect(fixedPut).not.toHaveBeenCalled();
+  });
+
+  it('cancel descarta o pendente; run serializa depois das escritas em curso', async () => {
+    const repo = new InMemoryFinanceRepository();
+    const order: string[] = [];
+    vi.spyOn(repo.variableExpenses, 'putMany').mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      order.push('put');
+    });
+    const queue = createWriteQueue(repo, 250);
+
+    queue.put('variableExpenses', item('discarded', 1));
+    queue.cancel();
+    await queue.flush();
+    expect(order).toEqual([]);
+
+    queue.put('variableExpenses', item('kept', 1));
+    const flushing = queue.flush();
+    await queue.run(async () => {
+      order.push('run');
+    });
+    await flushing;
+    expect(order).toEqual(['put', 'run']);
+  });
+
+  it('settings e meta também são coalescidos', async () => {
+    const repo = new InMemoryFinanceRepository();
+    const putSettings = vi.spyOn(repo.settings, 'put');
+    const queue = createWriteQueue(repo, 250);
+    queue.putSettings({ theme: 'dark' });
+    queue.putSettings({ theme: 'light' });
+    await queue.flush();
+    expect(putSettings).toHaveBeenCalledTimes(1);
+    expect(putSettings).toHaveBeenCalledWith({ theme: 'light' });
+  });
+
+  it('flush automático em visibilitychange (hidden) e pagehide, registrado uma vez', async () => {
+    const repo = new InMemoryFinanceRepository();
+    const queue = createWriteQueue(repo, 60_000);
+    const flush = vi.spyOn(queue, 'flush');
+    const uninstall = installLifecycleFlush(queue);
+    const second = installLifecycleFlush(queue);
+
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(flush).toHaveBeenCalledTimes(1);
+
+    window.dispatchEvent(new Event('pagehide'));
+    expect(flush).toHaveBeenCalledTimes(2);
+
+    second();
+    uninstall();
+    window.dispatchEvent(new Event('pagehide'));
+    expect(flush).toHaveBeenCalledTimes(2);
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+  });
+});

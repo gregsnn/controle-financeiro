@@ -1,13 +1,13 @@
 import { useEffect, useRef } from 'react';
-import { validateBackup } from '../../shared/lib/persistence/backupValidation';
-import { decodeHashToState } from '../../shared/lib/persistence/exportData';
-import type { FinanceState } from '../../shared/domain/types';
+import type { FinanceData } from '../../shared/domain/types';
+import { validateBackup } from '../../shared/persistence/backup/backupValidation';
+import { decodeHashToState } from '../../shared/persistence/backup/exportData';
 
 interface UseHashImportParams {
   /** Só processa o link depois que o estado do IndexedDB foi hidratado. */
   isReady: boolean;
   /** Grava o estado importado e só resolve quando a escrita terminou. */
-  onImport: (state: FinanceState) => Promise<void>;
+  onImport: (data: FinanceData) => Promise<void>;
 }
 
 function readImportPayload(hash: string): string | null {
@@ -61,7 +61,7 @@ export function useHashImport({ isReady, onImport }: UseHashImportParams) {
       if (!confirmed) return;
 
       try {
-        await onImport(result.state);
+        await onImport(result.data);
         alert('Dados importados com sucesso!');
       } catch (error) {
         console.error('Erro ao importar:', error);

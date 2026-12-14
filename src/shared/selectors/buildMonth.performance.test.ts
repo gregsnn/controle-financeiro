@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { OVERRIDE_TYPES } from '../domain/constants';
 import type { FixedExpense, Installment, MonthOverride, Revenue } from '../domain/types';
-import { emptyFinanceState } from '../lib/persistence/schema';
+import { emptyFinanceData } from '../persistence/schema';
 import { buildMonthView } from './buildMonth';
 
 function generateFixedExpenses(count: number): FixedExpense[] {
@@ -75,7 +75,7 @@ function generateOverrides(count: number): MonthOverride[] {
 describe('performance.ts - buildMonthView', () => {
   it('handles 10 fixed expenses', () => {
     const state = {
-      ...emptyFinanceState(),
+      ...emptyFinanceData(),
       currentDate: new Date('2026-04-15'),
       fixedExpenses: generateFixedExpenses(10),
       revenues: generateRevenues(1),
@@ -94,7 +94,7 @@ describe('performance.ts - buildMonthView', () => {
 
   it('handles 100 fixed expenses', () => {
     const state = {
-      ...emptyFinanceState(),
+      ...emptyFinanceData(),
       currentDate: new Date('2026-04-15'),
       fixedExpenses: generateFixedExpenses(100),
       revenues: generateRevenues(1),
@@ -113,7 +113,7 @@ describe('performance.ts - buildMonthView', () => {
 
   it('handles 50 installments', () => {
     const state = {
-      ...emptyFinanceState(),
+      ...emptyFinanceData(),
       currentDate: new Date('2026-04-15'),
       fixedExpenses: [],
       revenues: generateRevenues(1),
@@ -133,7 +133,7 @@ describe('performance.ts - buildMonthView', () => {
   it('handles 20 month overrides', () => {
     const overrides = generateOverrides(20);
     const state = {
-      ...emptyFinanceState(),
+      ...emptyFinanceData(),
       currentDate: new Date('2026-04-15'),
       fixedExpenses: generateFixedExpenses(20),
       revenues: generateRevenues(1),
@@ -152,7 +152,7 @@ describe('performance.ts - buildMonthView', () => {
 
   it('handles large dataset (100 expenses + 50 installments + 10 revenues)', () => {
     const state = {
-      ...emptyFinanceState(),
+      ...emptyFinanceData(),
       currentDate: new Date('2026-04-15'),
       fixedExpenses: generateFixedExpenses(100),
       revenues: generateRevenues(10),
@@ -170,7 +170,7 @@ describe('performance.ts - buildMonthView', () => {
   });
 
   it('handles empty state', () => {
-    const state = emptyFinanceState();
+    const state = emptyFinanceData();
 
     const start = performance.now();
     for (let i = 0; i < 1000; i++) {
@@ -187,7 +187,7 @@ describe('performance.ts - buildMonthView', () => {
       active: i % 2 === 0,
     }));
     const state = {
-      ...emptyFinanceState(),
+      ...emptyFinanceData(),
       currentDate: new Date('2026-04-15'),
       fixedExpenses,
       revenues: generateRevenues(1),

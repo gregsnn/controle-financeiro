@@ -1,0 +1,98 @@
+import { getMonthCardBills, getMonthRevenueAmounts } from '../domain/overrides/facade';
+import type { MonthView } from '../domain/types';
+import { enrichCardsWithColors } from '../lib/bankColors';
+import { parseMonthKey } from '../lib/dates';
+import { memoizeByRefs } from '../lib/memo';
+import { buildMonthView } from '../selectors/buildMonth';
+import {
+  buildTrackedCardBills,
+  mergeCardBillsWithTrackedExpenses,
+} from '../selectors/summarySelectors';
+import type { StoreState } from './financeStore';
+
+/** Seletores do store: todos devolvem a mesma referência enquanto a fatia não muda. */
+
+export const selectStatus = (state: StoreState) => state.status;
+export const selectViewMonth = (state: StoreState) => state.viewMonth;
+export const selectTheme = (state: StoreState) => state.data.settings.theme;
+export const selectFixedExpenses = (state: StoreState) => state.data.fixedExpenses;
+export const selectMonthOverrides = (state: StoreState) => state.data.monthOverrides;
+
+const viewDate = memoizeByRefs((viewMonth: string) => parseMonthKey(viewMonth));
+export const selectViewDate = (state: StoreState) => viewDate(state.viewMonth);
+
+const enrichedCards = memoizeByRefs(enrichCardsWithColors<StoreState['data']['cards'][number]>);
+/** Cartões na ordem do usuário, com cor do banco quando não definida. */
+export const selectCards = (state: StoreState) => enrichedCards(state.data.cards);
+
+const monthView = memoizeByRefs(
+  (
+    fixedExpenses: StoreState['data']['fixedExpenses'],
+    variableExpenses: StoreState['data']['variableExpenses'],
+    installments: StoreState['data']['installments'],
+    revenues: StoreState['data']['revenues'],
+    monthOverrides: StoreState['data']['monthOverrides'],
+    viewMonth: string
+  ): MonthView =>
+    buildMonthView(
+      { fixedExpenses, variableExpenses, installments, revenues, monthOverrides },
+      parseMonthKey(viewMonth)
+    )
+);
+
+export const selectMonthView = (state: StoreState): MonthView =>
+  monthView(
+    state.data.fixedExpenses,
+    state.data.variableExpenses,
+    state.data.installments,
+    state.data.revenues,
+    state.data.monthOverrides,
+    state.viewMonth
+  );
+
+const monthRevenues = memoizeByRefs(
+  (
+    revenues: StoreState['data']['revenues'],
+    monthOverrides: StoreState['data']['monthOverrides'],
+    viewMonth: string
+  ) =>
+    buildMonthView(
+      { fixedExpenses: [], installments: [], revenues, monthOverrides },
+      parseMonthKey(viewMonth)
+    ).revenues
+);
+
+/** Receitas do mês: não depende de despesas, então editar uma despesa não a recalcula. */
+export const selectMonthRevenues = (state: StoreState) =>
+  monthRevenues(state.data.revenues, state.data.monthOverrides, state.viewMonth);
+
+const monthInstallments = memoizeByRefs(
+  (
+    installments: StoreState['data']['installments'],
+    monthOverrides: StoreState['data']['monthOverrides'],
+    viewMonth: string
+  ) =>
+    buildMonthView(
+      { fixedExpenses: [], installments, revenues: [], monthOverrides },
+      parseMonthKey(viewMonth)
+    ).installments
+);
+
+export const selectMonthInstallments = (state: StoreState) =>
+  monthInstallments(state.data.installments, state.data.monthOverrides, state.viewMonth);
+
+const monthRevenueAmounts = memoizeByRefs(getMonthRevenueAmounts);
+export const selectMonthRevenueAmounts = (state: StoreState) =>
+  monthRevenueAmounts(state.data.monthOverrides, state.viewMonth);
+
+const monthCardBills = memoizeByRefs(
+  (monthOverrides: StoreState['data']['monthOverrides'], viewMonth: string, view: MonthView) =>
+    mergeCardBillsWithTrackedExpenses(
+      getMonthCardBills(monthOverrides, viewMonth),
+      buildTrackedCardBills(view)
+    )
+);
+
+/** Faturas do mês: valor manual (override) ou soma dos lançamentos no cartão. */
+export const selectMonthCardBills = (state: StoreState) =>
+  monthCardBills(state.data.monthOverrides, state.viewMonth, selectMonthView(state));

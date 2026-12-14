@@ -1,0 +1,38 @@
+import { createContext, useEffect, useState, type ReactNode } from 'react';
+import { DexieFinanceRepository } from '../persistence/dexie/dexieFinanceRepository';
+import { createFinanceStore, type FinanceStore } from './financeStore';
+import { createWriteQueue, installLifecycleFlush } from './writeQueue';
+
+export const FinanceStoreContext = createContext<FinanceStore | null>(null);
+
+let defaultStore: FinanceStore | null = null;
+
+/**
+ * Store padrão do app (um só por página, mesmo com StrictMode/HMR): Dexie local e
+ * fila de escrita com flush no ciclo de vida da página.
+ */
+export function getDefaultFinanceStore(): FinanceStore {
+  if (!defaultStore) {
+    const repo = new DexieFinanceRepository();
+    const queue = createWriteQueue(repo);
+    installLifecycleFlush(queue);
+    defaultStore = createFinanceStore(repo, { queue });
+  }
+  return defaultStore;
+}
+
+interface StoreProviderProps {
+  children: ReactNode;
+  /** Store injetado (testes); sem ele, usa o padrão com Dexie. */
+  store?: FinanceStore;
+}
+
+export function StoreProvider({ children, store: injected }: StoreProviderProps) {
+  const [store] = useState(() => injected ?? getDefaultFinanceStore());
+
+  useEffect(() => {
+    void store.actions.hydrate();
+  }, [store]);
+
+  return <FinanceStoreContext.Provider value={store}>{children}</FinanceStoreContext.Provider>;
+}

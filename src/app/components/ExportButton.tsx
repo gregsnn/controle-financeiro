@@ -1,24 +1,14 @@
 import { Link } from 'lucide-react';
-import type { FinanceState } from '../../shared/domain/types';
-import { generateExportLink } from '../../shared/lib/persistence/exportData';
-import { useFinance } from '../../shared/state/FinanceContext';
+import { generateExportLink } from '../../shared/persistence/backup/exportData';
+import { useFinanceStore } from '../../shared/state/hooks';
 
 export function ExportButton() {
-  const finance = useFinance();
+  // Lê o store só no clique: o botão não re-renderiza a cada edição.
+  const store = useFinanceStore();
 
   const handleExport = async () => {
     try {
-      const state: FinanceState = {
-        currentDate: finance.currentDate,
-        fixedExpenses: finance.fixedExpenses,
-        variableExpenses: finance.variableExpenses,
-        installments: finance.installments,
-        revenues: finance.revenues,
-        monthOverrides: finance.monthOverrides,
-        settings: finance.settings,
-        meta: finance.meta,
-      };
-      const link = await generateExportLink(state);
+      const link = await generateExportLink(store.getState().data, store.actions.flush);
       const copied = await navigator.clipboard
         .writeText(link)
         .then(() => true)

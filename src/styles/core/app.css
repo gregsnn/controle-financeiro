@@ -20,7 +20,7 @@
   --os-handle-bg-active: rgba(0, 0, 0, 0.46);
 }
 
-body[data-theme='premium'] .os-theme-ios {
+body[data-theme='dark'] .os-theme-ios {
   --os-handle-bg: rgba(255, 255, 255, 0.24);
   --os-handle-bg-hover: rgba(255, 255, 255, 0.36);
   --os-handle-bg-active: rgba(255, 255, 255, 0.5);
@@ -194,7 +194,7 @@ body[data-theme='premium'] .os-theme-ios {
   margin-top: var(--layout-gap-section);
 }
 
-body[data-theme='premium'] .app-topbar {
+body[data-theme='dark'] .app-topbar {
   background: var(--color-background-canvas);
   border-color: var(--color-border);
 }

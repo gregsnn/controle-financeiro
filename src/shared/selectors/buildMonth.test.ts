@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { OVERRIDE_TYPES } from '../domain/constants';
-import { emptyFinanceState } from '../lib/persistence/schema';
+import { emptyFinanceData } from '../persistence/schema';
 import { buildMonthView } from './buildMonth';
 
 describe('buildMonthView', () => {
   it('calculates totals correctly', () => {
     const state = {
-      ...emptyFinanceState(),
+      ...emptyFinanceData(),
       currentDate: new Date('2026-04-15'),
       fixedExpenses: [
         {
@@ -57,7 +57,7 @@ describe('buildMonthView', () => {
 
   it('includes variable expenses in the selected month totals', () => {
     const state = {
-      ...emptyFinanceState(),
+      ...emptyFinanceData(),
       currentDate: new Date('2026-04-15'),
       revenues: [
         {
@@ -108,7 +108,7 @@ describe('buildMonthView', () => {
 
   it('includes revenues with null endMonth (infinite) for future months', () => {
     const state = {
-      ...emptyFinanceState(),
+      ...emptyFinanceData(),
       currentDate: new Date('2026-05-15'),
       fixedExpenses: [],
       revenues: [
@@ -135,7 +135,7 @@ describe('buildMonthView', () => {
 
   it('applies monthly received status overrides to revenues', () => {
     const state = {
-      ...emptyFinanceState(),
+      ...emptyFinanceData(),
       currentDate: new Date('2026-05-01'),
       revenues: [
         {
@@ -168,7 +168,7 @@ describe('buildMonthView', () => {
 
   it('includes non-recurring revenue only in its start month', () => {
     const state = {
-      ...emptyFinanceState(),
+      ...emptyFinanceData(),
       fixedExpenses: [],
       revenues: [
         {
@@ -198,7 +198,7 @@ describe('buildMonthView', () => {
 
   it('includes revenues starting in future month', () => {
     const state = {
-      ...emptyFinanceState(),
+      ...emptyFinanceData(),
       currentDate: new Date(2026, 4, 1), // May 2026 (month is 0-indexed)
       fixedExpenses: [],
       revenues: [
@@ -225,7 +225,7 @@ describe('buildMonthView', () => {
 
   it('handles May 2026 correctly (month is 0-indexed in Date constructor)', () => {
     const state = {
-      ...emptyFinanceState(),
+      ...emptyFinanceData(),
       currentDate: new Date(2026, 4, 15), // May = month 4 (0-indexed)
       fixedExpenses: [],
       revenues: [
@@ -262,7 +262,7 @@ describe('buildMonthView', () => {
 
   it('includes revenues with null endMonth (infinite) for current month', () => {
     const state = {
-      ...emptyFinanceState(),
+      ...emptyFinanceData(),
       currentDate: new Date('2026-04-15'),
       fixedExpenses: [],
       revenues: [
@@ -289,7 +289,7 @@ describe('buildMonthView', () => {
 
   it('filters inactive items', () => {
     const state = {
-      ...emptyFinanceState(),
+      ...emptyFinanceData(),
       currentDate: new Date('2026-04-15'),
       fixedExpenses: [
         {
@@ -329,7 +329,7 @@ describe('buildMonthView', () => {
 
   it('keeps historical months after a recurring item is closed', () => {
     const baseState = {
-      ...emptyFinanceState(),
+      ...emptyFinanceData(),
       fixedExpenses: [
         {
           id: '1',
@@ -371,7 +371,7 @@ describe('buildMonthView', () => {
 
   it('applies overrides to amounts', () => {
     const state = {
-      ...emptyFinanceState(),
+      ...emptyFinanceData(),
       currentDate: new Date('2026-04-15'),
       fixedExpenses: [
         {
@@ -407,7 +407,7 @@ describe('buildMonthView', () => {
 
   it('applies revenue overrides (name) for current month', () => {
     const state = {
-      ...emptyFinanceState(),
+      ...emptyFinanceData(),
       currentDate: new Date('2026-04-15'),
       fixedExpenses: [],
       revenues: [
@@ -442,7 +442,7 @@ describe('buildMonthView', () => {
 
   it('hides revenue when override.hidden is true for the month', () => {
     const state = {
-      ...emptyFinanceState(),
+      ...emptyFinanceData(),
       currentDate: new Date('2026-04-15'),
       fixedExpenses: [],
       revenues: [
@@ -477,7 +477,7 @@ describe('buildMonthView', () => {
 
   it('calculates installment progress', () => {
     const state = {
-      ...emptyFinanceState(),
+      ...emptyFinanceData(),
       currentDate: new Date('2026-04-15'),
       fixedExpenses: [],
       revenues: [],
@@ -505,7 +505,7 @@ describe('buildMonthView', () => {
 
   it('marks paid items', () => {
     const state = {
-      ...emptyFinanceState(),
+      ...emptyFinanceData(),
       currentDate: new Date('2026-04-15'),
       fixedExpenses: [
         {

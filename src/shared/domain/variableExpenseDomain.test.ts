@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createDefaultVariableExpense } from './factories';
 import { normalizeVariableExpense } from './normalizers';
-import { addVariableExpense, removeVariableExpense, updateVariableExpense } from './stateReducers';
-import { emptyFinanceState } from '../lib/persistence/schema';
+import { patchItem, removeById, upsertById } from './reducers';
 
 describe('variable expense domain', () => {
   it('creates a default variable expense with low-friction defaults', () => {
@@ -49,27 +48,23 @@ describe('variable expense domain', () => {
     expect(normalizeVariableExpense({ name: 'Cafe', amount: 12 }).paymentMethod).toBe('pix');
   });
 
-  it('adds, updates and removes variable expenses through reducers', () => {
-    const state = emptyFinanceState();
-    const withExpense = addVariableExpense(state, {
+  it('adds, updates and removes variable expenses through list reducers', () => {
+    const created = createDefaultVariableExpense({
       id: 'var-1',
       name: 'Mercado',
       amount: 120,
       date: '2026-05-10',
       monthKey: '2026-05',
     });
+    const withExpense = upsertById([], created);
 
-    expect(withExpense.variableExpenses).toHaveLength(1);
-    expect(withExpense.variableExpenses[0]).toMatchObject({
-      id: 'var-1',
-      name: 'Mercado',
-      amount: 120,
-    });
+    expect(withExpense).toHaveLength(1);
+    expect(withExpense[0]).toMatchObject({ id: 'var-1', name: 'Mercado', amount: 120 });
 
-    const updated = updateVariableExpense(withExpense, 'var-1', { amount: 150, paid: false });
-    expect(updated.variableExpenses[0]).toMatchObject({ amount: 150, paid: false });
+    const updated = upsertById(withExpense, patchItem(created, { amount: 150, paid: false }));
+    expect(updated).toHaveLength(1);
+    expect(updated[0]).toMatchObject({ amount: 150, paid: false });
 
-    const removed = removeVariableExpense(updated, 'var-1');
-    expect(removed.variableExpenses).toHaveLength(0);
+    expect(removeById(updated, ['var-1'])).toHaveLength(0);
   });
 });

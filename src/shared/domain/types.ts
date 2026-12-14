@@ -1,4 +1,21 @@
-export interface FixedExpense {
+/**
+ * Metadados de sincronização: toda entidade persistida tem `updatedAt` e exclusão lógica
+ * (`deletedAt`). Opcionais no domínio; o store carimba antes de gravar.
+ */
+export interface SyncMeta {
+  id: string;
+  updatedAt: string;
+  deletedAt: string | null;
+}
+
+export type Synced<T extends { id: string }> = T & SyncMeta;
+
+interface SyncFields {
+  updatedAt?: string;
+  deletedAt?: string | null;
+}
+
+export interface FixedExpense extends SyncFields {
   id: string;
   name: string;
   amount: number;
@@ -13,7 +30,7 @@ export interface FixedExpense {
   recurring?: boolean;
 }
 
-export interface Installment {
+export interface Installment extends SyncFields {
   id: string;
   name: string;
   totalInstallments: number;
@@ -36,7 +53,7 @@ export interface InstallmentItem {
   currentInstallment: number;
 }
 
-export interface Revenue {
+export interface Revenue extends SyncFields {
   id: string;
   name: string;
   baseAmount: number;
@@ -48,7 +65,7 @@ export interface Revenue {
   notes: string;
 }
 
-export interface VariableExpense {
+export interface VariableExpense extends SyncFields {
   id: string;
   name: string;
   amount: number;
@@ -71,7 +88,7 @@ export type OverrideType =
   | 'cardBillAmount'
   | 'cardBillPayment';
 
-export interface MonthOverride {
+export interface MonthOverride extends SyncFields {
   id: string;
   type: OverrideType;
   itemId: string;
@@ -82,9 +99,10 @@ export interface MonthOverride {
   paid?: boolean;
 }
 
+export type Theme = 'light' | 'dark';
+
 export interface Settings {
-  theme: 'default' | 'premium';
-  cardBills?: CardBillItem[];
+  theme: Theme;
 }
 
 export interface Meta {
@@ -93,16 +111,43 @@ export interface Meta {
   lastResetAt: Date | null;
 }
 
-export interface FinanceState {
-  currentDate: Date;
+/** Cartão persistido na tabela `cards`; `order` guarda a posição escolhida pelo usuário. */
+export interface Card extends CardBillItem, SyncFields {
+  order?: number;
+}
+
+/** Dados do usuário: o que é persistido e exportado. */
+export interface FinanceData {
   fixedExpenses: FixedExpense[];
   variableExpenses: VariableExpense[];
   installments: Installment[];
   revenues: Revenue[];
   monthOverrides: MonthOverride[];
+  cards: Card[];
   settings: Settings;
   meta: Meta;
 }
+
+/** Entidades com tabela própria, por nome de coleção. */
+export interface FinanceEntities {
+  fixedExpenses: FixedExpense;
+  variableExpenses: VariableExpense;
+  installments: Installment;
+  revenues: Revenue;
+  monthOverrides: MonthOverride;
+  cards: Card;
+}
+
+export type EntityName = keyof FinanceEntities;
+
+export const ENTITY_NAMES: readonly EntityName[] = [
+  'fixedExpenses',
+  'variableExpenses',
+  'installments',
+  'revenues',
+  'monthOverrides',
+  'cards',
+];
 
 export interface MonthViewFixedExpense extends FixedExpense {
   paid: boolean;

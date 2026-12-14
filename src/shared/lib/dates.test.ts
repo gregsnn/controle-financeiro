@@ -42,10 +42,12 @@ describe('dates', () => {
 
 describe('changeMonth', () => {
   it('não pula fevereiro quando o dia atual é 31', async () => {
-    const { changeMonth } = await import('../domain/stateReducers');
-    const { emptyFinanceState } = await import('./persistence/schema');
-    const state = { ...emptyFinanceState(), currentDate: new Date(2026, 0, 31) };
-    expect(toMonthKey(changeMonth(state, 1).currentDate)).toBe('2026-02');
-    expect(toMonthKey(changeMonth(state, -1).currentDate)).toBe('2025-12');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 0, 31, 12));
+    const { changeMonth } = await import('../domain/reducers');
+    const viewMonth = toMonthKey();
+    expect(changeMonth(viewMonth, 1)).toBe('2026-02');
+    expect(changeMonth(viewMonth, -1)).toBe('2025-12');
+    vi.useRealTimers();
   });
 });

@@ -1,9 +1,7 @@
 import { renderHook, waitFor } from '@testing-library/react';
-import type { SetStateAction } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createTestStore } from '../../../test/renderWithStore';
 import { useHashImport } from '../../../app/hooks/useHashImport';
-import { createActions } from '../../domain/actionFactory';
-import type { FinanceState } from '../../domain/types';
 import { BackupValidationError, importFinanceBackupFile, validateBackup } from './backupValidation';
 import { encodeStateToHash, type ExportData } from './exportData';
 
@@ -63,9 +61,21 @@ describe('validateBackup', () => {
     const result = validateBackup(backup());
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(result.state.fixedExpenses).toHaveLength(1);
-      expect(result.state.monthOverrides).toHaveLength(1);
+      expect(result.data.fixedExpenses).toHaveLength(1);
+      expect(result.data.monthOverrides).toHaveLength(1);
+      expect(result.data.cards).toEqual([{ id: 'card_1', name: 'Inter', dueDay: 10, order: 0 }]);
+      expect(result.data.settings).toEqual({ theme: 'light' });
     }
+  });
+
+  it('aceita backup v3 com tabela cards e valida cada cartão', () => {
+    const v3 = { ...backup({ cards: [{ id: 'c1', name: 'Nu', order: 0 }] }), version: 3 };
+    const ok = validateBackup(v3);
+    expect(ok.ok && ok.data.cards.map((card) => card.id)).toEqual(['c1']);
+
+    const bad = validateBackup(backup({ cards: [{ id: 'c1', name: 'Nu', dueDay: 40 }] }));
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) expect(bad.errors).toEqual(['cards[0].dueDay: dia entre 1 e 31']);
   });
 
   it('rejeita override com type inválido', () => {
@@ -120,44 +130,40 @@ describe('import por link com backup inválido', () => {
   });
 
   it('não escreve nada no repositório e limpa o hash', async () => {
-    const repository = { replaceAll: vi.fn(async () => {}), clearAll: vi.fn(async () => {}) };
-    const queue = { cancel: vi.fn(), run: <R>(op: () => Promise<R>) => op() };
-    const setState = vi.fn();
-    const actions = createActions(setState, { repository, queue });
+    const { store, repo } = await createTestStore();
+    const replaceAll = vi.spyOn(repo, 'replaceAll');
     const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const before = store.getState();
 
     window.history.replaceState(null, '', `/#import=${encodeStateToHash(invalidOverride)}`);
-    renderHook(() => useHashImport({ isReady: true, onImport: actions.importFinanceState }));
+    renderHook(() => useHashImport({ isReady: true, onImport: store.actions.importBackup }));
 
     await waitFor(() => expect(window.location.hash).toBe(''));
     expect(alertSpy).toHaveBeenCalledWith(expect.stringContaining('nada foi importado'));
     expect(confirmSpy).not.toHaveBeenCalled();
-    expect(repository.replaceAll).not.toHaveBeenCalled();
-    expect(setState).not.toHaveBeenCalled();
+    expect(replaceAll).not.toHaveBeenCalled();
+    expect(store.getState()).toBe(before);
   });
 
   it('com backup válido, grava pelo repositório antes de trocar o estado', async () => {
+    const { store, repo } = await createTestStore();
     const calls: string[] = [];
-    const repository = {
-      replaceAll: vi.fn(async () => {
-        calls.push('replaceAll');
-      }),
-      clearAll: vi.fn(async () => {}),
-    };
-    const queue = { cancel: vi.fn(), run: <R>(op: () => Promise<R>) => op() };
-    const setState = vi.fn((_next: SetStateAction<FinanceState | null>) => {
-      calls.push('setState');
+    const original = repo.replaceAll.bind(repo);
+    vi.spyOn(repo, 'replaceAll').mockImplementation(async (snapshot) => {
+      await original(snapshot);
+      calls.push('replaceAll');
     });
-    const actions = createActions(setState, { repository, queue });
+    store.subscribe(() => calls.push('setState'));
     vi.spyOn(window, 'alert').mockImplementation(() => {});
     vi.spyOn(window, 'confirm').mockReturnValue(true);
 
     window.history.replaceState(null, '', `/#import=${encodeStateToHash(backup())}`);
-    renderHook(() => useHashImport({ isReady: true, onImport: actions.importFinanceState }));
+    renderHook(() => useHashImport({ isReady: true, onImport: store.actions.importBackup }));
 
     await waitFor(() => expect(window.location.hash).toBe(''));
     expect(calls).toEqual(['replaceAll', 'setState']);
+    expect(await repo.fixedExpenses.list()).toHaveLength(1);
   });
 
   it('espera a hidratação (isReady) antes de processar o link', () => {
