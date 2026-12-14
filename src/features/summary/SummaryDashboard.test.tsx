@@ -20,6 +20,7 @@ const monthView: MonthView = {
       paid: false,
     },
   ],
+  variableExpenses: [],
   installments: [
     {
       id: 'installment-1',
@@ -36,7 +37,7 @@ const monthView: MonthView = {
     },
   ],
   revenues: [],
-  totals: { despesasFixas: 10, receitas: 0, installments: 10 },
+  totals: { despesasFixas: 10, despesasVariaveis: 0, receitas: 0, installments: 10 },
 };
 
 describe('SummaryDashboard.tsx', () => {

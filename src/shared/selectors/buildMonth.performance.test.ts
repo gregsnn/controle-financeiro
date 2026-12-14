@@ -52,7 +52,6 @@ function generateRevenues(count: number): Revenue[] {
       active: true,
       startMonth: '2025-01',
       endMonth: null,
-      category: 'outro',
       notes: '',
     });
   }

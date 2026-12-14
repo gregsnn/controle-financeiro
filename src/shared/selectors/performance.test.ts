@@ -54,9 +54,10 @@ describe('performanceFull.ts - All modules stress test', () => {
           notes: '',
           paid: false,
         })),
+        variableExpenses: [],
         installments: [],
         revenues: [],
-        totals: { despesasFixas: 0, receitas: 0, installments: 0 },
+        totals: { despesasFixas: 0, despesasVariaveis: 0, receitas: 0, installments: 0 },
       };
 
       const start = performance.now();
@@ -70,9 +71,10 @@ describe('performanceFull.ts - All modules stress test', () => {
     it('handles empty input', () => {
       const monthView: MonthView = {
         fixedExpenses: [],
+        variableExpenses: [],
         installments: [],
         revenues: [],
-        totals: { despesasFixas: 0, receitas: 0, installments: 0 },
+        totals: { despesasFixas: 0, despesasVariaveis: 0, receitas: 0, installments: 0 },
       };
 
       const start = performance.now();
@@ -86,7 +88,8 @@ describe('performanceFull.ts - All modules stress test', () => {
 
   describe('chartSeries - buildCardSeries', () => {
     it('handles 50 items', () => {
-      const monthView = {
+      const monthView: MonthView = {
+        variableExpenses: [],
         fixedExpenses: Array.from({ length: 25 }, (_, i) => ({
           id: `f${i}`,
           amount: 100 + i,
@@ -115,7 +118,7 @@ describe('performanceFull.ts - All modules stress test', () => {
           paid: false,
         })),
         revenues: [],
-        totals: { despesasFixas: 0, receitas: 0, installments: 0 },
+        totals: { despesasFixas: 0, despesasVariaveis: 0, receitas: 0, installments: 0 },
       };
 
       const start = performance.now();
@@ -129,7 +132,8 @@ describe('performanceFull.ts - All modules stress test', () => {
 
   describe('chartSeries - buildCardStatusSeries', () => {
     it('handles 50 items', () => {
-      const monthView = {
+      const monthView: MonthView = {
+        variableExpenses: [],
         fixedExpenses: Array.from({ length: 25 }, (_, i) => ({
           id: `f${i}`,
           amount: 100 + i,
@@ -158,7 +162,7 @@ describe('performanceFull.ts - All modules stress test', () => {
           paid: i % 2 === 0,
         })),
         revenues: [],
-        totals: { despesasFixas: 0, receitas: 0, installments: 0 },
+        totals: { despesasFixas: 0, despesasVariaveis: 0, receitas: 0, installments: 0 },
       };
 
       const start = performance.now();

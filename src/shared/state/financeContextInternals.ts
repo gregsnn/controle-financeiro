@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from 'react';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, type MutableRefObject } from 'react';
 import {
   migrateLegacyCardBills,
   normalizeFixedExpense,
@@ -18,6 +18,7 @@ import type {
 import { emptyFinanceState } from '../lib/persistence/schema';
 import { financeRepository } from '../lib/persistence/storage';
 import { monthKey } from '../lib/utils';
+import { persistQueue, type PersistQueue } from './persistQueue';
 import { buildMonthView } from '../selectors/buildMonth';
 
 export const EMPTY_MONTH_VIEW: MonthView = {
@@ -80,62 +81,38 @@ export function useHydrateFinanceState(
   }, [setIsReady, setState]);
 }
 
-export function usePersistFinanceState(state: FinanceState | null, isReady: boolean) {
-  // Debounce persistence and run on idle to avoid frequent heavy writes.
+export function usePersistFinanceState(
+  state: FinanceState | null,
+  isReady: boolean,
+  lastPersistedRef: MutableRefObject<FinanceState | null>,
+  queue: PersistQueue<FinanceState> = persistQueue
+) {
+  // Agenda (debounce) a gravação a cada mudança; a fila serializa as escritas.
   useEffect(() => {
     if (!isReady || !state) return;
+    if (state === lastPersistedRef.current) return;
+    queue.schedule(state);
+  }, [isReady, lastPersistedRef, queue, state]);
 
-    let handle: number | null = null;
-    let idleHandle: any = null;
-
-    const doSave = () => {
-      financeRepository.saveState(state).catch((error) => {
-        console.error('Failed to save finance state:', error);
-      });
-      handle = null;
-      idleHandle = null;
-    };
-
-    const schedule = () => {
-      // Prefer requestIdleCallback when available (more user-friendly than setTimeout)
-      // Use shorter timeout (500ms) for faster persistence on slow idle detection
-      if (typeof window !== 'undefined' && (window as any).requestIdleCallback) {
-        idleHandle = (window as any).requestIdleCallback(doSave, { timeout: 500 });
-      } else {
-        handle = window.setTimeout(doSave, 250);
-      }
-    };
-
-    // cancel previous then schedule a new one (debounce)
-    if (typeof window !== 'undefined') {
-      if ((window as any).cancelIdleCallback && idleHandle)
-        (window as any).cancelIdleCallback(idleHandle);
-      if (handle) clearTimeout(handle);
-    }
-    schedule();
-
-    // attempt to flush on unload
+  // Ao esconder ou sair da página, grava o que estiver pendente.
+  useEffect(() => {
     const flush = () => {
-      try {
-        // best-effort synchronous save: may not complete, but attempt
-        financeRepository.saveState(state);
-      } catch (error) {
-        // Log error but don't throw (unload handlers shouldn't throw)
-        console.warn('Failed to flush finance state on unload:', error);
-      }
+      queue.flush().catch((error: unknown) => {
+        console.warn('Failed to flush finance state:', error);
+      });
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') flush();
     };
 
-    window.addEventListener('beforeunload', flush);
-
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pagehide', flush);
     return () => {
-      if (typeof window !== 'undefined') {
-        if (idleHandle && (window as any).cancelIdleCallback)
-          (window as any).cancelIdleCallback(idleHandle);
-        if (handle) clearTimeout(handle);
-      }
-      window.removeEventListener('beforeunload', flush);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pagehide', flush);
+      flush();
     };
-  }, [isReady, state]);
+  }, [queue]);
 }
 
 export function useThemeSync(theme: FinanceState['settings']['theme'] | undefined) {

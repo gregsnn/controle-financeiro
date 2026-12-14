@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { Revenue } from '../../shared/domain/types';
 import { isMonthInRange } from '../../shared/lib/utils';
 
-export function useActiveRevenues(items: Revenue[], currentMonthKey: string) {
+export function useActiveRevenues<T extends Revenue>(items: T[], currentMonthKey: string): T[] {
   return useMemo(
     () =>
       items.filter((item) => {

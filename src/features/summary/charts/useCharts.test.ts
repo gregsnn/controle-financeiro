@@ -4,6 +4,7 @@ import { buildInstallmentChartDataKey, buildPieChartDataKey } from './useCharts'
 
 function buildMonthView(overrides: Partial<MonthView> = {}): MonthView {
   return {
+    variableExpenses: [],
     fixedExpenses: [
       {
         id: 'fixed-1',
@@ -40,16 +41,18 @@ function buildMonthView(overrides: Partial<MonthView> = {}): MonthView {
         id: 'rev-1',
         name: 'Salario',
         baseAmount: 5000,
+        amount: 5000,
+        received: false,
         active: true,
         startMonth: '2026-01',
         endMonth: null,
-        category: 'trabalho',
         notes: '',
       },
     ],
     totals: {
       receitas: 5000,
       despesasFixas: 120,
+      despesasVariaveis: 0,
       installments: 250,
     },
     ...overrides,

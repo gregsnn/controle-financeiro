@@ -6,20 +6,22 @@ import type { MonthOverride, MonthView } from '../../shared/domain/types';
 
 const monthView: MonthView = {
   fixedExpenses: [],
+  variableExpenses: [],
   installments: [],
   revenues: [
     {
       id: 'revenue-1',
       name: 'Salario',
       baseAmount: 10000,
+      amount: 10000,
+      received: false,
       active: true,
       startMonth: '2026-01',
       endMonth: null,
-      category: 'outro',
       notes: '',
     },
   ],
-  totals: { despesasFixas: 0, receitas: 10000, installments: 0 },
+  totals: { despesasFixas: 0, despesasVariaveis: 0, receitas: 10000, installments: 0 },
 };
 
 describe('Summary.tsx', () => {

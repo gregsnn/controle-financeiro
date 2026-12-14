@@ -6,8 +6,9 @@ import {
   normalizeVariableExpense,
 } from '../../domain/actions';
 import type { FinanceState } from '../../domain/types';
+import { persistQueue } from '../../state/persistQueue';
+import { nowISO, parseMonthKey, toLocalDate, toMonthKey } from '../dates';
 import { emptyFinanceState, financeSchemaVersion } from './schema';
-import { loadFinanceState } from './storage';
 
 export interface ExportData {
   version: number;
@@ -22,8 +23,6 @@ export interface ExportData {
     meta: Record<string, unknown>;
   };
 }
-
-type ExportDataInput = ExportData | Record<string, unknown>;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -76,7 +75,7 @@ export function buildFinanceStateFromBackup(input: unknown): FinanceState {
         : '';
 
   const currentDate = currentMonthKey
-    ? new Date(`${currentMonthKey}-01T00:00:00`)
+    ? parseMonthKey(currentMonthKey)
     : toDate((data as Record<string, unknown>).currentDate, base.currentDate);
 
   const importedState = migrateLegacyCardBills({
@@ -116,25 +115,28 @@ export function buildFinanceStateFromBackup(input: unknown): FinanceState {
   };
 }
 
-async function exportAllData(): Promise<ExportData> {
-  const state = await loadFinanceState();
-
+/** Monta o backup a partir do estado em memória (função pura). */
+export function buildExportData(state: FinanceState, exportedAt: string = nowISO()): ExportData {
   return {
     version: 2,
-    exportedAt: new Date().toISOString(),
+    exportedAt,
     data: {
       fixedExpenses: state.fixedExpenses,
       variableExpenses: state.variableExpenses,
       installments: state.installments,
       revenues: state.revenues,
       monthOverrides: state.monthOverrides,
-      settings: state.settings as unknown as Record<string, unknown>,
-      meta: state.meta as unknown as Record<string, unknown>,
+      settings: { ...state.settings, currentMonthKey: toMonthKey(state.currentDate) },
+      meta: { ...state.meta },
     },
   };
 }
 
-function encodeStateToHash(state: ExportData): string {
+type Flush = () => Promise<void>;
+
+const flushPending: Flush = () => persistQueue.flush();
+
+export function encodeStateToHash(state: ExportData): string {
   const json = JSON.stringify(state);
   const bytes = new TextEncoder().encode(json);
   let binary = '';
@@ -143,66 +145,43 @@ function encodeStateToHash(state: ExportData): string {
   return base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-function decodeHashToState(hash: string): ExportData | null {
+export function decodeHashToState(hash: string): unknown {
   try {
     const padded =
       hash.replace(/-/g, '+').replace(/_/g, '/') + '=='.slice(0, (4 - (hash.length % 4)) % 4);
     const binary = atob(padded);
     const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
     const json = new TextDecoder().decode(bytes);
-    return JSON.parse(json) as ExportData;
+    return JSON.parse(json) as unknown;
   } catch (e) {
     console.error('Erro ao decodificar hash:', e);
     return null;
   }
 }
 
-async function generateExportLink(): Promise<string> {
-  const state = await loadFinanceState();
-  const data = {
-    version: 2,
-    exportedAt: new Date().toISOString(),
-    data: {
-      fixedExpenses: state.fixedExpenses,
-      variableExpenses: state.variableExpenses,
-      installments: state.installments,
-      revenues: state.revenues,
-      monthOverrides: state.monthOverrides,
-      settings: state.settings as unknown as Record<string, unknown>,
-      meta: state.meta as unknown as Record<string, unknown>,
-    },
-  };
-  const encoded = encodeStateToHash(data);
+/** Gera o link de importação a partir do estado em memória, depois de gravar o pendente. */
+export async function generateExportLink(
+  state: FinanceState,
+  flush: Flush = flushPending
+): Promise<string> {
+  await flush();
+  const encoded = encodeStateToHash(buildExportData(state));
   const baseUrl = window.location.origin + window.location.pathname;
   return `${baseUrl}#import=${encoded}`;
 }
 
-async function downloadJSON(): Promise<void> {
-  const data = await exportAllData();
+/** Baixa o backup JSON do estado em memória, depois de gravar o pendente. */
+export async function downloadJSON(
+  state: FinanceState,
+  flush: Flush = flushPending
+): Promise<void> {
+  await flush();
+  const data = buildExportData(state);
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `finance-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `finance-backup-${toLocalDate()}.json`;
   a.click();
   URL.revokeObjectURL(url);
-}
-
-async function importFinanceBackupFile(file: File): Promise<FinanceState> {
-  const raw = JSON.parse(await file.text()) as ExportDataInput;
-  return buildFinanceStateFromBackup(raw);
-}
-
-export {
-  decodeHashToState,
-  downloadJSON,
-  encodeStateToHash,
-  exportAllData,
-  generateExportLink,
-  importFinanceBackupFile,
-};
-
-if (typeof window !== 'undefined') {
-  (window as any).exportFinanceData = downloadJSON;
-  (window as any).importFinanceData = importFinanceBackupFile;
 }

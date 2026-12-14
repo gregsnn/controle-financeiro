@@ -1,3 +1,4 @@
+import { addMonths, parseMonthKey, toMonthKey } from '../lib/dates';
 import { createFinanceId } from '../lib/ids';
 import { softDeleteItem } from '../lib/utils';
 import { OVERRIDE_TYPES } from './constants';
@@ -13,23 +14,16 @@ import type {
   FinanceState,
   FixedExpense,
   Installment,
+  MonthOverride,
   OverrideType,
   Revenue,
   VariableExpense,
 } from './types';
 
 export function changeMonth(state: FinanceState, step: number): FinanceState {
-  const next = new Date(state.currentDate);
-  next.setMonth(next.getMonth() + step);
+  // Aritmética por mês (sem setMonth): dia 31 + 1 mês não pula fevereiro.
+  const next = parseMonthKey(addMonths(toMonthKey(new Date(state.currentDate)), step));
   return { ...state, currentDate: next };
-}
-
-export function resetDatabaseState(): null {
-  return null;
-}
-
-export function importState(_prev: FinanceState | null, nextState: FinanceState): FinanceState {
-  return nextState;
 }
 
 export function setTheme(state: FinanceState, theme: 'default' | 'premium'): FinanceState {
@@ -119,7 +113,7 @@ export function removeFixedExpense(state: FinanceState, id: string): FinanceStat
   return {
     ...state,
     fixedExpenses: state.fixedExpenses.map((item) =>
-      item.id === id ? softDeleteItem(item, state.currentDate) : item
+      item.id === id ? softDeleteItem(item, state.currentDate, 'endMonth') : item
     ),
   };
 }
@@ -139,7 +133,7 @@ export function removeRevenue(state: FinanceState, id: string): FinanceState {
   return {
     ...state,
     revenues: state.revenues.map((item) =>
-      item.id === id ? softDeleteItem(item, state.currentDate) : item
+      item.id === id ? softDeleteItem(item, state.currentDate, 'endMonth') : item
     ),
   };
 }
@@ -180,22 +174,43 @@ export interface UpsertOverrideParams {
   paid?: boolean;
 }
 
+type OverrideField = 'amount' | 'name' | 'hidden' | 'paid';
+
+/** Campos que cada tipo de override pode gravar; o resto é descartado. */
+export const OVERRIDE_FIELDS: Record<OverrideType, readonly OverrideField[]> = {
+  fixedExpense: ['amount', 'name', 'hidden'],
+  revenue: ['amount', 'name', 'hidden'],
+  fixedExpensePayment: ['paid'],
+  revenuePayment: ['paid'],
+  installmentPayment: ['paid'],
+  cardBillPayment: ['paid'],
+  revenueAmount: ['amount'],
+  cardBillAmount: ['amount'],
+};
+
+function pickOverrideFields(params: UpsertOverrideParams): Partial<MonthOverride> {
+  const allowed = OVERRIDE_FIELDS[params.type] ?? [];
+  const cleaned: Partial<MonthOverride> = {};
+  if (allowed.includes('amount') && params.amount !== undefined) {
+    cleaned.amount = Number(params.amount);
+  }
+  if (allowed.includes('name') && params.name !== undefined) cleaned.name = params.name;
+  if (allowed.includes('hidden') && params.hidden !== undefined) cleaned.hidden = params.hidden;
+  if (allowed.includes('paid') && typeof params.paid === 'boolean') cleaned.paid = params.paid;
+  return cleaned;
+}
+
 export function upsertMonthOverride(
   state: FinanceState,
   params: UpsertOverrideParams
 ): FinanceState {
-  const { type, itemId, monthKey: overrideMonthKey, amount, name, hidden, paid } = params;
+  const { type, itemId, monthKey: overrideMonthKey } = params;
 
   const idx = state.monthOverrides.findIndex((override) =>
     matchOverride(override, { type, itemId, monthKey: overrideMonthKey })
   );
 
-  const cleaned = {
-    ...(amount !== undefined ? { amount: Number(amount) } : {}),
-    ...(name !== undefined ? { name } : {}),
-    ...(hidden !== undefined ? { hidden } : {}),
-    ...(typeof paid === 'boolean' ? { paid } : {}),
-  };
+  const cleaned = pickOverrideFields(params);
 
   if (idx === -1) {
     return {

@@ -1,4 +1,5 @@
 import { createFinanceId } from '../lib/ids';
+import { emptyFinanceState } from '../lib/persistence/schema';
 import { monthKey } from '../lib/utils';
 import { OVERRIDE_TYPES } from './constants';
 import type { CardBillItem, FinanceState } from './types';
@@ -19,23 +20,6 @@ export function parseLegacyCardBill(value: unknown): number | null {
   const parsed = Number(normalized);
   if (!Number.isFinite(parsed) || parsed <= 0) return null;
   return parsed;
-}
-
-function createEmptyFinanceState(): FinanceState {
-  return {
-    currentDate: new Date(),
-    fixedExpenses: [],
-    variableExpenses: [],
-    installments: [],
-    revenues: [],
-    monthOverrides: [],
-    settings: { theme: 'default' },
-    meta: {
-      schemaVersion: 5,
-      createdAt: new Date(),
-      lastResetAt: null,
-    },
-  };
 }
 
 function normalizeCardBills(value: unknown): CardBillItem[] | undefined {
@@ -78,7 +62,7 @@ export function migrateLegacyCardBills(loadedState: Record<string, unknown>): Fi
     ...(settingsWithoutLegacyBills as Record<string, unknown>),
   } as FinanceState['settings'];
 
-  const emptyState = createEmptyFinanceState();
+  const emptyState = emptyFinanceState();
 
   if (!hasLegacyCardBills) {
     return {

@@ -1,62 +1,74 @@
-import { useEffect } from 'react';
-import {
-  buildFinanceStateFromBackup,
-  decodeHashToState,
-} from '../../shared/lib/persistence/exportData';
+import { useEffect, useRef } from 'react';
+import { validateBackup } from '../../shared/lib/persistence/backupValidation';
+import { decodeHashToState } from '../../shared/lib/persistence/exportData';
 import type { FinanceState } from '../../shared/domain/types';
 
 interface UseHashImportParams {
-  onImport: (state: FinanceState) => void;
+  /** Só processa o link depois que o estado do IndexedDB foi hidratado. */
+  isReady: boolean;
+  /** Grava o estado importado e só resolve quando a escrita terminou. */
+  onImport: (state: FinanceState) => Promise<void>;
 }
 
-export function useHashImport({ onImport }: UseHashImportParams) {
+function readImportPayload(hash: string): string | null {
+  if (!hash.includes('import=')) return null;
+  return hash.split('import=')[1]?.split('&')[0] ?? '';
+}
+
+function clearHash() {
+  const { pathname, search } = window.location;
+  window.history.replaceState(window.history.state, '', `${pathname}${search}`);
+}
+
+/**
+ * Importa dados de um link `#import=...`: valida tudo, pede confirmação,
+ * espera a gravação terminar e limpa o hash. Sem `setTimeout` nem reload.
+ */
+export function useHashImport({ isReady, onImport }: UseHashImportParams) {
+  const handledRef = useRef(false);
+
   useEffect(() => {
-    const checkHash = () => {
-      const fullUrl = window.location.href;
-      const hashIndex = fullUrl.indexOf('#');
-      const hash = hashIndex >= 0 ? fullUrl.substring(hashIndex) : '';
+    if (!isReady || handledRef.current) return;
 
-      if (!hash.includes('import=')) return;
+    const encoded = readImportPayload(window.location.hash);
+    if (encoded === null) return;
+    handledRef.current = true;
 
-      const encoded = hash.split('import=')[1]?.split('&')[0];
-      if (!encoded) {
-        window.location.hash = '';
+    const run = async () => {
+      if (!encoded) return;
+
+      let decoded: unknown = null;
+      try {
+        decoded = decodeHashToState(decodeURIComponent(encoded));
+      } catch (error) {
+        console.error('Erro ao decodificar link:', error);
+      }
+      if (!decoded) {
+        alert('Link de importação inválido ou expirado.');
         return;
       }
 
-      try {
-        const decoded = decodeURIComponent(encoded);
-        const data = decodeHashToState(decoded);
-        if (!data) {
-          alert('Link de importação inválido ou expirado.');
-          window.location.hash = '';
-          return;
-        }
-
-        const confirmed = window.confirm(
-          'Deseja importar os dados do link? Isso substituirá seus dados atuais.'
-        );
-        if (confirmed) {
-          try {
-            const state = buildFinanceStateFromBackup(data);
-            onImport(state);
-            alert('Dados importados com sucesso! A página será recarregada.');
-            setTimeout(() => window.location.reload(), 500);
-          } catch (err) {
-            console.error('Erro ao importar:', err);
-            alert('Erro ao importar dados. Verifique o console (F12).');
-          }
-        }
-      } catch (e) {
-        console.error('Erro ao decodificar link:', e);
-        alert('Link de importação inválido.');
+      const result = validateBackup(decoded);
+      if (!result.ok) {
+        console.error('Backup inválido:', result.errors);
+        alert(`Link rejeitado, nada foi importado.\n${result.errors.slice(0, 5).join('\n')}`);
+        return;
       }
 
-      window.location.hash = '';
+      const confirmed = window.confirm(
+        'Deseja importar os dados do link? Isso substituirá seus dados atuais.'
+      );
+      if (!confirmed) return;
+
+      try {
+        await onImport(result.state);
+        alert('Dados importados com sucesso!');
+      } catch (error) {
+        console.error('Erro ao importar:', error);
+        alert('Erro ao importar dados. Verifique o console (F12).');
+      }
     };
 
-    // Small delay to ensure URL is loaded
-    const timer = setTimeout(checkHash, 100);
-    return () => clearTimeout(timer);
-  }, [onImport]);
+    void run().finally(clearHash);
+  }, [isReady, onImport]);
 }

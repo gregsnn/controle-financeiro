@@ -37,7 +37,6 @@ function BillCard({
   onChange,
   onDelete,
   onEdit,
-  _canDelete,
   deleteReason,
 }: {
   card: CardBillItem;
@@ -46,7 +45,6 @@ function BillCard({
   onChange: (value: string) => void;
   onDelete: () => void;
   onEdit: () => void;
-  _canDelete: boolean;
   deleteReason?: string;
 }) {
   const [isEditing, setIsEditing] = useState(false);
@@ -182,7 +180,7 @@ function BillCard({
               title={`Apagar cartão ${displayName}`}
             >
               <Trash2 size={11} strokeWidth={2} aria-hidden />
-              Excluir
+              <span className="btn-label">Excluir</span>
             </button>
           )}
         </div>
@@ -432,7 +430,6 @@ export function CardBillsSection({
                 onChange={(v) => handleBillInputChange(c.id, v)}
                 onDelete={() => handleDeleteCard(c.id)}
                 onEdit={() => openEditCardModal(c)}
-                _canDelete={!cardDeleteReasons?.[c.id]}
                 deleteReason={cardDeleteReasons?.[c.id]}
               />
             ))}

@@ -2,7 +2,7 @@ import type { ChangeEvent, Dispatch, SetStateAction } from 'react';
 import type { CardBillItem } from '../../../shared/domain/types';
 import { useI18n } from '../../../shared/lib/i18n';
 import { applyMoneyMaskPreservingCaret } from '../../../shared/lib/format/moneyInput';
-import { CATEGORIES } from '../../../shared/ui/constants';
+import { categoryOptions } from '../../../shared/ui/constants';
 import { Input } from '../../../shared/ui/inputs';
 
 export type FixedExpenseFormState = {
@@ -146,9 +146,9 @@ export function FixedExpenseForm({ form, setForm, cards }: FixedExpenseFormProps
               setForm((prev) => ({ ...prev, category: e.target.value }))
             }
           >
-            {Object.entries(CATEGORIES).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
+            {categoryOptions(form.category).map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
               </option>
             ))}
           </select>

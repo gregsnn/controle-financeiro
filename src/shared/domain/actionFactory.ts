@@ -1,5 +1,8 @@
 import type { Dispatch, SetStateAction } from 'react';
+import type { IFinanceRepository } from '../lib/persistence/financeRepository';
+import { emptyFinanceState } from '../lib/persistence/schema';
 import { financeRepository } from '../lib/persistence/storage';
+import { persistQueue, type PersistQueue } from '../state/persistQueue';
 import {
   addFixedExpense as addFixedExpenseReducer,
   addInstallment as addInstallmentReducer,
@@ -7,12 +10,10 @@ import {
   addVariableExpense as addVariableExpenseReducer,
   changeMonth as changeMonthReducer,
   clearMonthOverride as clearMonthOverrideReducer,
-  importState as importStateReducer,
   removeFixedExpense as removeFixedExpenseReducer,
   removeInstallment as removeInstallmentReducer,
   removeRevenue as removeRevenueReducer,
   removeVariableExpense as removeVariableExpenseReducer,
-  resetDatabaseState,
   setCardBills as setCardBillsReducer,
   setTheme as setThemeReducer,
   updateFixedExpense as updateFixedExpenseReducer,
@@ -41,17 +42,36 @@ function withState(
   return reducer(state);
 }
 
-export function createActions(_state: FinanceState, setState: SetStateFunc, _currentDate: Date) {
+export interface ActionDeps {
+  repository: Pick<IFinanceRepository, 'replaceAll' | 'clearAll'>;
+  queue: Pick<PersistQueue<FinanceState>, 'cancel' | 'run'>;
+  /** Marca um estado como já gravado, para o save debounced não regravá-lo. */
+  markPersisted?: (state: FinanceState) => void;
+}
+
+const defaultDeps: ActionDeps = { repository: financeRepository, queue: persistQueue };
+
+export function createActions(setState: SetStateFunc, deps: ActionDeps = defaultDeps) {
+  const { repository, queue, markPersisted } = deps;
   return {
     changeMonth: (step: number) => {
       setState((prev) => withState(prev, (s) => changeMonthReducer(s, step)));
     },
     resetDatabase: async () => {
-      await financeRepository.reset();
-      setState(resetDatabaseState());
+      queue.cancel();
+      await queue.run(() => repository.clearAll());
+      queue.cancel();
+      const empty = emptyFinanceState();
+      setState({ ...empty, meta: { ...empty.meta, lastResetAt: new Date() } });
     },
-    importFinanceState: (nextState: FinanceState) => {
-      setState((_prev) => importStateReducer(_prev, nextState));
+    /** Grava no repositório, espera terminar e só então troca o estado em memória. */
+    importFinanceState: async (nextState: FinanceState) => {
+      queue.cancel();
+      await queue.run(() => repository.replaceAll(nextState));
+      // Saves agendados durante a escrita são de dados anteriores ao import: descarta.
+      queue.cancel();
+      markPersisted?.(nextState);
+      setState(nextState);
     },
     setTheme: (theme: 'default' | 'premium') =>
       setState((prev) => withState(prev, (s) => setThemeReducer(s, theme))),

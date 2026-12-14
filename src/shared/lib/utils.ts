@@ -2,6 +2,7 @@ export const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
 import type { FixedExpense } from '../domain/types';
 
+import { addMonths, toMonthKey } from './dates';
 import { currencyFormatter, formatCurrency } from './format/currency';
 
 declare global {
@@ -33,10 +34,7 @@ export function resolvePaymentMethod(item: Pick<FixedExpense, 'paymentMethod' | 
 }
 
 export function monthKey(date?: Date | null): string {
-  const d = date || new Date();
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  return `${year}-${month}`;
+  return toMonthKey(date || new Date());
 }
 
 export function monthLabel(date: Date): string {
@@ -44,21 +42,19 @@ export function monthLabel(date: Date): string {
 }
 
 export function previousMonthKey(key: string): string {
-  const date = new Date(`${key}-01T00:00:00`);
-  date.setMonth(date.getMonth() - 1);
-  return monthKey(date);
+  return addMonths(key, -1);
 }
 
-export function softDeleteItem<T extends Record<string, unknown>>(
-  item: T,
-  currentDate: Date,
-  dateField = 'endMonth'
-): T {
-  const closingMonth = previousMonthKey(new Date(currentDate).toISOString().slice(0, 7));
-  const currentValue = item[dateField];
+/**
+ * Encerra uma fixa/receita/parcela no mês anterior ao atual (semântica de domínio,
+ * não exclusão): grava `field` com o mês de encerramento, sem adiantar um encerramento já menor.
+ */
+export function softDeleteItem<T extends object>(item: T, currentDate: Date, field: keyof T): T {
+  const closingMonth = previousMonthKey(toMonthKey(new Date(currentDate)));
+  const currentValue = item[field];
   return {
     ...item,
-    [dateField]:
+    [field]:
       typeof currentValue === 'string' && currentValue < closingMonth ? currentValue : closingMonth,
   };
 }

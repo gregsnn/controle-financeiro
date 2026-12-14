@@ -1,4 +1,4 @@
-import type { MonthViewRevenue, Revenue } from '../../shared/domain/types';
+import type { MonthViewRevenue } from '../../shared/domain/types';
 import { useActiveRevenues } from './useActiveRevenues';
 import { formatMoney } from '../../shared/lib/utils';
 import { RevenueForm, type RevenueFormState } from './RevenueForm';
@@ -17,7 +17,7 @@ type RevenuePayload = {
   paymentDay: number | null;
   recurring: boolean;
 };
-type RevenuesSectionProps = CrudSectionCommonProps<Revenue, RevenuePayload> & {
+type RevenuesSectionProps = CrudSectionCommonProps<MonthViewRevenue, RevenuePayload> & {
   currentMonthKey: string;
   monthRevenueAmounts: Record<string, number>;
   onMonthRevenueAmount?: (itemId: string, amount: number | null) => void;
@@ -41,7 +41,7 @@ export function RevenuesSection({
     }
   );
 
-  const activeItems = useActiveRevenues(items, currentMonthKey) as MonthViewRevenue[];
+  const activeItems = useActiveRevenues(items, currentMonthKey);
   const totalRevenue = activeItems.reduce((sum, item) => {
     const amount =
       monthRevenueAmounts && monthRevenueAmounts[item.id] !== undefined

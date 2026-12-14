@@ -1,3 +1,4 @@
+import { toLocalDate, toMonthKey } from '../lib/dates';
 import { createFinanceId } from '../lib/ids';
 import type { FixedExpense, Installment, Revenue, VariableExpense } from './types';
 
@@ -38,8 +39,8 @@ export function createDefaultVariableExpense(data: Partial<VariableExpense>): Va
     id: createFinanceId('var'),
     name: '',
     amount: 0,
-    date: new Date().toISOString().slice(0, 10),
-    monthKey: new Date().toISOString().slice(0, 7),
+    date: toLocalDate(),
+    monthKey: toMonthKey(),
     category: 'outro',
     paymentMethod: 'pix',
     card: null,

@@ -20,8 +20,8 @@ interface SummaryDashboardProps {
   currentMonthKey: string;
   pieMode: PieMode;
   setPieMode: (mode: PieMode) => void;
-  pieChartRef: RefObject<HTMLCanvasElement | null>;
-  barChartRef: RefObject<HTMLCanvasElement | null>;
+  pieChartRef: RefObject<HTMLCanvasElement>;
+  barChartRef: RefObject<HTMLCanvasElement>;
   onToggleMonthPaid: (type: any, itemId: string, paid: boolean) => void;
   cardList?: { key: string; label: string }[];
   onOpenCards?: () => void;

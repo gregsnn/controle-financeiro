@@ -2,6 +2,7 @@ import {
   createContext,
   useContext,
   useMemo,
+  useRef,
   useState,
   type Dispatch,
   type ReactNode,
@@ -26,6 +27,9 @@ import {
   usePersistFinanceState,
   useThemeSync,
 } from './financeContextInternals';
+import { emptyFinanceState } from '../lib/persistence/schema';
+import { financeRepository } from '../lib/persistence/storage';
+import { persistQueue } from './persistQueue';
 
 interface FinanceStateValue {
   fixedExpenses: FixedExpense[];
@@ -47,7 +51,7 @@ interface FinanceDerivedValue {
 interface FinanceActionsValue {
   changeMonth: (step: number) => void;
   resetDatabase: () => Promise<void>;
-  importFinanceState: (state: FinanceState) => void;
+  importFinanceState: (state: FinanceState) => Promise<void>;
   setTheme: (theme: 'default' | 'premium') => void;
   setCardBills: (cardBills: Settings['cardBills']) => void;
   addFixedExpense: (data: Partial<FixedExpense>) => void;
@@ -91,39 +95,43 @@ export function FinanceProvider({ children }: FinanceProviderProps) {
   const [state, setState] = useState<FinanceState | null>(null);
   const [isReady, setIsReady] = useState(false);
 
+  const lastPersistedRef = useRef<FinanceState | null>(null);
+
   useHydrateFinanceState(setState, setIsReady);
-  usePersistFinanceState(state, isReady);
+  usePersistFinanceState(state, isReady, lastPersistedRef);
   useThemeSync(state?.settings?.theme);
   const { monthView, currentKey } = useDerivedFinanceState(state);
 
   const actions = useMemo(() => {
     if (!state) return {} as FinanceActionsValue;
-    return createActions(
-      state,
-      setState as Dispatch<SetStateAction<FinanceState | null>>,
-      state.currentDate
-    );
+    return createActions(setState as Dispatch<SetStateAction<FinanceState | null>>, {
+      repository: financeRepository,
+      queue: persistQueue,
+      markPersisted: (persisted) => {
+        lastPersistedRef.current = persisted;
+      },
+    });
   }, [state]);
 
   // Default values for when state is not ready
-  const defaultState = useMemo<FinanceStateValue>(
-    () => ({
-      fixedExpenses: [],
-      variableExpenses: [],
-      installments: [],
-      revenues: [],
-      monthOverrides: [],
-      settings: { theme: 'default' },
-      meta: { schemaVersion: 5, createdAt: new Date(), lastResetAt: null },
-    }),
-    []
-  );
+  const defaultState = useMemo<FinanceStateValue>(() => {
+    const empty = emptyFinanceState();
+    return {
+      fixedExpenses: empty.fixedExpenses,
+      variableExpenses: empty.variableExpenses,
+      installments: empty.installments,
+      revenues: empty.revenues,
+      monthOverrides: empty.monthOverrides,
+      settings: empty.settings,
+      meta: empty.meta,
+    };
+  }, []);
 
   const defaultActions = useMemo<FinanceActionsValue>(
     () => ({
       changeMonth: () => {},
       resetDatabase: async () => {},
-      importFinanceState: () => {},
+      importFinanceState: async () => {},
       setTheme: () => {},
       setCardBills: () => {},
       addFixedExpense: () => {},

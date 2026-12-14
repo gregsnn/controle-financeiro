@@ -7,8 +7,9 @@ import {
   applyMoneyMaskPreservingCaret,
   parseMoneyInput,
 } from '../../../shared/lib/format/moneyInput';
+import { toLocalDate, toMonthKey } from '../../../shared/lib/dates';
 import { formatMoney } from '../../../shared/lib/utils';
-import { CATEGORIES, CATEGORY_LABELS } from '../../../shared/ui/constants';
+import { CATEGORY_LABELS, categoryOptions, withCurrentOption } from '../../../shared/ui/constants';
 import { Input } from '../../../shared/ui/inputs';
 import { ConfirmModal, RuleModal } from '../../../shared/ui/modals';
 import { RowActions } from '../../../shared/crud/RowActions';
@@ -55,9 +56,7 @@ const VARIABLE_EXPENSE_PREFERENCES_KEY = 'ledger.variableExpensePreferences.v1';
 const PAYMENT_METHODS = ['pix', 'debito', 'boleto', 'cartao'];
 
 function defaultDateForMonth(monthKey: string) {
-  const today = new Date();
-  const currentMonthKey = today.toISOString().slice(0, 7);
-  if (monthKey === currentMonthKey) return today.toISOString().slice(0, 10);
+  if (monthKey === toMonthKey()) return toLocalDate();
   return `${monthKey}-01`;
 }
 
@@ -246,12 +245,15 @@ export function VariableExpensesSection({
     setQuickAmount('');
   };
 
-  const paymentOptions = [
-    { value: 'pix', label: 'Pix' },
-    { value: 'debito', label: 'Débito' },
-    { value: 'boleto', label: 'Boleto' },
-    { value: 'cartao', label: 'Cartão' },
-  ];
+  const paymentOptions = withCurrentOption(
+    [
+      { value: 'pix', label: 'Pix' },
+      { value: 'debito', label: 'Débito' },
+      { value: 'boleto', label: 'Boleto' },
+      { value: 'cartao', label: 'Cartão' },
+    ],
+    form.paymentMethod
+  );
 
   return (
     <>
@@ -470,9 +472,9 @@ export function VariableExpensesSection({
                 setForm((prev) => ({ ...prev, category: e.target.value }))
               }
             >
-              {Object.entries(CATEGORIES).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
+              {categoryOptions(form.category).map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
                 </option>
               ))}
             </select>

@@ -63,26 +63,20 @@
     gap: 8px;
   }
 
+  /* Botões só com ícone no mobile: o texto sai do layout, o ícone e o aria-label ficam. */
+  .btn-label {
+    display: none;
+  }
+
   .export-link-btn {
     width: 34px;
     min-width: 34px;
     padding-inline: 0;
-    overflow: hidden;
-    color: transparent;
-  }
-
-  .export-link-btn svg,
-  .export-link-btn [aria-hidden='true'] {
-    color: var(--color-text-primary);
   }
 
   .capture-toggle-btn {
     min-width: 34px;
     padding-inline: 9px;
-  }
-
-  .capture-toggle-btn span {
-    display: none;
   }
 
   .dashboard-shell {
@@ -472,15 +466,10 @@
   }
 
   .bill-card-delete {
+    justify-content: center;
     width: 34px;
     min-height: 30px;
     padding-inline: 8px;
-    overflow: hidden;
-    color: transparent;
-  }
-
-  .bill-card-delete svg {
-    color: #ffffff;
   }
 
   .installment-card-title-row {

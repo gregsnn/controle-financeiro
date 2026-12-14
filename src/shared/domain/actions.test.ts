@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   createActions,
   migrateLegacyCardBills,
@@ -8,6 +8,7 @@ import {
 } from './actions';
 import { OVERRIDE_TYPES } from './constants';
 import { markBillAsPaid } from '../selectors/summarySelectors';
+import type { FinanceState } from './types';
 
 function createTestState() {
   return {
@@ -103,9 +104,12 @@ describe('actions.ts', () => {
       expect((result as any).card).toBe('santander');
     });
 
-    it('defaults invalid payment method to boleto', () => {
-      const result = normalizeFixedExpense({ name: 'Test', paymentMethod: 'invalid' });
-      expect(result.paymentMethod).toBe('boleto');
+    it('preserves unknown payment methods and defaults only missing ones to boleto', () => {
+      expect(normalizeFixedExpense({ name: 'Test', paymentMethod: 'VR' }).paymentMethod).toBe('VR');
+      expect(normalizeFixedExpense({ name: 'Test' }).paymentMethod).toBe('boleto');
+      expect(normalizeFixedExpense({ name: 'Test', paymentMethod: '' }).paymentMethod).toBe(
+        'boleto'
+      );
     });
 
     it('removes card for non-cartao methods', () => {
@@ -215,16 +219,38 @@ describe('actions.ts', () => {
     });
   });
 
+  describe('resetDatabase', () => {
+    it('volta a um estado vazio válido e as ações continuam funcionando', async () => {
+      let state: FinanceState | null = createTestState() as unknown as FinanceState;
+      const repository = { replaceAll: vi.fn(async () => {}), clearAll: vi.fn(async () => {}) };
+      const queue = { cancel: vi.fn(), run: <R>(op: () => Promise<R>) => op() };
+      const actions = createActions(
+        (updater) => {
+          state = typeof updater === 'function' ? updater(state) : updater;
+        },
+        { repository, queue }
+      );
+
+      await actions.resetDatabase();
+
+      expect(repository.clearAll).toHaveBeenCalledTimes(1);
+      expect(queue.cancel).toHaveBeenCalled();
+      expect(state).not.toBeNull();
+      expect(state!.fixedExpenses).toEqual([]);
+      expect(state!.meta.lastResetAt).toBeInstanceOf(Date);
+
+      actions.addVariableExpense({ name: 'Mercado', amount: 50 });
+      expect(state!.variableExpenses).toHaveLength(1);
+      expect(state!.variableExpenses[0]).toMatchObject({ name: 'Mercado', amount: 50 });
+    });
+  });
+
   describe('remove actions', () => {
     it('closes fixed expenses at the previous month without dropping history', () => {
       let state = createTestState();
-      const actions = createActions(
-        state as any,
-        (updater: any) => {
-          state = typeof updater === 'function' ? updater(state) : updater;
-        },
-        state.currentDate
-      );
+      const actions = createActions((updater: any) => {
+        state = typeof updater === 'function' ? updater(state) : updater;
+      });
 
       actions.removeFixedExpense('f1');
 
@@ -235,13 +261,9 @@ describe('actions.ts', () => {
 
     it('closes revenues at the previous month without dropping history', () => {
       let state = createTestState();
-      const actions = createActions(
-        state as any,
-        (updater: any) => {
-          state = typeof updater === 'function' ? updater(state) : updater;
-        },
-        state.currentDate
-      );
+      const actions = createActions((updater: any) => {
+        state = typeof updater === 'function' ? updater(state) : updater;
+      });
 
       actions.removeRevenue('r1');
 
@@ -253,13 +275,9 @@ describe('actions.ts', () => {
     it('does not override earlier endMonth when removing fixed expense', () => {
       let state = createTestState();
       (state as any).fixedExpenses[0].endMonth = '2026-05'; // Already has earlier endMonth
-      const actions = createActions(
-        state as any,
-        (updater: any) => {
-          state = typeof updater === 'function' ? updater(state) : updater;
-        },
-        state.currentDate
-      );
+      const actions = createActions((updater: any) => {
+        state = typeof updater === 'function' ? updater(state) : updater;
+      });
 
       actions.removeFixedExpense('f1');
 
@@ -292,13 +310,9 @@ describe('actions.ts', () => {
           },
         ],
       };
-      const actions = createActions(
-        state as any,
-        (updater: any) => {
-          state = typeof updater === 'function' ? updater(state) : updater;
-        },
-        state.currentDate
-      );
+      const actions = createActions((updater: any) => {
+        state = typeof updater === 'function' ? updater(state) : updater;
+      });
 
       actions.removeRevenue('r1');
 
@@ -309,13 +323,9 @@ describe('actions.ts', () => {
 
     it('handles removing non-existent fixed expense', () => {
       let state = createTestState();
-      const actions = createActions(
-        state as any,
-        (updater: any) => {
-          state = typeof updater === 'function' ? updater(state) : updater;
-        },
-        state.currentDate
-      );
+      const actions = createActions((updater: any) => {
+        state = typeof updater === 'function' ? updater(state) : updater;
+      });
 
       actions.removeFixedExpense('non-existent');
 

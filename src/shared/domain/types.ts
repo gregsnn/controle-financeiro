@@ -2,7 +2,7 @@ export interface FixedExpense {
   id: string;
   name: string;
   amount: number;
-  dueDay: number;
+  dueDay: number | null;
   category: string;
   paymentMethod: string;
   card?: string | null;
@@ -10,6 +10,7 @@ export interface FixedExpense {
   startMonth: string;
   endMonth: string | null;
   notes: string;
+  recurring?: boolean;
 }
 
 export interface Installment {
@@ -76,6 +77,8 @@ export interface MonthOverride {
   itemId: string;
   monthKey: string;
   amount?: number;
+  name?: string;
+  hidden?: boolean;
   paid?: boolean;
 }
 
@@ -112,6 +115,8 @@ export interface MonthViewInstallment extends Installment {
 export interface MonthViewVariableExpense extends VariableExpense {}
 
 export interface MonthViewRevenue extends Revenue {
+  /** Valor do mês (override de `revenueAmount` ou `baseAmount`). */
+  amount: number;
   received: boolean;
 }
 
@@ -125,6 +130,13 @@ export interface MonthView {
     despesasVariaveis: number;
     receitas: number;
     installments: number;
+    /** Agregados extras calculados por `buildMonthView`. */
+    fixedExpensesPaid?: number;
+    variableExpensesPaid?: number;
+    installmentsPaid?: number;
+    despesasPaid?: number;
+    despesas?: number;
+    saldo?: number;
   };
 }
 

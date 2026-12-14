@@ -33,6 +33,7 @@ const monthView: MonthView = {
       paid: false,
     },
   ],
+  variableExpenses: [],
   installments: [
     {
       id: 'inst-1',
@@ -49,7 +50,7 @@ const monthView: MonthView = {
     },
   ],
   revenues: [],
-  totals: { despesasFixas: 2120, receitas: 0, installments: 300 },
+  totals: { despesasFixas: 2120, despesasVariaveis: 0, receitas: 0, installments: 300 },
 };
 
 describe('chart configs', () => {
@@ -66,8 +67,8 @@ describe('chart configs', () => {
     expect(cardConfig?.type).toBe('doughnut');
     expect(statusConfig?.type).toBe('bar');
     expect(statusConfig?.options.plugins.legend.display).toBe(true);
-    expect(statusConfig?.options.scales.x.ticks.color).toBeDefined();
-    expect(statusConfig?.options.scales.y.ticks.color).toBeDefined();
+    expect(statusConfig?.options.scales?.x.ticks.color).toBeDefined();
+    expect(statusConfig?.options.scales?.y.ticks.color).toBeDefined();
   });
 
   it('builds installment chart config and preserves empty state detection', () => {

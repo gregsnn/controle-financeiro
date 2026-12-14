@@ -162,7 +162,7 @@ export default function FinanceApp() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  useHashImport({ onImport: actions.importFinanceState });
+  useHashImport({ isReady, onImport: actions.importFinanceState });
 
   const renderTabContent = (tabId: string) => {
     if (tabId === 'resumo') {
@@ -191,14 +191,8 @@ export default function FinanceApp() {
           currentMonthKey={currentKey}
           monthOverrides={monthOverrides}
           cardList={cardBillsList}
-          onAdd={(payload) => {
-            const { ...rest } = payload;
-            actions.addFixedExpense(rest as any);
-          }}
-          onEdit={(id, payload) => {
-            const { ...rest } = payload;
-            actions.updateFixedExpense(id, rest as any);
-          }}
+          onAdd={actions.addFixedExpense}
+          onEdit={actions.updateFixedExpense}
           onDelete={actions.removeFixedExpense}
           onAddVariable={actions.addVariableExpense}
           onEditVariable={actions.updateVariableExpense}
@@ -224,7 +218,7 @@ export default function FinanceApp() {
           />
 
           <InstallmentsSection
-            items={monthView.installments as any}
+            items={monthView.installments}
             currentMonthKey={currentKey}
             monthOverrides={monthOverrides}
             cardList={cardBillsList}
@@ -298,10 +292,11 @@ export default function FinanceApp() {
             aria-expanded={isQuickCaptureOpen}
             aria-controls="quick-capture-panel"
             title="Abrir captura rápida (Ctrl/Cmd+K)"
+            aria-label="Captura rápida"
             onClick={() => setIsQuickCaptureOpen((value) => !value)}
           >
             <Zap size={14} strokeWidth={2.3} aria-hidden />
-            <span>Captura</span>
+            <span className="btn-label">Captura</span>
           </button>
           <ExportButton />
           <button

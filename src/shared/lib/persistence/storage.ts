@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import type {
+  FinanceState,
   FixedExpense,
   Installment,
   Meta,
@@ -10,26 +11,22 @@ import type {
 } from '../../domain/types';
 import type { IFinanceRepository } from './financeRepository';
 import { emptyFinanceState, financeSchemaVersion } from './schema';
+import { parseMonthKey } from '../dates';
 import { clone, monthKey } from '../utils';
 
-interface SettingsRow {
-  key: string;
-  value: unknown;
-}
-
-interface MetaRow {
+interface KeyValueRow {
   key: string;
   value: unknown;
 }
 
 class FinanceDatabase extends Dexie {
-  fixedExpenses!: Table<FixedExpense>;
-  variableExpenses!: Table<VariableExpense>;
-  installments!: Table<Installment>;
-  revenues!: Table<Revenue>;
-  monthOverrides!: Table<MonthOverride>;
-  settings!: Table<SettingsRow>;
-  meta!: Table<MetaRow>;
+  fixedExpenses!: Table<FixedExpense, string>;
+  variableExpenses!: Table<VariableExpense, string>;
+  installments!: Table<Installment, string>;
+  revenues!: Table<Revenue, string>;
+  monthOverrides!: Table<MonthOverride, string>;
+  settings!: Table<KeyValueRow, string>;
+  meta!: Table<KeyValueRow, string>;
 
   constructor() {
     super('controle-financeiro-v2-db');
@@ -75,7 +72,7 @@ class DexieFinanceRepository implements IFinanceRepository {
     this.db = new FinanceDatabase();
   }
 
-  async loadState(): Promise<ReturnType<typeof emptyFinanceState>> {
+  async loadState(): Promise<FinanceState> {
     const [
       fixedExpenses,
       variableExpenses,
@@ -104,7 +101,7 @@ class DexieFinanceRepository implements IFinanceRepository {
     );
     const currentMonthKey = (settings.currentMonthKey as string | null) || null;
 
-    const currentDate = currentMonthKey ? new Date(`${currentMonthKey}-01T00:00:00`) : new Date();
+    const currentDate = currentMonthKey ? parseMonthKey(currentMonthKey) : new Date();
 
     const defaultState = emptyFinanceState();
 
@@ -125,82 +122,95 @@ class DexieFinanceRepository implements IFinanceRepository {
     };
   }
 
-  async saveState(state: ReturnType<typeof emptyFinanceState> | null): Promise<void> {
+  private get tables() {
+    return [
+      this.db.fixedExpenses,
+      this.db.variableExpenses,
+      this.db.installments,
+      this.db.revenues,
+      this.db.monthOverrides,
+      this.db.settings,
+      this.db.meta,
+    ];
+  }
+
+  async saveState(state: FinanceState | null): Promise<void> {
     const payload = state || emptyFinanceState();
-    const currentMonthKey = monthKey(payload.currentDate || new Date());
+    const { settingsRows, metaRows } = toKeyValueRows(payload);
     // Perform incremental writes: update/insert new items and remove deleted ones
-    await this.db.transaction(
-      'rw',
-      [
-        this.db.fixedExpenses,
-        this.db.variableExpenses,
-        this.db.installments,
-        this.db.revenues,
-        this.db.monthOverrides,
-        this.db.settings,
-        this.db.meta,
-      ],
-      async () => {
-        // Helper to sync a table by id
-        async function syncTable<T extends { id: string }>(
-          table: Table<T, string>,
-          items: T[] | undefined
-        ) {
-          const desired = items || [];
-          const existing = await table.toArray();
-          const desiredMap = new Map(desired.map((it) => [it.id, it]));
-          const existingIds = existing.map((e) => e.id);
+    await this.db.transaction('rw', this.tables, async () => {
+      await syncTable(this.db.fixedExpenses, payload.fixedExpenses);
+      await syncTable(this.db.variableExpenses, payload.variableExpenses);
+      await syncTable(this.db.installments, payload.installments);
+      await syncTable(this.db.revenues, payload.revenues);
+      await syncTable(this.db.monthOverrides, payload.monthOverrides);
+      await syncKeyValueTable(this.db.settings, settingsRows);
+      await syncKeyValueTable(this.db.meta, metaRows);
+    });
+  }
 
-          // Upsert desired items
-          if (desired.length > 0) await table.bulkPut(desired as T[]);
+  async replaceAll(state: FinanceState): Promise<void> {
+    const { settingsRows, metaRows } = toKeyValueRows(state);
+    await this.db.transaction('rw', this.tables, async () => {
+      await Promise.all(this.tables.map((table) => table.clear()));
+      await this.db.fixedExpenses.bulkPut(state.fixedExpenses || []);
+      await this.db.variableExpenses.bulkPut(state.variableExpenses || []);
+      await this.db.installments.bulkPut(state.installments || []);
+      await this.db.revenues.bulkPut(state.revenues || []);
+      await this.db.monthOverrides.bulkPut(state.monthOverrides || []);
+      await this.db.settings.bulkPut(settingsRows);
+      await this.db.meta.bulkPut(metaRows);
+    });
+  }
 
-          // Delete items that exist but are not desired
-          const toDelete = existingIds.filter((id) => !desiredMap.has(id));
-          if (toDelete.length) await table.bulkDelete(toDelete as string[]);
-        }
-
-        await syncTable(this.db.fixedExpenses, payload.fixedExpenses);
-        await syncTable(this.db.variableExpenses, payload.variableExpenses);
-        await syncTable(this.db.installments, payload.installments);
-        await syncTable(this.db.revenues, payload.revenues);
-        await syncTable(this.db.monthOverrides, payload.monthOverrides);
-
-        // Sync settings and meta as key/value pairs
-        const settingsEntries = Object.entries(payload.settings || {}).map(([key, value]) => ({
-          key,
-          value,
-        }));
-        const mergedSettings = settingsEntries.filter((entry) => entry.key !== 'currentMonthKey');
-        mergedSettings.push({ key: 'currentMonthKey', value: currentMonthKey });
-
-        const metaEntries = Object.entries({
-          ...payload.meta,
-          schemaVersion: financeSchemaVersion,
-        }).map(([key, value]) => ({ key, value }));
-
-        if (mergedSettings.length)
-          await this.db.settings.bulkPut(mergedSettings as unknown as any[]);
-        // remove settings keys that are not present
-        const existingSettings = await this.db.settings.toArray();
-        const settingsToDelete = existingSettings
-          .map((s) => s.key)
-          .filter((k) => !mergedSettings.some((e) => e.key === k));
-        if (settingsToDelete.length)
-          await this.db.settings.bulkDelete(settingsToDelete as string[]);
-
-        if (metaEntries.length) await this.db.meta.bulkPut(metaEntries as unknown as any[]);
-        const existingMeta = await this.db.meta.toArray();
-        const metaToDelete = existingMeta
-          .map((m) => m.key)
-          .filter((k) => !metaEntries.some((e) => e.key === k));
-        if (metaToDelete.length) await this.db.meta.bulkDelete(metaToDelete as string[]);
-      }
-    );
+  async clearAll(): Promise<void> {
+    await this.db.transaction('rw', this.tables, async () => {
+      await Promise.all(this.tables.map((table) => table.clear()));
+    });
   }
 
   async reset(): Promise<void> {
-    await this.db.delete();
+    await this.clearAll();
   }
+}
+
+function toKeyValueRows(state: FinanceState): {
+  settingsRows: KeyValueRow[];
+  metaRows: KeyValueRow[];
+} {
+  const settingsRows: KeyValueRow[] = Object.entries(state.settings || {})
+    .filter(([key]) => key !== 'currentMonthKey')
+    .map(([key, value]) => ({ key, value }));
+  settingsRows.push({ key: 'currentMonthKey', value: monthKey(state.currentDate || new Date()) });
+
+  const metaRows: KeyValueRow[] = Object.entries({
+    ...state.meta,
+    schemaVersion: financeSchemaVersion,
+  }).map(([key, value]) => ({ key, value }));
+
+  return { settingsRows, metaRows };
+}
+
+async function syncTable<T extends { id: string }>(
+  table: Table<T, string>,
+  items: T[] | undefined
+) {
+  const desired = items || [];
+  const desiredIds = new Set(desired.map((item) => item.id));
+  const existingIds = (await table.toCollection().primaryKeys()) as string[];
+
+  if (desired.length > 0) await table.bulkPut(desired);
+
+  const toDelete = existingIds.filter((id) => !desiredIds.has(id));
+  if (toDelete.length) await table.bulkDelete(toDelete);
+}
+
+async function syncKeyValueTable(table: Table<KeyValueRow, string>, rows: KeyValueRow[]) {
+  if (rows.length) await table.bulkPut(rows);
+  const desiredKeys = new Set(rows.map((row) => row.key));
+  const existingKeys = (await table.toCollection().primaryKeys()) as string[];
+  const toDelete = existingKeys.filter((key) => !desiredKeys.has(key));
+  if (toDelete.length) await table.bulkDelete(toDelete);
 }
 
 export const financeRepository: IFinanceRepository = new DexieFinanceRepository();
@@ -210,7 +220,7 @@ export async function loadFinanceState() {
   return financeRepository.loadState();
 }
 
-export async function saveFinanceState(state: ReturnType<typeof emptyFinanceState> | null) {
+export async function saveFinanceState(state: FinanceState | null) {
   return financeRepository.saveState(state);
 }
 

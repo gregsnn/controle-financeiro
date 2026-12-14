@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildFinanceStateFromBackup, type ExportData } from './exportData';
+import type { FinanceState } from '../../domain/types';
+import { buildExportData, buildFinanceStateFromBackup, type ExportData } from './exportData';
 import { DEFAULT_CARD_BILLS, emptyFinanceState, financeSchemaVersion } from './schema';
-import * as storageModule from './storage';
 
 describe('exportData.ts - buildFinanceStateFromBackup', () => {
   it('builds a finance state from a complete exported backup', () => {
@@ -331,12 +331,8 @@ describe('exportData.ts - buildFinanceStateFromBackup', () => {
   });
 });
 
-describe('exportData.ts - exportAllData', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('exports all data in the correct format', async () => {
+describe('exportData.ts - buildExportData', () => {
+  it('exports all data in the correct format', () => {
     const mockState = {
       currentDate: new Date('2026-04-15'),
       fixedExpenses: [
@@ -376,7 +372,6 @@ describe('exportData.ts - exportAllData', () => {
           active: true,
           startMonth: '2026-04',
           endMonth: null,
-          category: 'outro',
           notes: '',
         },
       ],
@@ -389,6 +384,7 @@ describe('exportData.ts - exportAllData', () => {
           amount: 6000,
         },
       ],
+      variableExpenses: [],
       settings: { theme: 'default' as 'default' | 'premium', cardBills: DEFAULT_CARD_BILLS },
       meta: {
         schemaVersion: financeSchemaVersion,
@@ -397,10 +393,7 @@ describe('exportData.ts - exportAllData', () => {
       },
     };
 
-    vi.spyOn(storageModule, 'loadFinanceState').mockResolvedValue(mockState);
-
-    const { exportAllData } = await import('./exportData');
-    const exported = (await exportAllData()) as ExportData;
+    const exported = buildExportData(mockState);
 
     expect(exported.version).toBe(2);
     expect(exported.exportedAt).toBeDefined();
@@ -418,17 +411,14 @@ describe('exportData.ts - exportAllData', () => {
         amount: 6000,
       },
     ]);
-    expect(exported.data.settings).toEqual(mockState.settings);
+    expect(exported.data.settings).toEqual({ ...mockState.settings, currentMonthKey: '2026-04' });
     expect((exported.data.meta as any).schemaVersion).toBe(financeSchemaVersion);
   });
 
-  it('exports empty state when no data exists', async () => {
+  it('exports empty state when no data exists', () => {
     const emptyState = emptyFinanceState();
 
-    vi.spyOn(storageModule, 'loadFinanceState').mockResolvedValue(emptyState);
-
-    const { exportAllData } = await import('./exportData');
-    const exported = (await exportAllData()) as ExportData;
+    const exported = buildExportData(emptyState);
 
     expect(exported.version).toBe(2);
     expect(exported.data.fixedExpenses).toEqual([]);
@@ -437,13 +427,10 @@ describe('exportData.ts - exportAllData', () => {
     expect(exported.data.monthOverrides).toEqual([]);
   });
 
-  it('exports data with correct export timestamp', async () => {
+  it('exports data with correct export timestamp', () => {
     const mockState = emptyFinanceState();
-    vi.spyOn(storageModule, 'loadFinanceState').mockResolvedValue(mockState);
-
     const beforeExport = new Date();
-    const { exportAllData } = await import('./exportData');
-    const exported = (await exportAllData()) as ExportData;
+    const exported = buildExportData(mockState);
     const afterExport = new Date();
 
     const exportedDate = new Date(exported.exportedAt);
@@ -632,8 +619,10 @@ describe('exportData.ts - encodeStateToHash and decodeHashToState', () => {
 describe('exportData.ts - generateExportLink', () => {
   it('should generate a valid link with import hash', async () => {
     const { generateExportLink } = await import('./exportData');
+    const flush = vi.fn(async () => {});
 
-    const link = await generateExportLink();
+    const link = await generateExportLink(emptyFinanceState(), flush);
+    expect(flush).toHaveBeenCalledTimes(1);
     expect(link).toBeTruthy();
     expect(typeof link).toBe('string');
     expect(link).toContain('#import=');
@@ -729,5 +718,62 @@ describe('Card usage bug fix - isMonthInRange filter', () => {
     );
 
     expect(activeInMonth.length).toBe(1);
+  });
+});
+
+describe('exportData.ts - export do estado em memória', () => {
+  it('uma edição feita 100 ms antes aparece no arquivo e é gravada antes do export', async () => {
+    vi.useFakeTimers();
+    try {
+      const { createPersistQueue } = await import('../../state/persistQueue');
+      const { addVariableExpense } = await import('../../domain/stateReducers');
+      const { downloadJSON } = await import('./exportData');
+      const saved: FinanceState[] = [];
+      const queue = createPersistQueue<FinanceState>(async (state) => {
+        saved.push(state);
+      }, 250);
+
+      const edited = addVariableExpense(emptyFinanceState(), {
+        id: 'var_recent',
+        name: 'Padaria',
+        amount: 12,
+      });
+      queue.schedule(edited);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(saved).toHaveLength(0);
+
+      let exportedJson = '';
+      const OriginalBlob = globalThis.Blob;
+      vi.stubGlobal(
+        'Blob',
+        class extends OriginalBlob {
+          constructor(parts: BlobPart[], options?: BlobPropertyBag) {
+            super(parts, options);
+            exportedJson = String(parts[0]);
+          }
+        }
+      );
+      URL.createObjectURL = vi.fn(() => 'blob:test');
+      URL.revokeObjectURL = vi.fn();
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+      await downloadJSON(edited, () => queue.flush());
+
+      expect(saved).toEqual([edited]);
+      const exported = JSON.parse(exportedJson) as ExportData;
+      expect(exported.data.variableExpenses).toEqual([
+        expect.objectContaining({ id: 'var_recent', name: 'Padaria', amount: 12 }),
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    }
+  });
+
+  it('não expõe funções globais em window', async () => {
+    await import('./exportData');
+    expect('exportFinanceData' in window).toBe(false);
+    expect('importFinanceData' in window).toBe(false);
   });
 });

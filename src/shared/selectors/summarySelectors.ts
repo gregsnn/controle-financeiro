@@ -154,6 +154,55 @@ interface SummaryData {
   totals: MonthView['totals'];
 }
 
+type CardListEntry = { key: string; label: string };
+
+function normalizeCardText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * Resolve uma chave de cartão para o id em `cardList`: aceita o próprio id ou
+ * uma chave legada pelo nome (ex.: override `itemId: 'inter'` → `card_1`).
+ */
+export function createCardKeyResolver(cardList?: CardListEntry[]): (key: string) => string {
+  const byId = new Set<string>();
+  const byName = new Map<string, string>();
+  (cardList || []).forEach(({ key, label }) => {
+    if (!key) return;
+    byId.add(key);
+    if (label) {
+      const name = normalizeCardText(label);
+      if (!byName.has(name)) byName.set(name, key);
+    }
+  });
+  return (key) => {
+    if (byId.has(key)) return key;
+    return byName.get(normalizeCardText(key)) ?? key;
+  };
+}
+
+function resolveAmountsByCard(
+  amounts: Record<string, number> | null | undefined,
+  resolve: (key: string) => string
+): Record<string, number> {
+  const resolved: Record<string, number> = {};
+  // Chaves legadas primeiro; o valor gravado no próprio id (se > 0) prevalece.
+  const keys = Object.keys(amounts || {}).sort(
+    (a, b) => Number(resolve(a) === a) - Number(resolve(b) === b)
+  );
+  keys.forEach((key) => {
+    if (!key) return;
+    const amount = readCardBill(amounts, key);
+    const target = resolve(key);
+    if (amount > 0 || resolved[target] === undefined) resolved[target] = amount;
+  });
+  return resolved;
+}
+
 export function buildSummaryData(
   monthView: MonthView,
   cardBills: Record<string, number> | null | undefined,
@@ -163,64 +212,77 @@ export function buildSummaryData(
 ): SummaryData {
   const { fixedExpenses, variableExpenses = [], installments, revenues, totals } = monthView;
 
-  const billPaymentMap = buildBillPaymentMap(monthOverrides, currentMonthKey);
+  const resolveCard = createCardKeyResolver(cardList);
+  const cardOf = (item: { paymentMethod?: string; card?: string | null }): BillCard | null => {
+    const card = getExpenseCard(item);
+    return card ? resolveCard(card) : null;
+  };
+  const installmentCardOf = (item: { card?: string | null }): BillCard =>
+    resolveCard(item.card || DEFAULT_CARD_ID);
+
+  const billPaymentMap: Record<string, boolean> = {};
+  Object.entries(buildBillPaymentMap(monthOverrides, currentMonthKey)).forEach(([key, paid]) => {
+    const target = resolveCard(key);
+    billPaymentMap[target] = billPaymentMap[target] === true || paid;
+  });
+  const resolvedCardBills = resolveAmountsByCard(cardBills, resolveCard);
 
   const fixedExpensesByCard: Record<BillCard, number> = {} as Record<BillCard, number>;
   fixedExpenses.forEach((item) => {
-    const card = getExpenseCard(item as MonthViewFixedExpense);
+    const card = cardOf(item);
     if (!card) return;
     fixedExpensesByCard[card] = (fixedExpensesByCard[card] || 0) + Number(item.amount || 0);
   });
 
   variableExpenses.forEach((item) => {
-    const card = getExpenseCard(item as MonthViewVariableExpense);
+    const card = cardOf(item);
     if (!card) return;
     fixedExpensesByCard[card] = (fixedExpensesByCard[card] || 0) + Number(item.amount || 0);
   });
 
   const installmentsByCard: Record<BillCard, number> = {} as Record<BillCard, number>;
   installments.forEach((item) => {
-    const card = (item.card || DEFAULT_CARD_ID) as BillCard;
+    const card = installmentCardOf(item);
     installmentsByCard[card] = (installmentsByCard[card] || 0) + Number(item.installmentValue || 0);
   });
 
   const fixedExpensesNonCard = fixedExpenses
-    .filter((item) => !getExpenseCard(item as MonthViewFixedExpense))
+    .filter((item) => !cardOf(item))
     .reduce((sum, item) => sum + Number(item.amount || 0), 0);
   const variableExpensesNonCard = variableExpenses
-    .filter((item) => !getExpenseCard(item as MonthViewVariableExpense))
+    .filter((item) => !cardOf(item))
     .reduce((sum, item) => sum + Number(item.amount || 0), 0);
 
   const fixedExpensesPaidByCard: Record<BillCard, number> = {} as Record<BillCard, number>;
   fixedExpenses.forEach((item) => {
-    const card = getExpenseCard(item as MonthViewFixedExpense);
+    const card = cardOf(item);
     if (!card || item.paid !== true) return;
     fixedExpensesPaidByCard[card] = (fixedExpensesPaidByCard[card] || 0) + Number(item.amount || 0);
   });
 
   variableExpenses.forEach((item) => {
-    const card = getExpenseCard(item as MonthViewVariableExpense);
+    const card = cardOf(item);
     if (!card || item.paid !== true) return;
     fixedExpensesPaidByCard[card] = (fixedExpensesPaidByCard[card] || 0) + Number(item.amount || 0);
   });
 
   const installmentsPaidByCard: Record<BillCard, number> = {} as Record<BillCard, number>;
   installments.forEach((item) => {
-    const card = (item.card || DEFAULT_CARD_ID) as BillCard;
+    const card = installmentCardOf(item);
     if (item.paid !== true) return;
     installmentsPaidByCard[card] =
       (installmentsPaidByCard[card] || 0) + Number(item.installmentValue || 0);
   });
 
   const fixedExpensesNonCardPaid = fixedExpenses
-    .filter((item) => !getExpenseCard(item as MonthViewFixedExpense) && item.paid === true)
+    .filter((item) => !cardOf(item) && item.paid === true)
     .reduce((sum, item) => sum + Number(item.amount || 0), 0);
   const variableExpensesNonCardPaid = variableExpenses
-    .filter((item) => !getExpenseCard(item as MonthViewVariableExpense) && item.paid === true)
+    .filter((item) => !cardOf(item) && item.paid === true)
     .reduce((sum, item) => sum + Number(item.amount || 0), 0);
 
   // Include all cards: those with fixed/installments AND those with bills
-  const billKeys = Object.keys(cardBills || {}).filter(Boolean) as string[];
+  const billKeys = Object.keys(resolvedCardBills);
   const cardKeys = new Set<BillCard>([
     ...(Object.keys(fixedExpensesByCard) as BillCard[]),
     ...(Object.keys(installmentsByCard) as BillCard[]),
@@ -230,7 +292,7 @@ export function buildSummaryData(
   let cardGrossExpenses = 0;
   let cardPaidExpenses = 0;
   cardKeys.forEach((card) => {
-    const bill = readCardBill(cardBills, card);
+    const bill = readCardBill(resolvedCardBills, card);
     const fixedOnCard = fixedExpensesByCard[card] || 0;
     const installmentsOnCard = installmentsByCard[card] || 0;
     const trackedCardExpenses = fixedOnCard + installmentsOnCard;
@@ -257,15 +319,12 @@ export function buildSummaryData(
   const hasNegativeBalance = saldoPrevisto < 0;
 
   // build dynamic list of cards to summarize: respect order from cardList (settings.cardBills),
-  // then append any cards with data that weren't in the list
-  const keysFromList = (cardList || []).map((c: any) => c.key ?? c.id).filter(Boolean) as string[];
-  const keysWithDataNotInList = Array.from(cardKeys)
-    .concat(billKeys)
-    .filter((k) => !keysFromList.includes(k as string));
-  const combinedKeys = [...keysFromList, ...keysWithDataNotInList].filter(Boolean);
+  // then append any cards with data that weren't in the list (chaves já resolvidas para o id)
+  const keysFromList = (cardList || []).map((c) => c.key).filter(Boolean);
+  const combinedKeys = Array.from(new Set([...keysFromList, ...cardKeys]));
 
   const billCardsSummary = combinedKeys.map((key) => {
-    const bill = readCardBill(cardBills, key);
+    const bill = readCardBill(resolvedCardBills, key);
     const fixedOnCard = fixedExpensesByCard[key] || 0;
     const installmentsOnCard = installmentsByCard[key] || 0;
     const abatimento = fixedOnCard + installmentsOnCard;

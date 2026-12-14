@@ -1,5 +1,8 @@
 import { useRef, useState, type ChangeEvent } from 'react';
-import { importFinanceBackupFile } from '../../shared/lib/persistence/exportData';
+import {
+  BackupValidationError,
+  importFinanceBackupFile,
+} from '../../shared/lib/persistence/backupValidation';
 import { useFinanceActions } from '../../shared/state/useFinanceActions';
 
 export function ImportButton() {
@@ -19,10 +22,14 @@ export function ImportButton() {
     setIsImporting(true);
     try {
       const nextState = await importFinanceBackupFile(file);
-      importFinanceState(nextState);
+      await importFinanceState(nextState);
     } catch (err) {
       console.error('Erro ao importar:', err);
-      alert('Erro ao importar dados. Verifique o arquivo JSON.');
+      if (err instanceof BackupValidationError) {
+        alert(`Arquivo rejeitado, nada foi importado.\n${err.errors.slice(0, 5).join('\n')}`);
+      } else {
+        alert('Erro ao importar dados. Verifique o arquivo JSON.');
+      }
     } finally {
       setIsImporting(false);
     }

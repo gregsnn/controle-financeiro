@@ -12,6 +12,7 @@ import type {
   Revenue,
   VariableExpense,
 } from '../domain/types';
+import { monthDiff } from '../lib/dates';
 import { isMonthInRange, monthKey } from '../lib/utils';
 
 interface OverrideWithHidden extends MonthOverride {
@@ -50,12 +51,7 @@ function calculateCurrentInstallment(
   currentInstallment: number,
   currentMonthKey: string
 ): number {
-  const start = new Date(`${startMonth}-01`);
-  const current = new Date(`${currentMonthKey}-01`);
-  const monthsDiff =
-    (current.getFullYear() - start.getFullYear()) * 12 + (current.getMonth() - start.getMonth());
-
-  return Math.max(1, (currentInstallment || 1) + monthsDiff);
+  return Math.max(1, (currentInstallment || 1) + monthDiff(startMonth, currentMonthKey));
 }
 
 interface BuildMonthParams {

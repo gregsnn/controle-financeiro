@@ -210,10 +210,11 @@ describe('summarySelectors.ts', () => {
           id: 'r1',
           name: 'Salario',
           baseAmount: 5000,
+          amount: 5000,
+          received: false,
           active: true,
           startMonth: '2026-01',
           endMonth: null,
-          category: 'outro',
           notes: '',
         },
       ],
@@ -243,10 +244,11 @@ describe('summarySelectors.ts', () => {
             id: 'r1',
             name: 'Salario',
             baseAmount: 1000,
+            amount: 1000,
+            received: false,
             active: true,
             startMonth: '2026-01',
             endMonth: null,
-            category: 'outro',
             notes: '',
           },
         ],
@@ -279,6 +281,50 @@ describe('summarySelectors.ts', () => {
       const result = buildSummaryData(baseMonthView, {}, [], '2026-04', cardList);
       const itauCard = result.billCardsSummary.find((c) => c.key === 'itau');
       expect(itauCard).toBeDefined();
+    });
+
+    it('não duplica o card quando há override legado pelo nome do cartão', () => {
+      const cardList = [{ key: 'card_1', label: 'Inter' }];
+      const overrides: MonthOverride[] = [
+        {
+          id: 'o1',
+          type: OVERRIDE_TYPES.CARD_BILL_PAYMENT,
+          itemId: 'inter',
+          monthKey: '2026-04',
+          paid: true,
+        },
+      ];
+      const monthView: MonthView = {
+        ...baseMonthView,
+        fixedExpenses: [],
+        installments: [
+          {
+            id: 'i1',
+            name: 'Notebook',
+            installmentValue: 100,
+            totalInstallments: 10,
+            currentInstallment: 2,
+            card: 'card_1',
+            category: 'outro',
+            startMonth: '2026-03',
+            active: true,
+            closedAt: null,
+            paid: false,
+          },
+        ],
+      };
+
+      const result = buildSummaryData(monthView, { inter: 500 }, overrides, '2026-04', cardList);
+
+      expect(result.billCardsSummary).toHaveLength(1);
+      expect(result.billCardsSummary[0]).toMatchObject({
+        key: 'card_1',
+        label: 'Inter',
+        bill: 500,
+        abatimento: 100,
+        paid: true,
+      });
+      expect(result.despesasBrutas).toBe(500);
     });
 
     it('includes variable expenses in forecast and bill abatements', () => {
