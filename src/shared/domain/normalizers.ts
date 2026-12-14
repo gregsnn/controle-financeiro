@@ -3,98 +3,131 @@ import { toMonthKey } from '../lib/dates';
 import { DEFAULT_CARD_ID } from './constants';
 import type { FixedExpense, Installment, Revenue, VariableExpense } from './types';
 
+type RawRecord = Record<string, unknown>;
+
+const isString = (value: unknown): value is string => typeof value === 'string';
+const isFiniteNumber = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value);
+
 function nonEmptyString(value: unknown): string | null {
-  return typeof value === 'string' && value.trim() !== '' ? value : null;
+  return isString(value) && value.trim() !== '' ? value : null;
+}
+
+function stringOr(value: unknown, fallback: string): string {
+  return isString(value) ? value : fallback;
+}
+
+function nullableString(value: unknown): string | null {
+  return nonEmptyString(value);
+}
+
+/** Número finito (aceita texto numérico de backups antigos) ou o fallback. */
+function numberOr<F extends number | null>(value: unknown, fallback: F): number | F {
+  if (isFiniteNumber(value)) return value;
+  if (isString(value) && value.trim() !== '') {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return fallback;
+}
+
+function optionalBoolean(value: unknown): { value?: boolean } {
+  return typeof value === 'boolean' ? { value } : {};
 }
 
 function normalizeCardId(card: unknown): string {
-  return typeof card === 'string' && card.trim() !== '' ? card : DEFAULT_CARD_ID;
+  return nonEmptyString(card) ?? DEFAULT_CARD_ID;
+}
+
+/** Campos de sincronização: preservados quando válidos, para não perder versão nem exclusão. */
+function syncFields(item: RawRecord): { updatedAt?: string; deletedAt?: string | null } {
+  const fields: { updatedAt?: string; deletedAt?: string | null } = {};
+  if (isString(item.updatedAt)) fields.updatedAt = item.updatedAt;
+  if (isString(item.deletedAt) || item.deletedAt === null) fields.deletedAt = item.deletedAt;
+  return fields;
 }
 
 /**
  * Meios de pagamento desconhecidos (ex.: "VR") são preservados; o default só
  * vale quando o campo está ausente ou vazio.
  */
-export function normalizeFixedExpense(item: Record<string, unknown>): FixedExpense {
-  const paymentMethod = nonEmptyString(item?.paymentMethod);
-
-  if (paymentMethod === 'cartao') {
-    return {
-      ...item,
-      paymentMethod: 'cartao',
-      card: normalizeCardId(item?.card),
-    } as unknown as FixedExpense;
-  }
-
+export function normalizeFixedExpense(item: RawRecord): FixedExpense {
+  const paymentMethod = nonEmptyString(item.paymentMethod) ?? 'boleto';
+  const recurring = optionalBoolean(item.recurring).value;
   return {
     ...item,
-    paymentMethod: paymentMethod ?? 'boleto',
-    card: null,
-  } as unknown as FixedExpense;
+    id: stringOr(item.id, ''),
+    name: stringOr(item.name, ''),
+    amount: numberOr(item.amount, 0),
+    dueDay: numberOr(item.dueDay, null),
+    category: nonEmptyString(item.category) ?? 'outro',
+    paymentMethod,
+    card: paymentMethod === 'cartao' ? normalizeCardId(item.card) : null,
+    active: item.active !== false,
+    startMonth: stringOr(item.startMonth, ''),
+    endMonth: nullableString(item.endMonth),
+    notes: stringOr(item.notes, ''),
+    ...(recurring === undefined ? {} : { recurring }),
+    ...syncFields(item),
+  };
 }
 
-export function normalizeInstallment(item: Record<string, unknown>): Installment {
-  const raw = item?.card;
-  const trimmed =
-    typeof raw === 'string'
-      ? raw.trim()
-      : typeof raw === 'number' && Number.isFinite(raw)
-        ? String(raw)
-        : '';
-  const normalizedCard = trimmed !== '' ? trimmed : DEFAULT_CARD_ID;
-  return { ...item, card: normalizedCard } as unknown as Installment;
+export function normalizeInstallment(item: RawRecord): Installment {
+  const raw = item.card;
+  const card = isFiniteNumber(raw) ? String(raw) : isString(raw) ? raw.trim() : '';
+  return {
+    ...item,
+    id: stringOr(item.id, ''),
+    name: stringOr(item.name, ''),
+    totalInstallments: numberOr(item.totalInstallments, 1),
+    currentInstallment: numberOr(item.currentInstallment, 1),
+    installmentValue: numberOr(item.installmentValue, 0),
+    card: card !== '' ? card : DEFAULT_CARD_ID,
+    category: nonEmptyString(item.category) ?? 'outro',
+    startMonth: stringOr(item.startMonth, ''),
+    active: item.active !== false,
+    closedAt: nullableString(item.closedAt),
+    ...syncFields(item),
+  };
 }
 
-export function normalizeRevenue(item: Record<string, unknown>): Revenue {
-  const amount = item?.amount as number | undefined;
-  const baseAmount = item?.baseAmount as number | undefined;
-  const id = item?.id as string | undefined;
-
-  const updates: Record<string, unknown> = {};
+export function normalizeRevenue(item: RawRecord): Revenue {
   const rest = { ...item };
   delete rest.category;
-
-  if (amount !== undefined && baseAmount === undefined) {
-    updates.baseAmount = amount;
-  }
-
-  if (!id || id.trim() === '') {
-    updates.id = createFinanceId('rev');
-  }
-
-  if (item.recurring === undefined) {
-    updates.recurring = true;
-  }
-
-  if (item.paymentDay === undefined) {
-    updates.paymentDay = null;
-  }
-
-  if (Object.keys(updates).length > 0) {
-    return { ...rest, ...updates } as unknown as Revenue;
-  }
-
-  return rest as unknown as Revenue;
+  const amount = numberOr(item.amount, null);
+  const recurring = optionalBoolean(item.recurring).value;
+  return {
+    ...rest,
+    id: nonEmptyString(item.id) ?? createFinanceId('rev'),
+    name: stringOr(item.name, ''),
+    baseAmount: numberOr(item.baseAmount, amount ?? 0),
+    active: item.active !== false,
+    startMonth: stringOr(item.startMonth, ''),
+    paymentDay: numberOr(item.paymentDay, null),
+    recurring: recurring ?? true,
+    endMonth: nullableString(item.endMonth),
+    notes: stringOr(item.notes, ''),
+    ...syncFields(item),
+  };
 }
 
-export function normalizeVariableExpense(item: Record<string, unknown>): VariableExpense {
-  const paymentMethod = nonEmptyString(item?.paymentMethod) ?? 'pix';
-  const date = typeof item?.date === 'string' ? item.date : '';
-  const monthKey =
-    (typeof item?.monthKey === 'string' && item.monthKey ? item.monthKey : date.slice(0, 7)) ||
-    toMonthKey();
+export function normalizeVariableExpense(item: RawRecord): VariableExpense {
+  const paymentMethod = nonEmptyString(item.paymentMethod) ?? 'pix';
+  const date = stringOr(item.date, '');
+  const monthKey = nonEmptyString(item.monthKey) ?? (date.slice(0, 7) || toMonthKey());
   const isCard = paymentMethod === 'cartao';
 
   return {
-    id: nonEmptyString(item?.id) ?? createFinanceId('var'),
-    name: typeof item?.name === 'string' ? item.name : '',
-    amount: Number(item?.amount || 0),
+    id: nonEmptyString(item.id) ?? createFinanceId('var'),
+    name: stringOr(item.name, ''),
+    amount: numberOr(item.amount, 0),
     date: date || `${monthKey}-01`,
     monthKey,
-    category: nonEmptyString(item?.category) ?? 'outro',
+    category: nonEmptyString(item.category) ?? 'outro',
     paymentMethod,
-    card: isCard ? normalizeCardId(item?.card) : null,
-    paid: item?.paid === undefined ? !isCard : item.paid === true,
-    notes: typeof item?.notes === 'string' ? item.notes : '',
+    card: isCard ? normalizeCardId(item.card) : null,
+    paid: item.paid === undefined ? !isCard : item.paid === true,
+    notes: stringOr(item.notes, ''),
+    ...syncFields(item),
   };
 }

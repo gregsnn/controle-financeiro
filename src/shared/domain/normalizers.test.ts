@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { validateBackup } from '../persistence/backup/backupValidation';
 import { buildExportData } from '../persistence/backup/exportData';
 import { emptyFinanceData } from '../persistence/schema';
-import { normalizeFixedExpense, normalizeVariableExpense } from './normalizers';
+import {
+  normalizeFixedExpense,
+  normalizeInstallment,
+  normalizeRevenue,
+  normalizeVariableExpense,
+} from './normalizers';
 import type { FinanceData } from './types';
 
 describe('normalizers preservam valores desconhecidos', () => {
@@ -73,5 +78,23 @@ describe('normalizers preservam valores desconhecidos', () => {
       category: 'Pet',
       paymentMethod: 'VR',
     });
+  });
+
+  it('preserva updatedAt e deletedAt (campos de sync) em todas as entidades', () => {
+    const sync = { updatedAt: '2026-12-14T10:00:00.000Z', deletedAt: '2026-12-14T11:00:00.000Z' };
+    expect(normalizeVariableExpense({ id: 'v', amount: 1, ...sync })).toMatchObject(sync);
+    expect(normalizeFixedExpense({ id: 'f', ...sync })).toMatchObject(sync);
+    expect(normalizeInstallment({ id: 'i', ...sync })).toMatchObject(sync);
+    expect(normalizeRevenue({ id: 'r', ...sync })).toMatchObject(sync);
+    expect(normalizeVariableExpense({ id: 'v', deletedAt: null })).toHaveProperty(
+      'deletedAt',
+      null
+    );
+  });
+
+  it('tipos errados viram defaults em vez de vazar para o domínio', () => {
+    const fixed = normalizeFixedExpense({ id: 'f', amount: '12.5', dueDay: 'x', active: 0 });
+    expect(fixed).toMatchObject({ amount: 12.5, dueDay: null, active: true, notes: '' });
+    expect(normalizeRevenue({ id: 'r', amount: 300 }).baseAmount).toBe(300);
   });
 });

@@ -34,5 +34,18 @@ export function StoreProvider({ children, store: injected }: StoreProviderProps)
     void store.actions.hydrate();
   }, [store]);
 
+  // O app pode ficar aberto (ou em segundo plano) depois da meia-noite: ao voltar, recalcula hoje.
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') store.actions.refreshToday();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('focus', onVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('focus', onVisibilityChange);
+    };
+  }, [store]);
+
   return <FinanceStoreContext.Provider value={store}>{children}</FinanceStoreContext.Provider>;
 }

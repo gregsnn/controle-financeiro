@@ -11,6 +11,7 @@ import {
   selectMonthInstallments,
   selectMonthOverrides,
   selectMonthVariableExpenses,
+  selectStoredCards,
   selectToday,
   selectViewMonth,
 } from '../../../shared/state/selectors';
@@ -42,6 +43,8 @@ const MODAL_LABELS = {
 /** Cartões: a fatura de cada um no ciclo aberto, com fechamento e vencimento. */
 export function CardsScreen() {
   const cards = useFinanceSelector(selectCards);
+  // Gravação parte dos cartões como estão salvos: a cor do banco derivada é só de exibição.
+  const storedCards = useFinanceSelector(selectStoredCards);
   const projections = useFinanceSelector(selectCardProjections);
   const today = useFinanceSelector(selectToday);
   const monthKey = useFinanceSelector(selectViewMonth);
@@ -71,13 +74,15 @@ export function CardsScreen() {
     actions: {
       add: (payload) => {
         const card = createCard(payload);
-        setCardBills([...cards, card]);
+        setCardBills([...storedCards, card]);
         if (payload.initialBill !== null) setMonthCardBill(card.id, payload.initialBill);
       },
       update: (id, payload) =>
-        setCardBills(cards.map((card) => (card.id === id ? applyCardEdit(card, payload) : card))),
+        setCardBills(
+          storedCards.map((card) => (card.id === id ? applyCardEdit(card, payload) : card))
+        ),
       remove: (id) => {
-        setCardBills(cards.filter((card) => card.id !== id));
+        setCardBills(storedCards.filter((card) => card.id !== id));
         setMonthCardBill(id, null);
       },
     },
@@ -87,7 +92,7 @@ export function CardsScreen() {
   });
 
   const saveClosingDay = (cardId: string, closingDay: number) =>
-    setCardBills(cards.map((card) => (card.id === cardId ? { ...card, closingDay } : card)));
+    setCardBills(storedCards.map((card) => (card.id === cardId ? { ...card, closingDay } : card)));
 
   return (
     <div className="cards-screen">

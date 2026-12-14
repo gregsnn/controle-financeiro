@@ -23,6 +23,8 @@ export type VariableExpenseFormState = {
   paymentMethod: string;
   card: string;
   paid: string;
+  /** Não aparece no formulário, mas é preservada ao editar (ex.: notas do cupom lido). */
+  notes: string;
 };
 
 type VariableExpensePreferences = {
@@ -107,6 +109,7 @@ export function emptyVariableExpenseForm(
     paymentMethod,
     card: defaultCardId,
     paid: paymentMethod === 'cartao' ? 'false' : 'true',
+    notes: '',
   };
 }
 
@@ -121,6 +124,7 @@ export function variableExpenseToForm(item: VariableExpense): VariableExpenseFor
     paymentMethod: item.paymentMethod === 'cartao' ? 'cartao' : item.paymentMethod || 'pix',
     card: item.card || '',
     paid: item.paid ? 'true' : 'false',
+    notes: item.notes || '',
   };
 }
 
@@ -142,7 +146,7 @@ export function buildVariableExpensePayload(
     paymentMethod,
     card: paymentMethod === 'cartao' ? form.card || null : null,
     paid: form.paid === 'true',
-    notes: '',
+    notes: form.notes,
   };
 }
 

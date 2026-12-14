@@ -22,6 +22,7 @@ import type { StoreState } from './financeStore';
 
 export const selectStatus = (state: StoreState) => state.status;
 export const selectViewMonth = (state: StoreState) => state.viewMonth;
+export const selectSaveFailed = (state: StoreState) => state.saveFailed;
 export const selectTheme = (state: StoreState) => state.data.settings.theme;
 export const selectFixedExpenses = (state: StoreState) => state.data.fixedExpenses;
 export const selectMonthOverrides = (state: StoreState) => state.data.monthOverrides;
@@ -30,6 +31,9 @@ const viewDate = memoizeByRefs((viewMonth: string) => parseMonthKey(viewMonth));
 export const selectViewDate = (state: StoreState) => viewDate(state.viewMonth);
 
 const enrichedCards = memoizeByRefs(enrichCardsWithColors<StoreState['data']['cards'][number]>);
+/** Cartões como estão gravados (sem cor derivada): base para gravar alterações. */
+export const selectStoredCards = (state: StoreState) => state.data.cards;
+
 /** Cartões na ordem do usuário, com cor do banco quando não definida. */
 export const selectCards = (state: StoreState) => enrichedCards(state.data.cards);
 
@@ -40,10 +44,11 @@ const monthView = memoizeByRefs(
     installments: StoreState['data']['installments'],
     revenues: StoreState['data']['revenues'],
     monthOverrides: StoreState['data']['monthOverrides'],
-    viewMonth: string
+    viewMonth: string,
+    today: string
   ): MonthView =>
     buildMonthView(
-      { fixedExpenses, variableExpenses, installments, revenues, monthOverrides },
+      { fixedExpenses, variableExpenses, installments, revenues, monthOverrides, today },
       parseMonthKey(viewMonth)
     )
 );
@@ -55,24 +60,26 @@ export const selectMonthView = (state: StoreState): MonthView =>
     state.data.installments,
     state.data.revenues,
     state.data.monthOverrides,
-    state.viewMonth
+    state.viewMonth,
+    state.today
   );
 
 const monthRevenues = memoizeByRefs(
   (
     revenues: StoreState['data']['revenues'],
     monthOverrides: StoreState['data']['monthOverrides'],
-    viewMonth: string
+    viewMonth: string,
+    today: string
   ) =>
     buildMonthView(
-      { fixedExpenses: [], installments: [], revenues, monthOverrides },
+      { fixedExpenses: [], installments: [], revenues, monthOverrides, today },
       parseMonthKey(viewMonth)
     ).revenues
 );
 
 /** Receitas do mês: não depende de despesas, então editar uma despesa não a recalcula. */
 export const selectMonthRevenues = (state: StoreState) =>
-  monthRevenues(state.data.revenues, state.data.monthOverrides, state.viewMonth);
+  monthRevenues(state.data.revenues, state.data.monthOverrides, state.viewMonth, state.today);
 
 const monthFixedExpenses = memoizeByRefs(
   (

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OVERRIDE_TYPES } from '../domain/constants';
 import type { FixedExpense, MonthOverride, Revenue } from '../domain/types';
 import { InMemoryFinanceRepository } from '../persistence/memory/inMemoryFinanceRepository';
@@ -63,6 +63,10 @@ async function setup() {
 }
 
 describe('financeStore', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('abre no mês corrente e changeMonth não persiste nada', async () => {
     const { store, repo } = await setup();
     const putMany = vi.spyOn(repo.fixedExpenses, 'putMany');
@@ -144,19 +148,71 @@ describe('financeStore', () => {
     expect(store.getState().data.fixedExpenses[0].endMonth).toBe('2026-05');
   });
 
-  it('remover parcela encerra e grava deletedAt nos overrides de pagamento dela', async () => {
+  it('remover parcela encerra e apaga só os pagamentos de meses depois do encerramento', async () => {
     const { store, repo } = await setup();
     store.actions.remove('installments', 'i1');
     const { data } = store.getState();
     expect(data.installments[0].closedAt).toBe('2026-07');
-    expect(data.monthOverrides.map((override) => override.id)).toEqual(['o1']);
+    // Julho continua visível (closedAt): o histórico de pagamento dele fica.
+    expect(data.monthOverrides.map((override) => override.id)).toEqual(['o1', 'o2']);
 
     await store.actions.flush();
     const all = await repo.monthOverrides.list({ includeDeleted: true });
     expect(all.filter((override) => override.deletedAt).map((override) => override.id)).toEqual([
-      'o2',
       'o3',
     ]);
+  });
+
+  it('refreshToday: depois da meia-noite atualiza hoje e acompanha o mês corrente', async () => {
+    let current = new Date(2026, 7, 31, 23, 50);
+    const { store } = await createTestStore({ now: () => current });
+    expect(store.getState()).toMatchObject({ today: '2026-08-31', viewMonth: '2026-08' });
+
+    current = new Date(2026, 8, 1, 0, 10);
+    expect(store.actions.refreshToday()).toBe('2026-09-01');
+    expect(store.getState()).toMatchObject({ today: '2026-09-01', viewMonth: '2026-09' });
+  });
+
+  it('refreshToday não tira a pessoa de um mês que ela escolheu ver', async () => {
+    let current = new Date(2026, 7, 31, 23, 50);
+    const { store } = await createTestStore({ now: () => current });
+    store.actions.changeMonth(-2);
+    current = new Date(2026, 8, 1, 0, 10);
+    store.actions.refreshToday();
+    expect(store.getState()).toMatchObject({ today: '2026-09-01', viewMonth: '2026-06' });
+  });
+
+  it('importBackup grava o pendente antes: se a importação falhar, a edição não se perde', async () => {
+    const { store, repo } = await setup();
+    vi.spyOn(repo, 'replaceAll').mockRejectedValueOnce(new Error('disco cheio'));
+    store.actions.update('fixedExpenses', 'f1', { name: 'Fibra' });
+
+    await expect(store.actions.importBackup(store.getState().data)).rejects.toThrow('disco cheio');
+    const [saved] = await repo.fixedExpenses.list();
+    expect(saved.name).toBe('Fibra');
+  });
+
+  it('reset grava o pendente antes: se apagar falhar, a edição não se perde', async () => {
+    const { store, repo } = await setup();
+    vi.spyOn(repo, 'clearAll').mockRejectedValueOnce(new Error('bloqueado'));
+    store.actions.update('fixedExpenses', 'f1', { name: 'Fibra' });
+
+    await expect(store.actions.reset()).rejects.toThrow('bloqueado');
+    const [saved] = await repo.fixedExpenses.list();
+    expect(saved.name).toBe('Fibra');
+  });
+
+  it('falha de gravação marca saveFailed e some quando volta a gravar', async () => {
+    const { store, repo } = await setup();
+    vi.spyOn(repo.fixedExpenses, 'putMany').mockRejectedValueOnce(new Error('quota'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    store.actions.update('fixedExpenses', 'f1', { name: 'Fibra' });
+    await store.actions.flush();
+    expect(store.getState().saveFailed).toBe(true);
+
+    await store.actions.flush();
+    expect(store.getState().saveFailed).toBe(false);
+    expect((await repo.fixedExpenses.list())[0].name).toBe('Fibra');
   });
 
   it('remover item inexistente não muda nada', async () => {

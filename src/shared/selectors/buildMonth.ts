@@ -11,7 +11,7 @@ import type {
   Revenue,
   VariableExpense,
 } from '../domain/types';
-import { monthDiff } from '../lib/dates';
+import { monthDiff, toLocalDate } from '../lib/dates';
 import { isMonthInRange, monthKey } from '../lib/utils';
 
 interface OverrideWithHidden extends MonthOverride {
@@ -61,6 +61,8 @@ export interface BuildMonthParams {
   monthOverrides: MonthOverride[];
   /** Mês usado quando `monthDate` não é informado. */
   currentDate?: Date;
+  /** Hoje (`YYYY-MM-DD`) do store, para a receita já recebida por padrão. Sem ele, o relógio. */
+  today?: string;
 }
 
 export function buildMonthView(state: BuildMonthParams, monthDate: Date | null = null): MonthView {
@@ -126,10 +128,9 @@ export function buildMonthView(state: BuildMonthParams, monthDate: Date | null =
 
   const revenues: MonthViewRevenue[] = [];
   let receitasTotal = 0;
-  const today = new Date();
-  const [currentYear, currentMonth] = currentMonthKey.split('-').map(Number);
-  const selectedMonthIndex = new Date(currentYear, currentMonth - 1, 1).getTime();
-  const realMonthIndex = new Date(today.getFullYear(), today.getMonth(), 1).getTime();
+  const today = state.today ?? toLocalDate();
+  const realMonthKey = today.slice(0, 7);
+  const todayDay = Number(today.slice(8, 10));
 
   // Single pass: combine all filters into one loop
   for (const item of state.revenues) {
@@ -150,8 +151,8 @@ export function buildMonthView(state: BuildMonthParams, monthDate: Date | null =
     const revenueAmount = monthRevenueAmounts?.[item.id];
     const paymentDay = item.paymentDay || 1;
     const defaultReceived =
-      selectedMonthIndex < realMonthIndex ||
-      (selectedMonthIndex === realMonthIndex && paymentDay <= today.getDate());
+      currentMonthKey < realMonthKey ||
+      (currentMonthKey === realMonthKey && paymentDay <= todayDay);
     const paymentOverride = overridesMap[OVERRIDE_TYPES.REVENUE_PAYMENT]?.get(item.id);
     const received =
       paymentOverride && typeof paymentOverride.paid === 'boolean'

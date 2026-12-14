@@ -47,6 +47,30 @@ describe('CardsScreen', () => {
     expect(store.getState().data.cards[0].closingDay).toBe(3);
   });
 
+  it('gravar o fechamento de um cartão não grava a cor derivada nos outros', async () => {
+    const { store } = await renderWithStore(<CardsScreen />, {
+      now: TODAY,
+      data: {
+        cards: [
+          card(),
+          card({ id: 'card_sa', name: 'Santander', closingDay: null, dueDay: 10 }),
+        ],
+      },
+    });
+
+    const santander = screen.getByRole('article', { name: 'Santander' });
+    fireEvent.click(within(santander).getByRole('button', { name: 'Informar fechamento' }));
+    fireEvent.change(within(santander).getByLabelText('Dia de fechamento do Santander'), {
+      target: { value: '3' },
+    });
+    fireEvent.click(within(santander).getByRole('button', { name: 'Salvar fechamento' }));
+
+    const [nubank, saved] = store.getState().data.cards;
+    expect(saved.closingDay).toBe(3);
+    expect(saved.color).toBeUndefined();
+    expect(nubank.color).toBeUndefined();
+  });
+
   it('marca a fatura como paga e propaga para as parcelas do cartão', async () => {
     const { store } = await renderWithStore(<CardsScreen />, {
       now: TODAY,

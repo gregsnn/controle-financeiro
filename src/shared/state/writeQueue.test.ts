@@ -67,6 +67,50 @@ describe('writeQueue', () => {
     expect(order).toEqual(['put', 'run']);
   });
 
+  it('falha: recoloca o lote no pendente sem sobrescrever versão mais nova e expõe o erro', async () => {
+    const repo = new InMemoryFinanceRepository();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const queue = createWriteQueue(repo, 250);
+    const putMany = vi.spyOn(repo.variableExpenses, 'putMany');
+    putMany.mockImplementationOnce(async () => {
+      // Edição mais nova chega enquanto o lote antigo falha.
+      queue.put('variableExpenses', item('a', 2));
+      throw new Error('quota');
+    });
+    const onChange = vi.fn();
+    queue.subscribe(onChange);
+
+    queue.put('variableExpenses', item('a', 1));
+    queue.put('variableExpenses', item('b', 5));
+    queue.putSettings({ theme: 'dark' });
+    await queue.flush();
+    expect(queue.getError()).toBeInstanceOf(Error);
+    expect(onChange).toHaveBeenCalledTimes(1);
+
+    await queue.flush();
+    expect(putMany).toHaveBeenLastCalledWith([item('a', 2), item('b', 5)]);
+    expect(queue.getError()).toBeNull();
+    expect(onChange).toHaveBeenCalledTimes(2);
+    expect(await repo.variableExpenses.list()).toEqual([item('a', 2), item('b', 5)]);
+    expect(await repo.settings.get()).toEqual({ theme: 'dark' });
+  });
+
+  it('depois de falhar, tenta de novo sozinha', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const repo = new InMemoryFinanceRepository();
+    const putMany = vi.spyOn(repo.variableExpenses, 'putMany');
+    putMany.mockRejectedValueOnce(new Error('quota'));
+    const queue = createWriteQueue(repo, 250, 1000);
+
+    queue.put('variableExpenses', item('a', 1));
+    await vi.advanceTimersByTimeAsync(250);
+    expect(queue.getError()).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(putMany).toHaveBeenCalledTimes(2);
+    expect(queue.getError()).toBeNull();
+  });
+
   it('settings e meta também são coalescidos', async () => {
     const repo = new InMemoryFinanceRepository();
     const putSettings = vi.spyOn(repo.settings, 'put');

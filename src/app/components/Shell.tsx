@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useFinanceActions, useFinanceSelector } from '../../shared/state/hooks';
-import { selectTheme } from '../../shared/state/selectors';
+import { selectSaveFailed, selectTheme } from '../../shared/state/selectors';
 import { useIsDesktop } from '../../shared/ui/hooks/useMediaQuery';
 import { Icon } from '../../shared/ui/icons/Icon';
 import { t } from '../i18n';
@@ -41,6 +41,18 @@ function ThemeButton() {
   );
 }
 
+/** Aviso fixo enquanto a gravação local estiver falhando (a fila tenta de novo). */
+export function SaveErrorBanner() {
+  const failed = useFinanceSelector(selectSaveFailed);
+  if (!failed) return null;
+  return (
+    <p className="save-error" role="alert">
+      <Icon name="warn" />
+      {t('save.failed')}
+    </p>
+  );
+}
+
 /**
  * Celular: mês no topo, conteúdo rolando e, embaixo, "Anotar gasto" + quatro destinos.
  * Desktop (≥ 1024 px): menu lateral com mês e ritmo; captura no topo (Ctrl K).
@@ -54,6 +66,7 @@ export function Shell({ route, onNavigate, captureBar, menu, children }: ShellPr
   );
   const main = (
     <main id="conteudo" className="content" tabIndex={-1}>
+      <SaveErrorBanner />
       {children}
     </main>
   );

@@ -45,4 +45,6 @@ export const appPtBR = {
   'side.perDay': '{amount} por dia até o dia {last}',
   'side.noRevenue': 'Cadastre uma receita para ver o ritmo do mês.',
   'toast.dismiss': 'Fechar aviso',
+  'save.failed':
+    'Não conseguimos salvar suas últimas alterações neste navegador. Vamos tentar de novo sozinhos; evite fechar a página até este aviso sumir.',
 } as const;

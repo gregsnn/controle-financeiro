@@ -1,44 +1,27 @@
-import { OVERRIDE_TYPES } from '../domain/constants';
 import {
-  createDefaultFixedExpense,
-  createDefaultInstallment,
-  createDefaultRevenue,
-  createDefaultVariableExpense,
-} from '../domain/factories';
-import {
-  normalizeFixedExpense,
-  normalizeInstallment,
-  normalizeRevenue,
-  normalizeVariableExpense,
-} from '../domain/normalizers';
-import {
-  buildOverride,
   changeMonth,
-  closeFixedExpense,
-  closeInstallment,
-  closeRevenue,
   diffCards,
-  findMatchingOverrides,
-  patchItem,
   removeById,
   sortCards,
   upsertManyById,
   type OverrideIdentity,
   type UpsertOverrideParams,
 } from '../domain/reducers';
-import {
-  type CardBillItem,
-  type EntityName,
-  type FinanceData,
-  type FinanceEntities,
-  type Synced,
-  type Theme,
+import type {
+  CardBillItem,
+  EntityName,
+  FinanceData,
+  FinanceEntities,
+  Theme,
 } from '../domain/types';
 import { toLocalDate, toMonthKey } from '../lib/dates';
-import { createFinanceId } from '../lib/ids';
-import type { FinanceRepository, FinanceSnapshot } from '../persistence/financeRepository';
+import type { FinanceRepository } from '../persistence/financeRepository';
 import { emptyFinanceData } from '../persistence/schema';
+import { createEntityActions } from './entityActions';
+import { loadFinanceData, stamp, toSnapshot, type CrudEntity, type EntityLists } from './storeData';
 import { createWriteQueue, type WriteQueue } from './writeQueue';
+
+export type { CrudEntity } from './storeData';
 
 export type StoreStatus = 'loading' | 'ready' | 'error';
 
@@ -49,14 +32,18 @@ export interface StoreState {
   viewMonth: string;
   /** Data local de hoje (`YYYY-MM-DD`), base da margem e do ciclo dos cartões. */
   today: string;
+  /** A última gravação no navegador falhou (as alterações seguem pendentes). */
+  saveFailed: boolean;
 }
-
-/** Entidades com CRUD direto pela UI. */
-export type CrudEntity = 'fixedExpenses' | 'variableExpenses' | 'installments' | 'revenues';
 
 export interface FinanceActions {
   hydrate(): Promise<void>;
   changeMonth(step: number): void;
+  /**
+   * Recalcula `today` (o app pode ficar aberto depois da meia-noite). Se o mês visto
+   * era o corrente, acompanha a virada de mês. Devolve o `today` atualizado.
+   */
+  refreshToday(): string;
   setTheme(theme: Theme): void;
   setCardBills(cards: CardBillItem[]): void;
   add<K extends CrudEntity>(entity: K, data: Partial<FinanceEntities[K]>): void;
@@ -91,42 +78,6 @@ export interface FinanceStoreOptions {
   writeDelayMs?: number;
 }
 
-type EntityLists = { [K in EntityName]: FinanceEntities[K][] };
-
-const FACTORIES: { [K in CrudEntity]: (data: Partial<FinanceEntities[K]>) => FinanceEntities[K] } =
-  {
-    fixedExpenses: createDefaultFixedExpense,
-    variableExpenses: createDefaultVariableExpense,
-    installments: createDefaultInstallment,
-    revenues: createDefaultRevenue,
-  };
-
-const toRecord = (item: object): Record<string, unknown> => ({ ...item });
-
-function stamp<T extends { id: string; deletedAt?: string | null }>(
-  item: T,
-  at: string,
-  deleted = false
-): Synced<T> {
-  return { ...item, updatedAt: at, deletedAt: deleted ? at : (item.deletedAt ?? null) };
-}
-
-function toSnapshot(data: FinanceData, at: string): FinanceSnapshot {
-  const lists: EntityLists = data;
-  const stampAll = <K extends EntityName>(name: K): Synced<FinanceEntities[K]>[] =>
-    lists[name].map((item) => stamp(item, item.updatedAt ?? at));
-  return {
-    fixedExpenses: stampAll('fixedExpenses'),
-    variableExpenses: stampAll('variableExpenses'),
-    installments: stampAll('installments'),
-    revenues: stampAll('revenues'),
-    monthOverrides: stampAll('monthOverrides'),
-    cards: stampAll('cards'),
-    settings: data.settings,
-    meta: data.meta,
-  };
-}
-
 export function createFinanceStore(
   repo: FinanceRepository,
   opts: FinanceStoreOptions = {}
@@ -139,6 +90,7 @@ export function createFinanceStore(
     data: emptyFinanceData(),
     viewMonth: toMonthKey(now()),
     today: toLocalDate(now()),
+    saveFailed: false,
   };
   let hydration: Promise<void> | null = null;
   const pendingActions: Array<() => void> = [];
@@ -175,44 +127,10 @@ export function createFinanceStore(
     [...stamped, ...deleted].forEach((item) => queue.put(entity, item));
   };
 
-  const findItem = <K extends CrudEntity>(entity: K, id: string) => {
-    const lists: EntityLists = state.data;
-    return lists[entity].find((item) => item.id === id);
-  };
-
   const hydrate = async () => {
-    const [
-      fixedExpenses,
-      variableExpenses,
-      installments,
-      revenues,
-      monthOverrides,
-      cards,
-      settings,
-      meta,
-    ] = await Promise.all([
-      repo.fixedExpenses.list(),
-      repo.variableExpenses.list(),
-      repo.installments.list(),
-      repo.revenues.list(),
-      repo.monthOverrides.list(),
-      repo.cards.list(),
-      repo.settings.get(),
-      repo.meta.get(),
-    ]);
-    const empty = emptyFinanceData();
-    const data: FinanceData = {
-      fixedExpenses: fixedExpenses.map((item) => normalizeFixedExpense(toRecord(item))),
-      variableExpenses: variableExpenses.map((item) => normalizeVariableExpense(toRecord(item))),
-      installments: installments.map((item) => normalizeInstallment(toRecord(item))),
-      revenues: revenues.map((item) => normalizeRevenue(toRecord(item))),
-      monthOverrides,
-      cards: sortCards(cards),
-      settings: { theme: settings?.theme === 'dark' ? 'dark' : empty.settings.theme },
-      meta: meta ? { ...empty.meta, ...meta } : empty.meta,
-    };
+    const { data, storedMeta } = await loadFinanceData(repo);
     set({ status: 'ready', data });
-    if (!meta) queue.putMeta(data.meta);
+    if (!storedMeta) queue.putMeta(data.meta);
     pendingActions.splice(0).forEach((op) => op());
   };
 
@@ -228,6 +146,14 @@ export function createFinanceStore(
 
     changeMonth(step) {
       set({ viewMonth: changeMonth(state.viewMonth, step), today: toLocalDate(now()) });
+    },
+
+    refreshToday() {
+      const today = toLocalDate(now());
+      if (today === state.today) return today;
+      const wasCurrentMonth = state.viewMonth === state.today.slice(0, 7);
+      set({ today, viewMonth: wasCurrentMonth ? toMonthKey(now()) : state.viewMonth });
+      return today;
     },
 
     setTheme(theme) {
@@ -251,85 +177,12 @@ export function createFinanceStore(
       });
     },
 
-    add(entity, data) {
-      whenReady(() => commit(entity, [FACTORIES[entity](data)]));
-    },
-
-    update(entity, id, updates) {
-      whenReady(() => {
-        const item = findItem(entity, id);
-        if (item) commit(entity, [patchItem(item, updates)]);
-      });
-    },
-
-    remove(entity, id) {
-      whenReady(() => {
-        const { viewMonth } = state;
-        if (entity === 'variableExpenses') {
-          commit('variableExpenses', [], [id]);
-          return;
-        }
-        if (entity === 'fixedExpenses') {
-          const item = findItem('fixedExpenses', id);
-          if (item) commit('fixedExpenses', [closeFixedExpense(item, viewMonth)]);
-          return;
-        }
-        if (entity === 'revenues') {
-          const item = findItem('revenues', id);
-          if (item) commit('revenues', [closeRevenue(item, viewMonth)]);
-          return;
-        }
-        const item = findItem('installments', id);
-        if (item) commit('installments', [closeInstallment(item, viewMonth)]);
-        const payments = findMatchingOverrides(state.data.monthOverrides, {
-          type: OVERRIDE_TYPES.INSTALLMENT_PAYMENT,
-          itemId: id,
-        });
-        if (payments.length > 0) {
-          commit(
-            'monthOverrides',
-            [],
-            payments.map((override) => override.id)
-          );
-        }
-      });
-    },
-
-    discard(entity, id) {
-      whenReady(() => {
-        if (findItem(entity, id)) commit(entity, [], [id]);
-      });
-    },
-
-    restore(entity, item) {
-      whenReady(() => commit(entity, [{ ...item, deletedAt: null }]));
-    },
-
-    upsertMonthOverride(params) {
-      whenReady(() => {
-        const override = buildOverride(state.data.monthOverrides, params, () =>
-          createFinanceId('ovr')
-        );
-        commit('monthOverrides', [override]);
-      });
-    },
-
-    clearMonthOverride(identity) {
-      whenReady(() => {
-        const matches = findMatchingOverrides(state.data.monthOverrides, identity);
-        if (matches.length > 0) {
-          commit(
-            'monthOverrides',
-            [],
-            matches.map((override) => override.id)
-          );
-        }
-      });
-    },
+    ...createEntityActions({ getState: () => state, whenReady, commit }),
 
     async importBackup(data) {
       const snapshot = toSnapshot(data, now().toISOString());
-      queue.cancel();
+      // Grava antes o pendente: se a importação falhar, nenhuma edição se perde.
+      await queue.flush();
       await queue.run(() => repo.replaceAll(snapshot));
       // Escritas agendadas durante o import são de dados anteriores a ele: descarta.
       queue.cancel();
@@ -337,7 +190,7 @@ export function createFinanceStore(
     },
 
     async reset() {
-      queue.cancel();
+      await queue.flush();
       await queue.run(() => repo.clearAll());
       queue.cancel();
       const empty = emptyFinanceData();
@@ -350,6 +203,8 @@ export function createFinanceStore(
       return queue.flush();
     },
   };
+
+  queue.subscribe(() => set({ saveFailed: queue.getError() !== null }));
 
   return {
     getState: () => state,

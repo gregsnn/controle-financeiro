@@ -16,6 +16,10 @@ export interface WriteQueue {
   flush(): Promise<void>;
   /** Executa `op` depois das escritas em curso, sem sobreposição. */
   run<R>(op: () => Promise<R>): Promise<R>;
+  /** Erro da última gravação (`null` quando a última deu certo). */
+  getError(): unknown;
+  /** Avisa quando o estado de erro muda (falhou ou voltou a gravar). */
+  subscribe(listener: () => void): () => void;
 }
 
 type PendingEntities = { [K in EntityName]?: Map<string, Synced<FinanceEntities[K]>> };
@@ -24,12 +28,24 @@ type PendingEntities = { [K in EntityName]?: Map<string, Synced<FinanceEntities[
  * Fila serial de escrita incremental: só os itens alterados chegam ao repositório,
  * em lotes por entidade, depois de `delayMs` sem novas mudanças.
  */
-export function createWriteQueue(repo: FinanceRepository, delayMs = 250): WriteQueue {
+export function createWriteQueue(
+  repo: FinanceRepository,
+  delayMs = 250,
+  retryDelayMs = 5000
+): WriteQueue {
   let pending: PendingEntities = {};
   let pendingSettings: Settings | null = null;
   let pendingMeta: Meta | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let tail: Promise<unknown> = Promise.resolve();
+  let lastError: unknown = null;
+  const listeners = new Set<() => void>();
+
+  const setError = (error: unknown) => {
+    if (error === lastError) return;
+    lastError = error;
+    listeners.forEach((listener) => listener());
+  };
 
   const clearTimer = () => {
     if (timer !== null) clearTimeout(timer);
@@ -52,6 +68,23 @@ export function createWriteQueue(repo: FinanceRepository, delayMs = 250): WriteQ
     await target.putMany([...items.values()]);
   };
 
+  /** Devolve o lote que falhou ao pendente, sem sobrescrever versões mais novas. */
+  const requeue = (batch: PendingEntities, settings: Settings | null, meta: Meta | null) => {
+    for (const entity of Object.keys(batch) as EntityName[]) {
+      const failed = batch[entity] as Map<string, Synced<FinanceEntities[EntityName]>> | undefined;
+      if (!failed) continue;
+      const bucket = (pending[entity] ??= new Map()) as Map<
+        string,
+        Synced<FinanceEntities[EntityName]>
+      >;
+      failed.forEach((item, id) => {
+        if (!bucket.has(id)) bucket.set(id, item);
+      });
+    }
+    pendingSettings ??= settings;
+    pendingMeta ??= meta;
+  };
+
   const writePending = (): Promise<void> => {
     clearTimer();
     const batch = pending;
@@ -69,17 +102,23 @@ export function createWriteQueue(repo: FinanceRepository, delayMs = 250): WriteQ
       }
       if (settings) await repo.settings.put(settings);
       if (meta) await repo.meta.put(meta);
-    }).catch((error: unknown) => {
-      console.error('Falha ao gravar dados financeiros:', error);
-    });
+    }).then(
+      () => setError(null),
+      (error: unknown) => {
+        console.error('Falha ao gravar dados financeiros:', error);
+        requeue(batch, settings, meta);
+        setError(error ?? new Error('Falha ao gravar'));
+        if (timer === null) schedule(retryDelayMs);
+      }
+    );
   };
 
-  const schedule = () => {
+  const schedule = (wait = delayMs) => {
     clearTimer();
     timer = setTimeout(() => {
       timer = null;
       void writePending();
-    }, delayMs);
+    }, wait);
   };
 
   return {
@@ -101,12 +140,20 @@ export function createWriteQueue(repo: FinanceRepository, delayMs = 250): WriteQ
       pending = {};
       pendingSettings = null;
       pendingMeta = null;
+      setError(null);
     },
     async flush() {
       await writePending();
       await tail;
     },
     run,
+    getError: () => lastError,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
   };
 }
 

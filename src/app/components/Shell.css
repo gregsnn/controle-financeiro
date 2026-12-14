@@ -417,3 +417,16 @@
     var(--canvas) 252px
   );
 }
+
+/* Gravação local falhando: aviso fixo até a fila conseguir gravar. */
+.save-error {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: 0.875rem;
+}

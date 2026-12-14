@@ -538,4 +538,26 @@ describe('buildMonthView', () => {
 
     expect(result.fixedExpenses[0].paid).toBe(true);
   });
+
+  it('receita recebida por padrão usa o hoje informado, não o relógio', () => {
+    const state = {
+      ...emptyFinanceData(),
+      revenues: [
+        {
+          id: 'r1',
+          name: 'Salário',
+          baseAmount: 1000,
+          active: true,
+          startMonth: '2030-01',
+          endMonth: null,
+          paymentDay: 20,
+          recurring: true,
+          notes: '',
+        },
+      ],
+    };
+    const may = new Date(2030, 4, 1);
+    expect(buildMonthView({ ...state, today: '2030-05-19' }, may).revenues[0].received).toBe(false);
+    expect(buildMonthView({ ...state, today: '2030-05-20' }, may).revenues[0].received).toBe(true);
+  });
 });

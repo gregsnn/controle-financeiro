@@ -57,7 +57,8 @@ export function installmentStartMonthFrom(draft: CaptureDraft, context: CaptureE
 
   if (!purchaseDay || !inferredClosingDay) return purchaseMonth;
 
-  return purchaseDay >= inferredClosingDay ? addMonths(purchaseMonth, 1) : purchaseMonth;
+  // Compra no próprio dia do fechamento ainda entra no ciclo atual (como em cardCycle).
+  return purchaseDay > inferredClosingDay ? addMonths(purchaseMonth, 1) : purchaseMonth;
 }
 
 export function installmentValueFrom(draft: CaptureDraft) {

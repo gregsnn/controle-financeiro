@@ -1,7 +1,8 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { card, revenue, TODAY, variable } from '../../../test/fixtures';
-import { renderWithStore } from '../../../test/renderWithStore';
+import { StoreProvider } from '../../../shared/state/StoreProvider';
+import { createTestStore, renderWithStore } from '../../../test/renderWithStore';
 import { CaptureSheet } from './CaptureSheet';
 
 const data = { revenues: [revenue({ baseAmount: 3100 })], cards: [card()] };
@@ -50,6 +51,23 @@ describe('CaptureSheet', () => {
     expect(parcelas).toHaveTextContent(/3x de R\$\s76,67A 1ª entra em dezembroConfira/);
     expect(
       within(parsed).getByRole('button', { name: /Dia\s*Hoje, 14 de dezembro/ })
+    ).toBeInTheDocument();
+  });
+
+  it('aberto depois da meia-noite, "hoje" é o dia novo (não o da abertura do app)', async () => {
+    let current = new Date(2026, 11, 14, 23, 50);
+    const { store } = await createTestStore({ now: () => current, data });
+    current = new Date(2026, 11, 15, 0, 10);
+    render(
+      <StoreProvider store={store}>
+        <CaptureSheet open onClose={vi.fn()} />
+      </StoreProvider>
+    );
+
+    type('padaria 12');
+    const parsed = screen.getByRole('group', { name: 'Campos entendidos' });
+    expect(
+      within(parsed).getByRole('button', { name: /Dia\s*Hoje, 15 de dezembro/ })
     ).toBeInTheDocument();
   });
 
