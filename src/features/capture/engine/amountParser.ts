@@ -1,3 +1,4 @@
+import { AMOUNT_NOISE_WORDS } from './lexicon';
 import { tokenizeCaptureText } from './tokenizer';
 
 export interface ParsedAmount {
@@ -11,12 +12,15 @@ function parseNumericValue(raw: string): number | null {
 
   const hasComma = cleaned.includes(',');
   const hasDot = cleaned.includes('.');
+  const isThousandsOnly = !hasComma && /^\d{1,3}(?:\.\d{3})+$/.test(cleaned);
   const normalized =
     hasComma && hasDot
       ? cleaned.replace(/\./g, '').replace(',', '.')
       : hasComma
         ? cleaned.replace(',', '.')
-        : cleaned;
+        : isThousandsOnly
+          ? cleaned.replace(/\./g, '')
+          : cleaned;
   const value = Number(normalized);
 
   return Number.isFinite(value) && value > 0 ? value : null;
@@ -50,6 +54,7 @@ const MODEL_CONTEXT_STOP_WORDS = new Set([
   'vence',
   'vencimento',
   'vezes',
+  ...AMOUNT_NOISE_WORDS,
 ]);
 
 function looksLikeModelWord(value?: string) {
@@ -64,9 +69,15 @@ export function parseAmount(input: string): ParsedAmount | null {
     const token = tokens[index];
     const previous = tokens[index - 1]?.normalized;
     const next = tokens[index + 1]?.normalized;
+    const kMatch = token.raw.match(/^(?:r\$\s*)?(\d+(?:[.,]\d+)?)k$/i);
+    if (kMatch) {
+      const base = parseNumericValue(kMatch[1]);
+      if (base !== null) return { amount: Math.round(base * 1000 * 100) / 100, raw: token.raw };
+    }
     if (/[a-zA-Z]/.test(token.raw) && /\d/.test(token.raw) && !/^r\$?\d/i.test(token.raw)) {
       continue;
     }
+    if (/^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test(token.normalized)) continue;
     if (
       /^\d+$/.test(token.normalized) &&
       looksLikeModelWord(previous) &&
@@ -84,7 +95,10 @@ export function parseAmount(input: string): ParsedAmount | null {
     }
 
     const amount = parseNumericValue(token.raw);
-    if (amount !== null) return { amount, raw: token.raw };
+    if (amount !== null) {
+      const multiplier = next === 'mil' ? 1000 : 1;
+      return { amount: amount * multiplier, raw: token.raw };
+    }
   }
 
   return null;

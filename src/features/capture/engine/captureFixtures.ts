@@ -12,3 +12,31 @@ export const captureTestContext: CaptureContext = {
   categories: CATEGORIES,
   paymentMethods: [...ALLOWED_PAYMENT_METHODS],
 };
+
+/** Contexto fixo da matriz de acurácia: hoje = 2026-12-14. */
+export const captureMatrixContext: CaptureContext = {
+  today: '2026-12-14',
+  currentMonthKey: '2026-12',
+  cards: [
+    { id: 'nubank', name: 'Nubank', dueDay: 12 },
+    { id: 'itau', name: 'Itaú', dueDay: 10 },
+    { id: 'inter', name: 'Inter', dueDay: 8 },
+    { id: 'c6', name: 'C6', dueDay: 20 },
+  ],
+  categories: {
+    ...CATEGORIES,
+    transporte: 'TRANSPORTE',
+    alimentacao: 'ALIMENTAÇÃO',
+    saude: 'SAÚDE',
+    lazer: 'LAZER',
+    pet: 'PET',
+    educacao: 'EDUCAÇÃO',
+    vestuario: 'VESTUÁRIO',
+  },
+  paymentMethods: [...ALLOWED_PAYMENT_METHODS],
+  paymentTargets: [
+    { id: 'target-luz', label: 'luz', type: 'fixedExpense' },
+    { id: 'target-internet', label: 'internet', type: 'fixedExpense' },
+    { id: 'target-salario', label: 'salario', type: 'revenue' },
+  ],
+};

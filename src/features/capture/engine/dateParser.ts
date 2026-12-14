@@ -1,4 +1,6 @@
-import { tokenizeCaptureText } from './tokenizer';
+import { daysInMonth, toLocalDate } from '../../../shared/lib/dates';
+import { isInstallmentRatio } from './installmentParser';
+import { normalizeCaptureText, tokenizeCaptureText } from './tokenizer';
 
 export interface ParsedCaptureDate {
   day?: number;
@@ -43,15 +45,71 @@ function isValidMonthDay(value: number) {
   return Number.isInteger(value) && value >= 1 && value <= 31;
 }
 
-export function parseCaptureDate(input: string, monthKey: string): ParsedCaptureDate | null {
+export interface ParseCaptureDateOptions {
+  /** `YYYY-MM-DD` local; base de "hoje", "ontem" e "anteontem". */
+  today?: string;
+  /** Há cartão na frase: "2/10" passa a ser lido como parcela, não como data. */
+  hasCard?: boolean;
+}
+
+function addDays(date: string, offset: number): string {
+  const [year, month, day] = date.split('-').map(Number);
+  return toLocalDate(new Date(year, month - 1, day + offset));
+}
+
+const RELATIVE_DAYS: Record<string, number> = { hoje: 0, ontem: -1, anteontem: -2 };
+
+function toParsedDate(date: string): ParsedCaptureDate {
+  return { day: Number(date.slice(8, 10)), date };
+}
+
+function parseSlashDate(
+  input: string,
+  currentYear: string,
+  options: ParseCaptureDateOptions
+): ParsedCaptureDate | null {
+  const normalized = normalizeCaptureText(input);
+  const match = normalized.match(/(?<![\d/])(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))?(?![\d/])/);
+  if (!match) return null;
+  if (!match[3] && isInstallmentRatio(normalized, match, { hasCard: options.hasCard ?? false }))
+    return null;
+
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  if (!isValidMonthDay(day) || month < 1 || month > 12) return null;
+  const year = match[3] ? (match[3].length === 2 ? `20${match[3]}` : match[3]) : currentYear;
+  const monthKey = `${year}-${String(month).padStart(2, '0')}`;
+  if (day > daysInMonth(monthKey)) return null;
+  return { day, date: `${monthKey}-${String(day).padStart(2, '0')}` };
+}
+
+export function parseCaptureDate(
+  input: string,
+  monthKey: string,
+  options: ParseCaptureDateOptions = {}
+): ParsedCaptureDate | null {
   const tokens = tokenizeCaptureText(input);
   const currentYear = monthKey.slice(0, 4);
+
+  const relative = tokens.find((token) => token.normalized in RELATIVE_DAYS);
+  if (relative) {
+    const base = options.today || toLocalDate();
+    return toParsedDate(addDays(base, RELATIVE_DAYS[relative.normalized]));
+  }
+
+  const slashDate = parseSlashDate(input, currentYear, options);
+  if (slashDate) return slashDate;
 
   for (let index = 0; index < tokens.length; index += 1) {
     const token = tokens[index];
     const next = tokens[index + 1]?.normalized;
 
-    if ((token.normalized === 'dia' || token.normalized === 'vence') && next) {
+    if (
+      (token.normalized === 'dia' ||
+        token.normalized === 'vence' ||
+        token.normalized === 'vencimento') &&
+      next
+    ) {
       const day = Number(next.replace(/[^\d]/g, ''));
       if (isValidMonthDay(day)) {
         const explicitMonthToken =

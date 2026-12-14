@@ -37,12 +37,15 @@ export function createCaptureDraft(rawText: string): CaptureDraft {
 export function parseCaptureInput(rawText: string, context: CaptureContext): CaptureResult {
   const draft = createCaptureDraft(rawText);
   const amount = parseAmount(draft.rawText);
-  const parsedDate = parseCaptureDate(draft.rawText, context.currentMonthKey);
   const recurrence = parseRecurrence(draft.rawText);
-  const installment = parseInstallment(draft.rawText);
+  const card = matchCard(draft.rawText, context.cards);
+  const parsedDate = parseCaptureDate(draft.rawText, context.currentMonthKey, {
+    today: context.today,
+    hasCard: Boolean(card),
+  });
+  const installment = parseInstallment(draft.rawText, { hasCard: Boolean(card) });
   const paymentMethod = parsePaymentMethod(draft.rawText, context.paymentMethods);
   const paymentTarget = matchPaymentTarget(draft.rawText, context);
-  const card = matchCard(draft.rawText, context.cards);
   const category = classifyCategory(draft.rawText, context.categories);
   const description = parseDescription(draft.rawText, context.cards);
 
