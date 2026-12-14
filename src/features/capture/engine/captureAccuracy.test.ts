@@ -160,6 +160,10 @@ describe('capture accuracy matrix', () => {
 describe('capture accuracy holdout (written after the fixes)', () => {
   const holdout = evaluate(HOLDOUT_EXAMPLES);
 
+  it('has about 20 phrases', () => {
+    expect(HOLDOUT_EXAMPLES.length).toBeGreaterThanOrEqual(20);
+  });
+
   it('reports accuracy without overfitting to the matrix', () => {
     printReport('holdout', holdout);
     expect(holdout.rates.intent).toBeGreaterThanOrEqual(0.8);
