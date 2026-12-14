@@ -1,4 +1,4 @@
-import { DEFAULT_CARD_ID } from '../domain/constants.js';
+import { DEFAULT_CARD_ID } from '../domain/constants';
 
 export const CATEGORIES: Record<string, string> = {
   casa: 'CASA',

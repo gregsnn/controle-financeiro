@@ -1,14 +1,14 @@
-import { PAID_COLOR, UNPAID_COLOR, type PieMode } from '../../../shared/domain/constants.js';
-import type { MonthView } from '../../../shared/domain/types.js';
+import { PAID_COLOR, UNPAID_COLOR, type PieMode } from '../../../shared/domain/constants';
+import type { MonthView } from '../../../shared/domain/types';
 import {
   buildCardSeries,
   buildCardStatusSeries,
   buildCategorySeries,
   buildDonutTooltipLabel,
   CHART_COLORS,
-} from './chartSeries.js';
-import { formatMoney } from '../../../shared/lib/utils.js';
-import { CHART_AXIS_COLOR, CHART_FONT, CHART_GRID_COLOR } from './chartTheme.js';
+} from './chartSeries';
+import { formatMoney } from '../../../shared/lib/utils';
+import { CHART_AXIS_COLOR, CHART_FONT, CHART_GRID_COLOR } from './chartTheme';
 
 export function hasPieChartData(monthView: MonthView, pieMode: PieMode): boolean {
   return buildPieChartConfig(monthView, pieMode) !== null;

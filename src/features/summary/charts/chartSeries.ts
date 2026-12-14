@@ -1,12 +1,12 @@
-import { DEFAULT_CARD_ID } from '../../../shared/domain/constants.js';
+import { DEFAULT_CARD_ID } from '../../../shared/domain/constants';
 import type {
   MonthView,
   MonthViewFixedExpense,
   MonthViewVariableExpense,
-} from '../../../shared/domain/types.js';
-import { getExpenseCard } from '../../../shared/selectors/summarySelectors.js';
-import { CARD_LABELS, CATEGORY_LABELS } from '../../../shared/ui/constants.js';
-import { formatMoney } from '../../../shared/lib/utils.js';
+} from '../../../shared/domain/types';
+import { getExpenseCard } from '../../../shared/selectors/summarySelectors';
+import { CARD_LABELS, CATEGORY_LABELS } from '../../../shared/ui/constants';
+import { formatMoney } from '../../../shared/lib/utils';
 
 // Chart color palette
 export const CHART_COLORS = [

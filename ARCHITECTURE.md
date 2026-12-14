@@ -27,7 +27,7 @@ O principio central da V1 e: **o mes e derivado, nao armazenado como fonte de ve
 src/
   App.tsx
   main.tsx
-  types.d.ts
+  types.d.ts      # declaracao ambiente para imports `*.css`
   styles.css
   styles/
   app/            # shell da aplicacao
@@ -55,7 +55,6 @@ src/
 - Uma feature nao importa outra feature. O que for usado por duas ou mais vai
   para `shared/`.
 - `shared/` nunca importa de `features/` nem de `app/`.
-- Testes ficam junto do modulo, em `<modulo>/tests/`.
 
 ### `app/`
 
@@ -65,7 +64,6 @@ app/
   index.ts                       # FinanceApp, FinanceProvider, useFinance
   components/                    # AppTabs, LoadingScreen, ErrorBoundary, ExportButton, ImportButton
   hooks/useHashImport.ts         # import de backup via link
-  tests/
 ```
 
 ### `features/`
@@ -93,7 +91,7 @@ features/
 ```text
 shared/
   domain/                        # tipos, constantes, reducers puros, factories, migracoes, overrides/
-  selectors/                     # dados derivados e calculos
+  selectors/                     # dados derivados e calculos (+ performance.test.ts transversal)
   state/                         # FinanceContext, hidratacao/persistencia e hooks de fachada
   crud/                          # CrudSection, RowActions, useCrud*, createFormHelpers, createSectionLabels
   ui/                            # inputs/, modals/, RuleSection, constantes de UI
@@ -231,7 +229,7 @@ Exemplos:
 - `i18n.tsx`, `ids.ts`, `bankColors.ts`: idioma, geracao de IDs e cores de bancos.
 
 O suporte aos graficos (`chartLoader.ts`, `chartSeries.ts`, configs e
-`chartTheme.ts`) fica em `features/summary/charts/`.
+`chartTheme.ts`, com tokens de Chart.js) fica em `features/summary/charts/`.
 
 ### 3.7 Selectors
 
@@ -467,7 +465,14 @@ Regras:
 Suite atual:
 
 - Vitest + Testing Library + jsdom.
-- Testes junto de cada modulo, em `src/**/tests/` (padrao `src/**/*.test.{js,ts,tsx}`).
+- Testes ficam ao lado do arquivo testado, com sufixo `.test.ts`/`.test.tsx`
+  (ex.: `shared/selectors/buildMonth.ts` -> `shared/selectors/buildMonth.test.ts`).
+- Testes que cobrem varios arquivos de uma pasta ficam nessa pasta
+  (ex.: `features/capture/engine/captureParsers.test.ts`); fixtures compartilhadas
+  de captura ficam em `features/capture/engine/captureFixtures.ts`.
+- Stress tests: `shared/selectors/buildMonth.performance.test.ts` e o transversal
+  `shared/selectors/performance.test.ts`.
+- `vitest.config.ts` inclui `src/**/*.test.{ts,tsx}`.
 - Setup em `vitest.setup.ts`.
 
 Gates para qualquer mudanca relevante:
@@ -489,7 +494,8 @@ Estado validado apos captura inteligente global:
 
 - Durante a fase, `npm run lint`, `npm test`, `npm run build`,
   `tsc --noEmit --pretty false` e `git diff --check` passaram.
-- Ultima suite completa registrada na fase: 39 arquivos, 311 testes.
+- Ultima suite completa registrada: 39 arquivos, 321 testes (apos mover os
+  testes para junto do codigo).
 - Apos os ajustes finais, testes focados passaram para captura/parcelamentos e
   `npm run build` passou.
 
@@ -499,9 +505,11 @@ Estado validado apos captura inteligente global:
 
 Configuracao relevante:
 
-- `web/.husky/pre-commit` entra em `web` e roda lint/test.
-- `package.json` possui `prepare` para configurar `core.hooksPath` como `web/.husky`.
-- `.editorconfig` em `web` define LF, newline final e indentacao de 2 espacos.
+- `.husky/pre-commit` roda `npm run lint && npm run test`.
+- `package.json` possui `prepare` (`husky`) para configurar os hooks.
+- `.editorconfig` na raiz define LF, newline final e indentacao de 2 espacos.
+- A instalacao exige `npm install --legacy-peer-deps` (mesmo comando do deploy),
+  por causa do conflito de peer entre `@vitejs/plugin-react@4` e `vite@8`.
 
 Ressalvas atuais:
 
@@ -509,8 +517,10 @@ Ressalvas atuais:
   especialmente apos a adicao de `tesseract.js`.
 - `*roadmap*` esta ignorado por `.gitignore`, entao documentos como
   `roadmap-deduplicacao.md` e `ROADMAP_PHASE5_ANALYSIS.md` nao sao rastreados.
-- `tsconfig.tsbuildinfo` aparece como arquivo rastreado/alteravel apos typecheck;
-  se virar ruido recorrente, decidir se deve ser removido do Git e ignorado.
+- `tsconfig.tsbuildinfo` nao e mais versionado (`*.tsbuildinfo` no `.gitignore`).
+- Deploy: unico caminho e o workflow `.github/workflows/deploy.yml`, que faz build
+  e publica `dist/` via `actions/deploy-pages` a cada push na `master`. Nao ha
+  mais pasta `docs/` versionada nem script `npm run deploy`.
 
 ---
 
@@ -534,6 +544,10 @@ Tratar essa atualizacao em uma mudanca separada.
 ## 11. Convencoes de Implementacao
 
 - Mantenha mudancas pequenas e focadas.
+- Imports relativos sem extensao (`'./utils'`, nunca `'./utils.js'`/`'./utils.ts'`).
+- Testes novos ficam ao lado do arquivo testado (`foo.ts` -> `foo.test.ts`).
+- `types.d.ts` guarda apenas declaracoes ambiente realmente usadas (hoje `*.css`);
+  nao duplique ali tipos de modulos TS, que ja tem tipos proprios.
 - Preserve compatibilidade com dados persistidos no IndexedDB.
 - Nao duplique regra de negocio em componentes.
 - Prefira selectors/factories/hooks compartilhados quando houver padrao repetido.
@@ -552,7 +566,7 @@ no projeto.
 
 ### 12.1 Escopo e Seguranca
 
-- Trabalhe dentro de `web` salvo pedido explicito em contrario.
+- Trabalhe dentro deste repositorio salvo pedido explicito em contrario.
 - Nao reverta alteracoes do usuario sem autorizacao explicita.
 - Antes de editar, leia o contexto real dos arquivos afetados.
 - Nao apague testes, dados, configuracoes ou arquivos de roadmap sem confirmar.

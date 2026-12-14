@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
-import type { PieMode } from '../../../shared/domain/constants.js';
-import type { MonthView } from '../../../shared/domain/types.js';
-import { loadChartModule } from './chartLoader.js';
-import { buildInstallmentBarConfig } from './installmentBarConfig.js';
-import { buildPieChartConfig } from './pieConfig.js';
+import type { PieMode } from '../../../shared/domain/constants';
+import type { MonthView } from '../../../shared/domain/types';
+import { loadChartModule } from './chartLoader';
+import { buildInstallmentBarConfig } from './installmentBarConfig';
+import { buildPieChartConfig } from './pieConfig';
 
 interface ChartModule {
   default?: new (canvas: HTMLCanvasElement, config: unknown) => unknown;
