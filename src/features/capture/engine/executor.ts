@@ -46,7 +46,7 @@ function addMonths(monthKey: string, months: number) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
 
-function installmentStartMonthFrom(draft: CaptureDraft, context: CaptureExecutionContext) {
+export function installmentStartMonthFrom(draft: CaptureDraft, context: CaptureExecutionContext) {
   const purchaseMonth = monthFrom(draft, context.currentMonthKey);
   const purchaseDay = Number(draft.fields.day || 0);
   const cardId = String(draft.fields.card || '');
@@ -57,10 +57,11 @@ function installmentStartMonthFrom(draft: CaptureDraft, context: CaptureExecutio
 
   if (!purchaseDay || !inferredClosingDay) return purchaseMonth;
 
-  return purchaseDay >= inferredClosingDay ? addMonths(purchaseMonth, 1) : purchaseMonth;
+  // Compra no próprio dia do fechamento ainda entra no ciclo atual (como em cardCycle).
+  return purchaseDay > inferredClosingDay ? addMonths(purchaseMonth, 1) : purchaseMonth;
 }
 
-function installmentValueFrom(draft: CaptureDraft) {
+export function installmentValueFrom(draft: CaptureDraft) {
   const amount = amountFrom(draft);
   const totalInstallments = Number(draft.fields.totalInstallments || 1);
 

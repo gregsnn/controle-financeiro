@@ -1,0 +1,153 @@
+.cards-screen {
+  max-width: 1120px;
+}
+
+.cards-empty {
+  margin-top: var(--s-4);
+}
+
+.cards-grid {
+  display: grid;
+  gap: var(--s-3);
+  margin-top: var(--s-3);
+}
+
+@media (min-width: 1024px) {
+  .cards-grid {
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    align-items: start;
+  }
+}
+
+.ccard {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: var(--s-4);
+}
+
+.ccard header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ccard header h3 {
+  font-weight: 600;
+  font-size: var(--t-16);
+  flex: 1;
+  min-width: 0;
+}
+
+.ccard .cap {
+  font-size: var(--t-14);
+  color: var(--ink-2);
+}
+
+.ccard .proj {
+  font-size: var(--t-28);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  margin-top: var(--s-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.ccard .meter {
+  height: 8px;
+  border-radius: 2px;
+  background: var(--track);
+  margin: 10px 0 var(--s-2);
+  position: relative;
+  overflow: hidden;
+}
+
+.ccard .meter i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--brand);
+}
+
+.ccard-month {
+  margin-top: var(--s-2);
+}
+
+.closing-prompt {
+  margin-top: var(--s-3);
+  display: grid;
+  gap: var(--s-3);
+}
+
+.closing-cta {
+  min-height: 48px;
+}
+
+.closing-form {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.ccard .dates {
+  display: flex;
+  gap: var(--s-5);
+  margin: var(--s-3) 0 0;
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--divider);
+  font-size: var(--t-14);
+}
+
+.ccard .dates dt {
+  color: var(--ink-2);
+}
+
+.ccard .dates dd {
+  font-weight: 600;
+}
+
+.ccard-acts {
+  margin-top: var(--s-3);
+}
+
+.ccard-more {
+  margin-top: var(--s-2);
+  border-top: 1px solid var(--divider);
+}
+
+.ccard-more summary {
+  min-height: var(--touch);
+  display: flex;
+  align-items: center;
+  font-size: var(--t-14);
+  font-weight: 600;
+  color: var(--brand);
+  cursor: pointer;
+}
+
+.ccard-items {
+  list-style: none;
+  margin: 0 0 var(--s-3);
+  padding: 0;
+  font-size: var(--t-14);
+}
+
+.ccard-items li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: 6px 0;
+  border-top: 1px solid var(--divider);
+}
+
+.ccard-manual {
+  margin-bottom: var(--s-3);
+}
+
+.ccard-edit {
+  display: flex;
+  gap: var(--s-2);
+  margin-bottom: var(--s-2);
+}
+
+.ccard-edit .btn {
+  flex: 1;
+}

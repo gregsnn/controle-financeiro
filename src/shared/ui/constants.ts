@@ -10,17 +10,26 @@ export const CATEGORIES: Record<string, string> = {
   outro: 'OUTRO',
 };
 
-export interface Tab {
-  id: string;
-  labelKey: string;
+export interface SelectOption {
+  value: string;
+  label: string;
 }
 
-export const TABS: Tab[] = [
-  { id: 'resumo', labelKey: 'tabs.resumo' },
-  { id: 'gastos', labelKey: 'tabs.gastos' },
-  { id: 'parcelas', labelKey: 'tabs.parcelas' },
-  { id: 'receitas', labelKey: 'tabs.receitas' },
-];
+/**
+ * Garante que o valor atual apareça no select mesmo fora da lista conhecida
+ * (ex.: categoria "Pet" ou meio "VR" vindos de um backup), sem trocá-lo por um default.
+ */
+export function withCurrentOption(options: SelectOption[], current: string): SelectOption[] {
+  if (!current || options.some((option) => option.value === current)) return options;
+  return [{ value: current, label: current }, ...options];
+}
+
+export function categoryOptions(current: string): SelectOption[] {
+  return withCurrentOption(
+    Object.entries(CATEGORIES).map(([value, label]) => ({ value, label })),
+    current
+  );
+}
 
 export interface BillCardConfig {
   key: string;

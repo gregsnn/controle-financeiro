@@ -1,0 +1,21 @@
+export const revenuesPtBR = {
+  'section.title': 'Receitas',
+  'section.add': 'Adicionar receita',
+  'section.empty': 'Nenhuma receita neste mês. Adicione o salário ou um freela.',
+  'section.total': '{amount}, {received} recebidos',
+  'row.received': 'Recebido',
+  'row.markReceived': 'Marcar como recebido',
+  'row.edit': 'Editar',
+  'row.close': 'Encerrar',
+  'row.monthAmount': 'Valor em {month}',
+  'row.restoreAmount': 'Voltar ao valor de sempre',
+  'modal.createTitle': 'Nova receita',
+  'modal.createSubmit': 'Adicionar receita',
+  'modal.editTitle': 'Editar receita',
+  'modal.editSubmit': 'Salvar alterações',
+  'delete.title': 'Encerrar {name}?',
+  'delete.message':
+    '"{name}" deixa de entrar a partir deste mês. Os meses anteriores continuam iguais.',
+  'delete.confirm': 'Encerrar',
+  'delete.cancel': 'Manter',
+} as const;

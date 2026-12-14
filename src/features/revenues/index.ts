@@ -1,1 +1,1 @@
-export { RevenuesSection } from './RevenuesSection';
+export { RevenueCommitments } from './components/RevenueCommitments';

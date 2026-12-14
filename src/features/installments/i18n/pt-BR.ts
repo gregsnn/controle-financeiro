@@ -1,0 +1,21 @@
+export const installmentsPtBR = {
+  'section.title': 'Parcelas',
+  'section.add': 'Adicionar parcelamento',
+  'section.empty': 'Nenhuma parcela vence neste mês.',
+  'section.total': '{amount}',
+  'row.progress': 'Parcela {current} de {total}, {card}',
+  'row.paid': 'Paga',
+  'row.markPaid': 'Marcar como paga',
+  'row.edit': 'Editar',
+  'row.close': 'Encerrar',
+  'modal.createTitle': 'Novo parcelamento',
+  'modal.createSubmit': 'Adicionar parcelamento',
+  'modal.editTitle': 'Editar parcelamento',
+  'modal.editSubmit': 'Salvar alterações',
+  'delete.title': 'Encerrar {name}?',
+  'delete.message':
+    'As parcelas de "{name}" deixam de aparecer a partir deste mês. Os meses anteriores continuam iguais.',
+  'delete.confirm': 'Encerrar',
+  'delete.cancel': 'Manter',
+  'card.none': 'sem cartão',
+} as const;

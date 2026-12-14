@@ -1,0 +1,237 @@
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useFinanceStore } from '../../../shared/state/hooks';
+import { ModalShell } from '../../../shared/ui/modals';
+import { executeCaptureDraft } from '../engine/executor';
+import { recordCaptureMetric } from '../engine/metrics';
+import { parseReceiptCaptureSource, readReceiptFile } from '../engine/ocr/receiptParser';
+import { loadCapturePreferences, rememberCaptureDraft } from '../engine/preferences';
+import { buildCapturePreview } from '../engine/previewBuilder';
+import type { CaptureDraft } from '../engine/types';
+import { useCaptureWiring } from '../hooks/useCaptureWiring';
+import { t } from '../i18n';
+import { CaptureForm } from './CaptureForm';
+import { CaptureImpact, impactAnnouncement } from './CaptureImpact';
+import { CaptureReviewModal } from './CaptureReviewModal';
+import {
+  buildImpact,
+  deriveDraft,
+  freshDraft,
+  takeSnapshot,
+  type CaptureSnapshot,
+  type ImpactState,
+} from './captureSession';
+import { buildParsedRows } from './captureView';
+import './CaptureSheet.css';
+
+interface CaptureSheetProps {
+  open: boolean;
+  onClose: () => void;
+  /** Muda a cada toque na câmera da barra: abre o seletor de foto do cupom. */
+  photoRequest?: number;
+}
+
+/**
+ * Sheet "Anotar gasto": frase livre, campos entendidos (os duvidosos em amarelo),
+ * salvar e, em seguida, o impacto no mês com Desfazer.
+ */
+export function CaptureSheet({ open, onClose, photoRequest = 0 }: CaptureSheetProps) {
+  const store = useFinanceStore();
+  const { captureContext, executorActions } = useCaptureWiring();
+  const inputId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const reviewSnapshot = useRef<CaptureSnapshot | null>(null);
+  const [text, setText] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
+  const [reviewDraft, setReviewDraft] = useState<CaptureDraft | null>(null);
+  const [impact, setImpact] = useState<ImpactState | null>(null);
+  const [repeatText, setRepeatText] = useState(
+    () => loadCapturePreferences().lastVariableExpenseText
+  );
+
+  const draft = useMemo(() => deriveDraft(text, captureContext), [captureContext, text]);
+  const preview = draft ? buildCapturePreview(draft) : null;
+  const rows = draft ? buildParsedRows(draft, captureContext) : [];
+  const canSave = Boolean(preview?.canExecute && draft && draft.warnings.length === 0);
+
+  useEffect(() => {
+    if (photoRequest > 0) fileRef.current?.click();
+  }, [photoRequest]);
+
+  // Sheet aberto depois da meia-noite: "hoje" precisa ser o de agora, não o da abertura do app.
+  useEffect(() => {
+    if (open) store.actions.refreshToday();
+  }, [open, store]);
+
+  const focusInput = () => window.setTimeout(() => inputRef.current?.focus(), 0);
+
+  const snapshot = () => takeSnapshot(store.getState());
+
+  const showImpact = (saved: CaptureDraft, before: CaptureSnapshot) => {
+    setRepeatText(loadCapturePreferences().lastVariableExpenseText);
+    setImpact(buildImpact(store.getState(), saved, before, captureContext));
+    setText('');
+    setError(null);
+    setInfo(null);
+  };
+
+  const openReview = (target: CaptureDraft) => {
+    recordCaptureMetric('reviewed', target.intent);
+    reviewSnapshot.current = snapshot();
+    setReviewDraft(target);
+  };
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!draft) return;
+    setInfo(null);
+    if (!draft.fields.amount && draft.intent !== 'markAsPaid') {
+      setError(t('error.noAmount'));
+      return;
+    }
+    if (!canSave) {
+      openReview(draft);
+      return;
+    }
+    const { draft: toSave, context } = freshDraft(store, text, draft, captureContext);
+    const before = snapshot();
+    try {
+      const result = await executeCaptureDraft(
+        toSave,
+        { currentMonthKey: context.currentMonthKey, cards: context.cards },
+        executorActions
+      );
+      if (!result.executed) {
+        openReview(toSave);
+        return;
+      }
+    } catch (failure) {
+      console.error('Erro ao salvar captura:', failure);
+      setError(t('error.saveFailed'));
+      return;
+    }
+    rememberCaptureDraft(toSave);
+    recordCaptureMetric('saved', toSave.intent);
+    showImpact(toSave, before);
+  };
+
+  const readReceipt = async (file: File) => {
+    setReading(true);
+    setError(null);
+    try {
+      const source = await readReceiptFile(file);
+      const [receiptDraft] = parseReceiptCaptureSource(source, captureContext).drafts;
+      if (receiptDraft) openReview(receiptDraft);
+      else setError(t('error.receipt'));
+    } catch {
+      setError(t('error.receipt'));
+    } finally {
+      setReading(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
+  const close = () => {
+    setImpact(null);
+    setError(null);
+    setInfo(null);
+    onClose();
+  };
+
+  const another = () => {
+    setImpact(null);
+    setText('');
+    focusInput();
+  };
+
+  const undo = () => {
+    if (!impact) return;
+    impact.created.forEach(({ entity, id }) => store.actions.discard(entity, id));
+    setText(impact.text);
+    setImpact(null);
+    setInfo(t('sheet.undone'));
+    focusInput();
+  };
+
+  return (
+    <>
+      <ModalShell
+        open={open && !reviewDraft}
+        title={impact ? t('impact.title') : t('sheet.title')}
+        hideTitle={Boolean(impact)}
+        onClose={close}
+        status={
+          impact
+            ? impactAnnouncement(
+                impact.before,
+                impact.after,
+                impact.saved,
+                captureContext.currentMonthKey
+              )
+            : ''
+        }
+      >
+        {impact ? (
+          <CaptureImpact
+            before={impact.before}
+            after={impact.after}
+            monthKey={captureContext.currentMonthKey}
+            saved={impact.saved}
+            note={impact.note}
+            canUndo={impact.created.length > 0}
+            onUndo={undo}
+            onAnother={another}
+          />
+        ) : (
+          <CaptureForm
+            inputId={inputId}
+            inputRef={inputRef}
+            fileRef={fileRef}
+            text={text}
+            error={error}
+            info={info}
+            reading={reading}
+            draft={draft}
+            rows={rows}
+            canSave={canSave}
+            repeatText={repeatText}
+            onTextChange={(value) => {
+              setText(value);
+              setError(null);
+              setInfo(null);
+            }}
+            onRepeat={(value) => {
+              setText(value);
+              focusInput();
+            }}
+            onReview={openReview}
+            onFile={(file) => void readReceipt(file)}
+            onSubmit={submit}
+          />
+        )}
+      </ModalShell>
+
+      <CaptureReviewModal
+        draft={reviewDraft}
+        captureContext={captureContext}
+        executorActions={executorActions}
+        onClose={() => {
+          setReviewDraft(null);
+          focusInput();
+        }}
+        onSaved={(saved) => {
+          setReviewDraft(null);
+          showImpact(saved, reviewSnapshot.current ?? snapshot());
+        }}
+        onSavedAndAddAnother={() => {
+          setReviewDraft(null);
+          setImpact(null);
+          setText('');
+          focusInput();
+        }}
+      />
+    </>
+  );
+}

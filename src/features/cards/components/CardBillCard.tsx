@@ -1,0 +1,197 @@
+import { useState } from 'react';
+import {
+  applyMoneyMask,
+  formatMoneyInput,
+  parseMoneyInput,
+} from '../../../shared/lib/format/moneyInput';
+import { formatBRL } from '../../../shared/lib/format/currency';
+import { formatDayMonth, formatMonthName } from '../../../shared/lib/format/intl';
+import { initials } from '../../../shared/lib/format/labels';
+import { normalizeCardName } from '../../../shared/lib/i18n';
+import type { CardProjection } from '../../../shared/state/selectors';
+import { PaidStatus } from '../../../shared/ui/crud/PaidStatus';
+import { t } from '../i18n';
+import { ClosingDayPrompt } from './ClosingDayPrompt';
+
+interface CardBillCardProps {
+  projection: CardProjection;
+  today: string;
+  paid: boolean;
+  deleteReason?: string;
+  onTogglePaid: (paid: boolean) => void;
+  onSaveClosingDay: (day: number) => void;
+  onSetManual: (amount: number | null) => void;
+  onEdit: () => void;
+  onDelete: () => void;
+}
+
+const dayNumber = (date: string) => Number(date.slice(8, 10));
+
+const dayDiff = (from: string, to: string) => {
+  const [y1, m1, d1] = from.split('-').map(Number);
+  const [y2, m2, d2] = to.split('-').map(Number);
+  return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86_400_000);
+};
+
+function closesWhen(closingDate: string, today: string) {
+  const days = dayDiff(today, closingDate);
+  if (days < 0) return t('bill.closed');
+  if (days === 0) return t('bill.closesToday');
+  if (days === 1) return t('bill.closesTomorrow');
+  return t('bill.closesIn', { days });
+}
+
+/** Fatura do ciclo aberto: só o lançado até agora, datas de fechamento e vencimento. */
+export function CardBillCard({
+  projection,
+  today,
+  paid,
+  deleteReason,
+  onTogglePaid,
+  onSaveClosingDay,
+  onSetManual,
+  onEdit,
+  onDelete,
+}: CardBillCardProps) {
+  const { card, cycle, bill } = projection;
+  const name = normalizeCardName(card.name);
+  const [manualInput, setManualInput] = useState(
+    formatMoneyInput(bill.manual, { hideNonPositive: true })
+  );
+  const cycleLength = dayDiff(cycle.start, cycle.end) + 1;
+  const elapsed = Math.min(cycleLength, Math.max(0, dayDiff(cycle.start, today) + 1));
+  const dueSameMonth = cycle.dueDate?.slice(0, 7) === today.slice(0, 7);
+  const missing = bill.manual !== null ? bill.manual - bill.launched : 0;
+  const headingId = `card-${card.id}`;
+
+  return (
+    <article className="ccard" aria-labelledby={headingId}>
+      <header>
+        <span className="tile" aria-hidden="true">
+          {initials(name)}
+        </span>
+        <h3 id={headingId}>{name}</h3>
+        <span className="cap">{t('bill.launchedCap')}</span>
+      </header>
+      <p className="proj">{formatBRL(bill.launched)}</p>
+
+      {cycle.needsClosingDay ? (
+        <ClosingDayPrompt cardName={name} onSave={onSaveClosingDay} />
+      ) : (
+        <>
+          <div className="meter" aria-hidden="true">
+            <i style={{ width: `${(elapsed / cycleLength) * 100}%` }}></i>
+          </div>
+          <p className="cap">
+            {t('bill.cycle', {
+              start: formatDayMonth(cycle.start),
+              end: formatDayMonth(cycle.end),
+              elapsed,
+              length: cycleLength,
+            })}
+          </p>
+        </>
+      )}
+      {cycle.needsClosingDay ? (
+        <p className="cap ccard-month">
+          {t('bill.cycleMonth', { month: formatMonthName(cycle.start.slice(0, 7)) })}
+        </p>
+      ) : null}
+      {bill.manual !== null ? (
+        <p className="cap num">
+          {t('bill.manual', { amount: formatBRL(bill.manual) })}{' '}
+          {missing > 0.005 ? t('bill.missing', { amount: formatBRL(missing) }) : null}
+        </p>
+      ) : null}
+
+      <dl className="dates">
+        <div>
+          <dt>{t('bill.closes')}</dt>
+          <dd>
+            {cycle.closingDate
+              ? t('bill.closesValue', {
+                  day: dayNumber(cycle.closingDate),
+                  when: closesWhen(cycle.closingDate, today),
+                })
+              : t('bill.closesUnknown')}
+          </dd>
+        </div>
+        <div>
+          <dt>{t('bill.due')}</dt>
+          <dd>
+            {cycle.dueDate
+              ? dueSameMonth
+                ? t('bill.dueValue', { day: dayNumber(cycle.dueDate) })
+                : t('bill.dueValueMonth', {
+                    day: dayNumber(cycle.dueDate),
+                    month: formatMonthName(cycle.dueDate.slice(0, 7)),
+                  })
+              : t('bill.dueUnknown')}
+          </dd>
+        </div>
+      </dl>
+
+      <div className="ccard-acts">
+        <PaidStatus
+          paid={paid}
+          paidLabel={t('bill.paid')}
+          todoLabel={t('bill.markPaid')}
+          name={name}
+          onChange={onTogglePaid}
+        />
+      </div>
+
+      <details className="ccard-more">
+        <summary>
+          {bill.items.length === 1
+            ? t('bill.itemsOne')
+            : t('bill.items', { count: bill.items.length })}
+        </summary>
+        {bill.items.length > 0 ? (
+          <ul className="ccard-items">
+            {bill.items.map((item) => (
+              <li key={`${item.kind}-${item.id}`}>
+                <span>
+                  {item.name}
+                  {item.kind === 'installment' ? `, ${t('bill.itemInstallment')}` : ''}
+                  {item.kind === 'fixed' ? `, ${t('bill.itemFixed')}` : ''}
+                </span>
+                <span className="num">{formatBRL(item.amount)}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <label className="field ccard-manual">
+          <span>{t('bill.manualField')}</span>
+          <input
+            type="text"
+            inputMode="decimal"
+            autoComplete="off"
+            value={manualInput}
+            onChange={(event) => setManualInput(applyMoneyMask(event.target.value))}
+            onBlur={() => onSetManual(parseMoneyInput(manualInput, { allowZero: false }))}
+          />
+        </label>
+        <div className="ccard-edit">
+          <button type="button" className="btn btn-ghost" onClick={onEdit}>
+            {t('bill.edit')}
+          </button>
+          <button
+            type="button"
+            className="btn btn-danger"
+            onClick={onDelete}
+            disabled={Boolean(deleteReason)}
+            aria-describedby={deleteReason ? `${headingId}-blocked` : undefined}
+          >
+            {t('bill.delete')}
+          </button>
+        </div>
+        {deleteReason ? (
+          <p className="cap" id={`${headingId}-blocked`}>
+            {t('bill.deleteBlocked', { reason: deleteReason })}
+          </p>
+        ) : null}
+      </details>
+    </article>
+  );
+}

@@ -1,62 +1,57 @@
-import { useEffect } from 'react';
-import {
-  buildFinanceStateFromBackup,
-  decodeHashToState,
-} from '../../shared/lib/persistence/exportData';
-import type { FinanceState } from '../../shared/domain/types';
+import { useEffect, useRef } from 'react';
+import type { FinanceData } from '../../shared/domain/types';
+import { validateBackup } from '../../shared/persistence/backup/backupValidation';
+import { decodeHashToState } from '../../shared/persistence/backup/exportData';
+import { t } from '../i18n';
 
 interface UseHashImportParams {
-  onImport: (state: FinanceState) => void;
+  /** Só processa o link depois que o estado do IndexedDB foi hidratado. */
+  isReady: boolean;
+  /** Backup válido: o shell pede confirmação na interface antes de gravar. */
+  onValid: (data: FinanceData) => void;
+  onError: (message: string) => void;
 }
 
-export function useHashImport({ onImport }: UseHashImportParams) {
+function readImportPayload(hash: string): string | null {
+  if (!hash.includes('import=')) return null;
+  return hash.split('import=')[1]?.split('&')[0] ?? '';
+}
+
+function clearHash() {
+  const { pathname, search } = window.location;
+  window.history.replaceState(window.history.state, '', `${pathname}${search}`);
+}
+
+/**
+ * Lê um link `#import=...`: decodifica, valida tudo e entrega o backup para o shell
+ * confirmar. Limpa o hash em seguida. Sem `setTimeout`, reload nem `alert`.
+ */
+export function useHashImport({ isReady, onValid, onError }: UseHashImportParams) {
+  const handledRef = useRef(false);
+
   useEffect(() => {
-    const checkHash = () => {
-      const fullUrl = window.location.href;
-      const hashIndex = fullUrl.indexOf('#');
-      const hash = hashIndex >= 0 ? fullUrl.substring(hashIndex) : '';
+    if (!isReady || handledRef.current) return;
+    const encoded = readImportPayload(window.location.hash);
+    if (encoded === null) return;
+    handledRef.current = true;
+    clearHash();
 
-      if (!hash.includes('import=')) return;
-
-      const encoded = hash.split('import=')[1]?.split('&')[0];
-      if (!encoded) {
-        window.location.hash = '';
-        return;
-      }
-
-      try {
-        const decoded = decodeURIComponent(encoded);
-        const data = decodeHashToState(decoded);
-        if (!data) {
-          alert('Link de importação inválido ou expirado.');
-          window.location.hash = '';
-          return;
-        }
-
-        const confirmed = window.confirm(
-          'Deseja importar os dados do link? Isso substituirá seus dados atuais.'
-        );
-        if (confirmed) {
-          try {
-            const state = buildFinanceStateFromBackup(data);
-            onImport(state);
-            alert('Dados importados com sucesso! A página será recarregada.');
-            setTimeout(() => window.location.reload(), 500);
-          } catch (err) {
-            console.error('Erro ao importar:', err);
-            alert('Erro ao importar dados. Verifique o console (F12).');
-          }
-        }
-      } catch (e) {
-        console.error('Erro ao decodificar link:', e);
-        alert('Link de importação inválido.');
-      }
-
-      window.location.hash = '';
-    };
-
-    // Small delay to ensure URL is loaded
-    const timer = setTimeout(checkHash, 100);
-    return () => clearTimeout(timer);
-  }, [onImport]);
+    let decoded: unknown = null;
+    try {
+      decoded = encoded ? decodeHashToState(decodeURIComponent(encoded)) : null;
+    } catch (error) {
+      console.error('Erro ao decodificar link:', error);
+    }
+    if (!decoded) {
+      onError(t('import.invalidLink'));
+      return;
+    }
+    const result = validateBackup(decoded);
+    if (!result.ok) {
+      console.error('Backup inválido:', result.errors);
+      onError(t('import.rejected', { reason: result.errors[0] ?? '' }));
+      return;
+    }
+    onValid(result.data);
+  }, [isReady, onValid, onError]);
 }

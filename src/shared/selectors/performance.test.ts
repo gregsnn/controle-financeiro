@@ -4,15 +4,16 @@ import {
   __resetChartLoaderForTests,
   loadChartModule,
   prefetchChartModule,
-} from '../../features/summary/charts/chartLoader';
+} from '../../features/today/charts/chartLoader';
 import {
   buildCardSeries,
   buildCardStatusSeries,
   buildCategorySeries,
-} from '../../features/summary/charts/chartSeries';
+} from '../../features/today/charts/chartSeries';
 import { createFinanceId } from '../lib/ids';
 import { formatMoneyInput } from '../lib/format/moneyInput';
-import { emptyFinanceState, type MonthView } from '../lib/persistence/schema';
+import type { MonthView } from '../domain/types';
+import { emptyFinanceData } from '../persistence/schema';
 import { clone, isMonthInRange, monthKey } from '../lib/utils';
 import { selectMonthCardBillAmounts } from './monthOverrideSelectors';
 
@@ -54,9 +55,10 @@ describe('performanceFull.ts - All modules stress test', () => {
           notes: '',
           paid: false,
         })),
+        variableExpenses: [],
         installments: [],
         revenues: [],
-        totals: { despesasFixas: 0, receitas: 0, installments: 0 },
+        totals: { despesasFixas: 0, despesasVariaveis: 0, receitas: 0, installments: 0 },
       };
 
       const start = performance.now();
@@ -70,9 +72,10 @@ describe('performanceFull.ts - All modules stress test', () => {
     it('handles empty input', () => {
       const monthView: MonthView = {
         fixedExpenses: [],
+        variableExpenses: [],
         installments: [],
         revenues: [],
-        totals: { despesasFixas: 0, receitas: 0, installments: 0 },
+        totals: { despesasFixas: 0, despesasVariaveis: 0, receitas: 0, installments: 0 },
       };
 
       const start = performance.now();
@@ -86,7 +89,8 @@ describe('performanceFull.ts - All modules stress test', () => {
 
   describe('chartSeries - buildCardSeries', () => {
     it('handles 50 items', () => {
-      const monthView = {
+      const monthView: MonthView = {
+        variableExpenses: [],
         fixedExpenses: Array.from({ length: 25 }, (_, i) => ({
           id: `f${i}`,
           amount: 100 + i,
@@ -115,7 +119,7 @@ describe('performanceFull.ts - All modules stress test', () => {
           paid: false,
         })),
         revenues: [],
-        totals: { despesasFixas: 0, receitas: 0, installments: 0 },
+        totals: { despesasFixas: 0, despesasVariaveis: 0, receitas: 0, installments: 0 },
       };
 
       const start = performance.now();
@@ -129,7 +133,8 @@ describe('performanceFull.ts - All modules stress test', () => {
 
   describe('chartSeries - buildCardStatusSeries', () => {
     it('handles 50 items', () => {
-      const monthView = {
+      const monthView: MonthView = {
+        variableExpenses: [],
         fixedExpenses: Array.from({ length: 25 }, (_, i) => ({
           id: `f${i}`,
           amount: 100 + i,
@@ -158,7 +163,7 @@ describe('performanceFull.ts - All modules stress test', () => {
           paid: i % 2 === 0,
         })),
         revenues: [],
-        totals: { despesasFixas: 0, receitas: 0, installments: 0 },
+        totals: { despesasFixas: 0, despesasVariaveis: 0, receitas: 0, installments: 0 },
       };
 
       const start = performance.now();
@@ -245,11 +250,11 @@ describe('performanceFull.ts - All modules stress test', () => {
     });
   });
 
-  describe('schema - emptyFinanceState', () => {
+  describe('schema - emptyFinanceData', () => {
     it('creates state quickly', () => {
       const start = performance.now();
       for (let i = 0; i < 1000; i++) {
-        emptyFinanceState();
+        emptyFinanceData();
       }
       const duration = performance.now() - start;
       expect(duration).toBeLessThan(50);

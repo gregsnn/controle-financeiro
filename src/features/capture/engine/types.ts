@@ -21,6 +21,8 @@ export interface CaptureContext {
   categories: Record<string, string>;
   paymentMethods: string[];
   paymentTargets?: CapturePaymentTarget[];
+  /** Data local de hoje (`YYYY-MM-DD`); base de "hoje", "ontem" e "anteontem". */
+  today?: string;
 }
 
 export interface CapturePaymentTarget {
@@ -62,9 +64,22 @@ export interface CapturePreview {
   warnings: string[];
 }
 
+export interface CaptureExpected {
+  amount?: number;
+  /** `YYYY-MM-DD`; só quando a frase traz data explícita. */
+  date?: string;
+  /** id do cartão. */
+  card?: string;
+  category?: string;
+  totalInstallments?: number;
+  paymentMethod?: string;
+}
+
 export interface CaptureExample {
   input: string;
   expectedIntent: CaptureIntent;
   description: string;
   requiresReview?: boolean;
+  expected?: CaptureExpected;
+  tags?: string[];
 }

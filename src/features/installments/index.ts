@@ -1,1 +1,1 @@
-export { InstallmentsSection } from './InstallmentsSection';
+export { InstallmentCommitments } from './components/InstallmentCommitments';

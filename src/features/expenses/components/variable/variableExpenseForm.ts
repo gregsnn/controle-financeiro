@@ -1,0 +1,164 @@
+import { PAYMENT_METHOD_LABELS, PAYMENT_METHODS } from '../../../../shared/domain/constants';
+import type { CardBillItem, VariableExpense } from '../../../../shared/domain/types';
+import { toLocalDate, toMonthKey } from '../../../../shared/lib/dates';
+import { parseMoneyInput } from '../../../../shared/lib/format/moneyInput';
+
+export type VariableExpensePayload = {
+  name: string;
+  amount: number;
+  date: string;
+  monthKey: string;
+  category: string;
+  paymentMethod: string;
+  card: string | null;
+  paid: boolean;
+  notes: string;
+};
+
+export type VariableExpenseFormState = {
+  name: string;
+  amount: string;
+  date: string;
+  category: string;
+  paymentMethod: string;
+  card: string;
+  paid: string;
+  /** Não aparece no formulário, mas é preservada ao editar (ex.: notas do cupom lido). */
+  notes: string;
+};
+
+type VariableExpensePreferences = {
+  category?: string;
+  paymentMethod?: string;
+  card?: string;
+};
+
+const VARIABLE_EXPENSE_PREFERENCES_KEY = 'ledger.variableExpensePreferences.v1';
+
+export function defaultDateForMonth(monthKey: string) {
+  if (monthKey === toMonthKey()) return toLocalDate();
+  return `${monthKey}-01`;
+}
+
+export function readVariableExpensePreferences(): VariableExpensePreferences {
+  if (typeof window === 'undefined') return {};
+
+  try {
+    const raw = window.localStorage.getItem(VARIABLE_EXPENSE_PREFERENCES_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as VariableExpensePreferences;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveVariableExpensePreferences(payload: VariableExpensePayload) {
+  if (typeof window === 'undefined') return;
+
+  try {
+    window.localStorage.setItem(
+      VARIABLE_EXPENSE_PREFERENCES_KEY,
+      JSON.stringify({
+        category: payload.category,
+        paymentMethod: payload.paymentMethod,
+        card: payload.card || '',
+      })
+    );
+  } catch {
+    // Preferência é best-effort; o lançamento nunca falha por causa dela.
+  }
+}
+
+export function resolveDefaultCardId(
+  cards: CardBillItem[],
+  preferences: VariableExpensePreferences
+) {
+  if (preferences.card && cards.some((card) => card.id === preferences.card)) {
+    return preferences.card;
+  }
+  return cards[0]?.id || '';
+}
+
+function resolveDefaultPaymentMethod(
+  defaultCardId: string,
+  preferences: VariableExpensePreferences
+) {
+  const preferred = preferences.paymentMethod;
+  if (
+    preferred &&
+    (PAYMENT_METHODS as readonly string[]).includes(preferred) &&
+    (preferred !== 'cartao' || defaultCardId)
+  ) {
+    return preferred;
+  }
+  return defaultCardId ? 'cartao' : 'pix';
+}
+
+export function emptyVariableExpenseForm(
+  monthKey: string,
+  defaultCardId = '',
+  preferences: VariableExpensePreferences = {}
+): VariableExpenseFormState {
+  const paymentMethod = resolveDefaultPaymentMethod(defaultCardId, preferences);
+  return {
+    name: '',
+    amount: '',
+    date: defaultDateForMonth(monthKey),
+    category: preferences.category || 'outro',
+    paymentMethod,
+    card: defaultCardId,
+    paid: paymentMethod === 'cartao' ? 'false' : 'true',
+    notes: '',
+  };
+}
+
+export function variableExpenseToForm(item: VariableExpense): VariableExpenseFormState {
+  return {
+    name: item.name || '',
+    amount: Number(item.amount || 0)
+      .toFixed(2)
+      .replace('.', ','),
+    date: item.date || `${item.monthKey}-01`,
+    category: item.category || 'outro',
+    paymentMethod: item.paymentMethod === 'cartao' ? 'cartao' : item.paymentMethod || 'pix',
+    card: item.card || '',
+    paid: item.paid ? 'true' : 'false',
+    notes: item.notes || '',
+  };
+}
+
+export function buildVariableExpensePayload(
+  form: VariableExpenseFormState,
+  monthKey: string
+): VariableExpensePayload | null {
+  const amount = parseMoneyInput(form.amount, { allowZero: false });
+  if (amount === null) return null;
+  const date = form.date || defaultDateForMonth(monthKey);
+  const paymentMethod = form.paymentMethod === 'cartao' ? 'cartao' : form.paymentMethod || 'pix';
+
+  return {
+    name: form.name.trim(),
+    amount,
+    date,
+    monthKey: date.slice(0, 7) || monthKey,
+    category: form.category || 'outro',
+    paymentMethod,
+    card: paymentMethod === 'cartao' ? form.card || null : null,
+    paid: form.paid === 'true',
+    notes: form.notes,
+  };
+}
+
+/** Rótulo do pagamento na lista: nome do cartão ou meio conhecido (desconhecido → Boleto). */
+export function variablePaymentLabel(item: VariableExpense, cardLabelMap: Record<string, string>) {
+  if (item.paymentMethod === 'cartao') return cardLabelMap[item.card || ''] || 'Cartão';
+  if (item.paymentMethod === 'pix' || item.paymentMethod === 'debito') {
+    return PAYMENT_METHOD_LABELS[item.paymentMethod];
+  }
+  return PAYMENT_METHOD_LABELS.boleto;
+}
+
+export function formatExpenseDate(date: string | undefined, fallback: string) {
+  return date ? date.split('-').reverse().join('/') : fallback;
+}

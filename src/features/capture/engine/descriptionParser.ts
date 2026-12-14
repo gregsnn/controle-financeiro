@@ -62,6 +62,12 @@ const IGNORED_WORDS = new Set([
   'cartao',
   'credito',
   'recebi',
+  'hoje',
+  'ontem',
+  'anteontem',
+  'reais',
+  'real',
+  'mil',
   ...PAYMENT_FILLER_WORDS,
   ...PAYMENT_STATUS_WORDS,
 ]);

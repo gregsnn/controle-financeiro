@@ -1,0 +1,89 @@
+.entries-empty {
+  margin-top: var(--s-4);
+}
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 420px;
+  gap: var(--s-5);
+  align-items: start;
+}
+
+.detail {
+  position: sticky;
+  top: var(--s-4);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: var(--s-5);
+}
+
+.detail-date {
+  font-size: var(--t-14);
+  color: var(--ink-2);
+}
+
+.detail h3 {
+  font-size: var(--t-20);
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.detail .amt {
+  font-size: var(--t-28);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  margin-top: var(--s-1);
+}
+
+.detail dl {
+  margin: 20px 0 0;
+}
+
+.detail dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: 10px 0;
+  border-top: 1px solid var(--divider);
+  font-size: var(--t-14);
+}
+
+.detail dt {
+  color: var(--ink-2);
+}
+
+.detail dd {
+  font-weight: 500;
+  text-align: right;
+}
+
+.detail .weigh {
+  margin-top: 20px;
+  padding: 14px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  font-size: var(--t-14);
+}
+
+.detail .weigh b {
+  font-weight: 600;
+}
+
+.detail .acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-top: 20px;
+}
+
+.detail .acts .btn {
+  flex: 1;
+}
+
+.detail .acts p {
+  flex-basis: 100%;
+  font-size: var(--t-14);
+  font-weight: 500;
+}

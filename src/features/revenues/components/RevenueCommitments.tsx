@@ -1,0 +1,102 @@
+import { useMemo } from 'react';
+import type { MonthViewRevenue } from '../../../shared/domain/types';
+import { formatBRL } from '../../../shared/lib/format/currency';
+import { formatMonthName } from '../../../shared/lib/format/intl';
+import { useFinanceActions, useFinanceSelector } from '../../../shared/state/hooks';
+import {
+  selectMonthRevenueAmounts,
+  selectMonthRevenues,
+  selectViewMonth,
+} from '../../../shared/state/selectors';
+import { useMonthOverridesActions } from '../../../shared/state/useMonthOverridesActions';
+import { CommitmentList } from '../../../shared/ui/crud/CommitmentList';
+import { MonthAmountField } from '../../../shared/ui/crud/MonthAmountField';
+import { PaidStatus } from '../../../shared/ui/crud/PaidStatus';
+import { t } from '../i18n';
+import { RevenueForm, type RevenueFormState } from './RevenueForm';
+import {
+  buildRevenuePayload,
+  createRevenueEditForm,
+  createRevenueEmptyForm,
+  toRevenueCreateItem,
+  toRevenueEditItem,
+} from './revenueFormHelpers';
+
+type RevenuePayload = NonNullable<ReturnType<typeof buildRevenuePayload>>;
+
+const LABELS = {
+  title: t('section.title'),
+  add: t('section.add'),
+  empty: t('section.empty'),
+  edit: t('row.edit'),
+  close: t('row.close'),
+  modal: {
+    create: { title: t('modal.createTitle'), submitLabel: t('modal.createSubmit') },
+    edit: { title: t('modal.editTitle'), submitLabel: t('modal.editSubmit') },
+  },
+  closeConfirm: {
+    title: (name: string) => t('delete.title', { name }),
+    message: (name: string) => t('delete.message', { name }),
+    confirm: t('delete.confirm'),
+    cancel: t('delete.cancel'),
+  },
+};
+
+/** Receitas do mês em Compromissos: recebido/previsto, valor do mês e CRUD. */
+export function RevenueCommitments({ autoCreate = false }: { autoCreate?: boolean }) {
+  const items = useFinanceSelector(selectMonthRevenues);
+  const amounts = useFinanceSelector(selectMonthRevenueAmounts);
+  const monthKey = useFinanceSelector(selectViewMonth);
+  const { add, update, remove } = useFinanceActions();
+  const { setMonthRevenueReceived, setMonthRevenueAmount } = useMonthOverridesActions();
+  const sorted = useMemo(
+    () => [...items].sort((a, b) => (a.paymentDay ?? 1) - (b.paymentDay ?? 1)),
+    [items]
+  );
+  const total = sorted.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+  const received = sorted
+    .filter((item) => item.received)
+    .reduce((sum, item) => sum + Number(item.amount || 0), 0);
+
+  return (
+    <CommitmentList<MonthViewRevenue, RevenueFormState, RevenuePayload>
+      labels={LABELS}
+      items={sorted}
+      autoCreate={autoCreate}
+      total={t('section.total', { amount: formatBRL(total), received: formatBRL(received) })}
+      actions={{
+        add: (payload) => add('revenues', toRevenueCreateItem(payload)),
+        update: (id, payload) => update('revenues', id, toRevenueEditItem(payload)),
+        remove: (id) => remove('revenues', id),
+      }}
+      emptyForm={() => createRevenueEmptyForm(monthKey)}
+      toForm={(item) => createRevenueEditForm(item, monthKey)}
+      fromForm={(form) => buildRevenuePayload(form, monthKey)}
+      validate={(form) => !!(form.name.trim() && form.amount !== '')}
+      renderForm={(form, setForm) => <RevenueForm form={form} setForm={setForm} />}
+      renderRow={(item) => ({
+        tile: item.paymentDay ?? 1,
+        subtitle: <span className="num">{formatBRL(item.amount)}</span>,
+        trailing: (
+          <PaidStatus
+            paid={item.received}
+            paidLabel={t('row.received')}
+            todoLabel={t('row.markReceived')}
+            name={item.name}
+            onChange={(value) => setMonthRevenueReceived(item.id, value)}
+          />
+        ),
+        extra: (
+          <MonthAmountField
+            item={item}
+            monthAmount={item.amount}
+            hasOverride={amounts[item.id] !== undefined}
+            label={t('row.monthAmount', { month: formatMonthName(monthKey) })}
+            restoreLabel={t('row.restoreAmount')}
+            onMonthAmount={setMonthRevenueAmount}
+          />
+        ),
+      })}
+    />
+  );
+}

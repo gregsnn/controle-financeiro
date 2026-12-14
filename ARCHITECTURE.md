@@ -12,7 +12,7 @@ e futuras refatoracoes.
 - **UI:** React com componentes locais, `lucide-react` para icones e CSS modularizado por area.
 - **Persistencia:** IndexedDB via Dexie; preferencias/metricas leves de captura usam `localStorage` best-effort.
 - **Graficos:** Chart.js, carregado sob demanda.
-- **Estado global:** Context API com reducers/funcoes puras de dominio e hooks de fachada.
+- **Estado global:** store externo (`shared/state/financeStore.ts`) lido com `useSyncExternalStore` e seletores memoizados; escrita incremental por entidade via `writeQueue` (debounce 250 ms, flush em `pagehide`/`visibilitychange`).
 - **Dominio:** app financeiro mensal baseado em despesas fixas, despesas variaveis, parcelamentos, receitas e overrides por mes.
 - **Captura rapida:** entrada textual global, OCR de cupom/DANFE via `tesseract.js`, leitura de PDF textual via `pdfjs-dist`, XML NF-e/NFC-e, preview/revisao e executor por actions existentes.
 - **Idioma principal:** pt-BR.
@@ -25,27 +25,25 @@ O principio central da V1 e: **o mes e derivado, nao armazenado como fonte de ve
 
 ```text
 src/
-  App.tsx
-  main.tsx
   types.d.ts      # declaracao ambiente para imports `*.css`
   styles.css
   styles/
-  app/            # shell da aplicacao
-  features/       # um modulo por funcionalidade
-    capture/
-    expenses/
-    revenues/
-    installments/
-    cards/
-    summary/
+  app/            # shell: main.tsx, App.tsx, navigation.ts (rotas #/hoje...), i18n/, components/, hooks/
+  features/       # um modulo por funcionalidade: components/ hooks/ i18n/
+    capture/      # engine/ e mantido por outra frente; nao mover. CaptureSheet + CaptureImpact
+    today/        # tela Hoje (PaceHero, conta do mes, faturas) e charts/ (Chart.js so via chartLoader)
+    expenses/     # Lancamentos (variaveis por dia) e fixas de Compromissos
+    revenues/     # receitas de Compromissos
+    installments/ # parcelas de Compromissos
+    commitments/  # tela Compromissos: segmentos recebidos como slots do shell
+    cards/        # tela Cartoes: ciclo aberto, fatura "lancado ate agora", dia de fechamento
   shared/         # codigo usado por mais de uma feature
-    domain/
-    selectors/
-    state/
-    crud/
-    ui/
-    hooks/
-    lib/
+    domain/       # tipos, constantes, migracoes, reducers/ puros
+    persistence/  # FinanceRepository, dexie/ (unico lugar que importa dexie), memory/, backup/
+    state/        # financeStore, writeQueue, StoreProvider, hooks, selectors
+    selectors/    # buildMonth, monthMargin (margem/ritmo), cardCycle (ciclo e fatura) e derivados
+    ui/           # crud/ (useEntityCrud, CommitmentList, PaidStatus...), pace/ (PaceChip, Ruler), icons/, modals/, Toast
+    lib/          # dates, ids, memo, utils, format/ (Intl memoizado), i18n/ (createT, normalizeCardName)
 ```
 
 ### Regras de modulo
@@ -55,52 +53,13 @@ src/
 - Uma feature nao importa outra feature. O que for usado por duas ou mais vai
   para `shared/`.
 - `shared/` nunca importa de `features/` nem de `app/`.
-
-### `app/`
-
-```text
-app/
-  FinanceApp.tsx                 # composicao principal da tela
-  index.ts                       # FinanceApp, FinanceProvider, useFinance
-  components/                    # AppTabs, LoadingScreen, ErrorBoundary, ExportButton, ImportButton
-  hooks/useHashImport.ts         # import de backup via link
-```
-
-### `features/`
-
-```text
-features/
-  capture/
-    components/                  # QuickCaptureBar, CaptureReviewModal
-    engine/                      # parser, detector, preview, executor, preferencias, sugestoes, metricas
-      ocr/                       # cupom/DANFE, PDF textual, XML NF-e/NFC-e
-  expenses/
-    ExpensesSection.tsx          # composicao Fixas + Variaveis
-    fixed/                       # section, form, row, helpers, labels, hooks de despesas fixas
-    variable/                    # VariableExpensesSection
-  revenues/                      # section, form, row, helpers, labels, hooks de receitas
-  installments/                  # section, form, row, helpers, labels, hook de parcelamentos
-  cards/                         # CardBillsSection, EmptyBillsState, MonthNav, useCardDeleteReasons
-  summary/
-    SummaryDashboard.tsx, Summary.tsx, ChartEmpty.tsx, useSummaryMetrics.ts
-    charts/                      # chartLoader, chartSeries, chartTheme, configs, useCharts
-```
-
-### `shared/`
-
-```text
-shared/
-  domain/                        # tipos, constantes, reducers puros, factories, migracoes, overrides/
-  selectors/                     # dados derivados e calculos (+ performance.test.ts transversal)
-  state/                         # FinanceContext, hidratacao/persistencia e hooks de fachada
-  crud/                          # CrudSection, RowActions, useCrud*, createFormHelpers, createSectionLabels
-  ui/                            # inputs/, modals/, RuleSection, constantes de UI
-  hooks/                         # useCardList, useDebounce
-  lib/
-    format/                      # currency, moneyInput
-    persistence/                 # storage (Dexie), financeRepository, schema, exportData
-    i18n.tsx, ids.ts, utils.ts, bankColors.ts
-```
+- `dexie` so pode ser importado em `shared/persistence/dexie/**` (regra de lint).
+- Persistencia: ver `src/shared/persistence/README.md` (contrato, migracao v6 e
+  como plugar um `RestFinanceRepository`).
+- i18n: cada modulo tem `i18n/pt-BR.ts` (`as const`) e um `t` criado com
+  `createT`; nao ha provider nem troca de idioma em runtime.
+- Bundle: `npm run check:bundle` (no CI) falha se o carregamento inicial passar
+  de 180 kB gzip.
 
 ---
 
@@ -113,45 +72,29 @@ de negocio duradoura em componentes.
 
 Principais grupos:
 
-- `app/components/`: abas, tela de loading, `ErrorBoundary` e botoes de backup.
-- `shared/ui/inputs/`: `Input`.
-- `shared/ui/modals/`: `ModalShell`, `ConfirmModal`, `RuleModal`.
-- `shared/ui/RuleSection.tsx`: tabela generica ordenavel usada pelas sections.
-- `shared/crud/`: abstracoes compartilhadas pelas sections.
-- `features/*/`: uma pasta por section (receitas, despesas, parcelamentos, cartoes).
-- `features/capture/components/`: `QuickCaptureBar` e `CaptureReviewModal`.
-- `features/summary/`: dashboard/resumo e estados vazios de graficos.
-- `features/cards/CardBillsSection.tsx`: painel de faturas por cartao usado dentro da aba Cartoes.
-- `features/cards/MonthNav.tsx`: wrapper legado/testavel que combina navegacao mensal e `CardBillsSection`.
+- `app/components/`: `Shell` (barra inferior no celular, menu lateral no desktop),
+  `MonthStepper`, `CaptureBar` ("Anotar gasto"), `OverflowMenu` (backup), loading e `ErrorBoundary`.
+- `shared/ui/modals/`: `ModalShell` (sheet no celular, caixa central no desktop), `ConfirmModal`, `RuleModal`.
+- `shared/ui/pace/`: `PaceChip` (cor + icone + texto) e `Ruler` (a regua do mes).
+- `shared/ui/crud/`: `useEntityCrud`, `CommitmentList`, `MonthAmountField`, `PaidStatus`.
+- `features/*/`: uma pasta por tela ou segmento (Hoje, Lancamentos, Compromissos, Cartoes).
+- `features/capture/components/`: `CaptureSheet` (frase livre, campos entendidos,
+  "Confira" nos duvidosos), `CaptureImpact` (margem antes x depois, Desfazer) e
+  `CaptureReviewModal` (correcao completa).
+- Tokens visuais so em `styles/theme/tokens.css` (teste `noHardcodedColors` falha
+  com cor fora dele, exceto cores de bancos em `shared/lib/bankColors.ts`).
 
-### 3.2 Sections
+### 3.2 Telas (Regua)
 
-As sections especificas ainda preservam as diferencas de dominio:
-
-- `RevenuesSection`: receitas recorrentes e override mensal de valor.
-- `ExpensesSection`: composicao de Despesas; exibe `Fixas` e `Variaveis`.
-- `FixedExpensesSection`: despesas fixas, override mensal de valor, pago/no pago e cartao.
-- `VariableExpensesSection`: despesas variaveis do mes, cadastro rapido em linha, preferencias locais e CRUD.
-- `InstallmentsSection`: parcelamentos, cartao, pago/no pago, progresso e filtros
-  de leitura dentro da aba Cartoes.
-
-O shell comum foi extraido para `shared/crud/CrudSection.tsx`, que cuida de:
-
-- `RuleSection`;
-- abertura de modal de criacao/edicao;
-- confirmacao de delete;
-- `RuleModal`;
-- `ConfirmModal`;
-- `useCrudFormFlow`.
-
-As sections continuam responsaveis por preparar dados derivados locais e renderizar
-suas rows. `ExpensesSection` e uma camada de composicao para a linguagem de
-produto de despesas, unindo fixas e variaveis. `InstallmentsSection` e a excecao
-visual principal: ela preserva os mesmos hooks, modais, payloads e acoes do CRUD,
-mas renderiza cards de progresso em vez da tabela generica porque parcelamentos
-se beneficiam de leitura temporal. A ordenacao padrao e `Recentes`, colocando o
-ultimo cadastro no topo; filtros intencionais permitem ver `Perto de quitar`,
-`Maior parcela`, `Maior total` e `Menor restante`.
+- `today/TodayScreen`: `PaceHero` (quatro estados: no ritmo, apertando, estourou,
+  sem receita; mes passado e futuro), conta do mes, faturas projetadas, proximos
+  vencimentos e grafico por categoria recolhido (Chart.js so ao abrir).
+- `expenses/EntriesScreen`: lancamentos agrupados por dia, linha expansivel com
+  acoes de 44 px, exclusao confirmada na linha e "Desfazer" (`store.actions.restore`).
+- `commitments/CommitmentsScreen`: segmentos Fixas, Parcelas e Receitas; cada
+  lista vem da sua feature como slot montado pelo `App` (features nao se importam).
+- `cards/CardsScreen`: ciclo aberto e fatura "lancado ate agora" (sem estimativa);
+  pede o dia de fechamento quando falta.
 
 ### 3.3 Capture
 
@@ -194,9 +137,9 @@ Regras:
 
 Arquivos importantes:
 
-- `types.ts`: tipos centrais (`FinanceState`, `FixedExpense`, `Installment`, `Revenue`, etc.).
+- `types.ts`: tipos centrais (`FinanceData`, `SyncMeta`, `FixedExpense`, `Installment`, `Revenue`, `Card`, etc.).
 - `constants.ts`: constantes de dominio (`OVERRIDE_TYPES`, metodos de pagamento, cores canonicas).
-- `stateReducers.ts`: funcoes puras que alteram `FinanceState`.
+- `reducers/`: funcoes puras (upsert/remove por id, encerramento, mes, cartoes, overrides).
 - `factories.ts`: defaults de criacao (`createDefaultFixedExpense`, `createDefaultRevenue`, `createDefaultInstallment`).
 - `migrations.ts`: migracoes de dados legados.
 - `normalizers.ts`: normalizacao de dados importados/legados.
@@ -209,7 +152,7 @@ Hooks fazem a ponte entre UI, contexto e dominio. Os de estado ficam em
 
 Exemplos:
 
-- `useFinanceActions`: fachada de acoes usadas pela UI.
+- `useFinanceSelector`/`useFinanceActions`/`useEntityActions`: leitura por seletor e acoes estaveis do store.
 - `useMonthOverridesActions`: operacoes mensais de overrides, faturas e pago/no pago.
 - `useCharts`: ciclo de vida dos graficos.
 - `useCardList`: normalizacao da lista dinamica de cartoes.
@@ -220,13 +163,13 @@ Exemplos:
 
 `shared/lib/` contem utilitarios e infraestrutura:
 
-- `persistence/storage.ts`: IndexedDB/Dexie.
-- `persistence/financeRepository.ts`: contrato de repositorio.
-- `persistence/schema.ts`: estado vazio e versao de schema.
+- `shared/persistence/dexie/`: IndexedDB/Dexie (schema v6 e migracao).
+- `shared/persistence/financeRepository.ts`: contrato de repositorio por entidade.
+- `shared/persistence/schema.ts`: dados vazios e versao de schema.
 - `format/currency.ts` e `format/moneyInput.ts`: formatacao e mascara monetaria.
 - `utils.ts`: utilitarios de data/mes, `clone`, `resolvePaymentMethod`, `softDeleteItem`.
-- `persistence/exportData.ts`: import/export via arquivo/link.
-- `i18n.tsx`, `ids.ts`, `bankColors.ts`: idioma, geracao de IDs e cores de bancos.
+- `shared/persistence/backup/`: import/export (v3) via arquivo/link.
+- `i18n/`, `ids.ts`, `bankColors.ts`: `createT`/`normalizeCardName`, geracao de IDs e cores de bancos.
 
 O suporte aos graficos (`chartLoader.ts`, `chartSeries.ts`, configs e
 `chartTheme.ts`, com tokens de Chart.js) fica em `features/summary/charts/`.
@@ -243,20 +186,23 @@ O suporte aos graficos (`chartLoader.ts`, `chartSeries.ts`, configs e
 
 ## 4. Modelo de Dados
 
-### 4.1 `FinanceState`
+### 4.1 `FinanceData` (schema v6)
 
 ```ts
-interface FinanceState {
-  currentDate: Date;
+interface FinanceData {
   fixedExpenses: FixedExpense[];
   variableExpenses: VariableExpense[];
   installments: Installment[];
   revenues: Revenue[];
   monthOverrides: MonthOverride[];
-  settings: Settings;
+  cards: Card[];
+  settings: { theme: 'light' | 'dark' };
   meta: Meta;
 }
 ```
+
+Toda entidade tem `updatedAt` e `deletedAt` (exclusao logica). O mes visivel
+(`viewMonth`) fica so no store, fora dos dados persistidos.
 
 ### 4.2 Despesas Fixas
 
@@ -300,7 +246,7 @@ Remocao e soft-delete: a remocao define `closedAt` usando `softDeleteItem`.
 
 ### 4.4 Cartoes e Faturas
 
-`CardBillItem` representa um cartao cadastrado em `settings.cardBills`.
+`Card` representa um cartao cadastrado na tabela `cards` (antes `settings.cardBills`).
 
 Campos principais:
 
@@ -377,14 +323,14 @@ Use `OVERRIDE_TYPES` para evitar strings soltas.
 
 ## 5. Fluxo de Dados
 
-1. `FinanceProvider` hidrata o estado pelo repositorio/Dexie.
-2. `FinanceApp` le estado e settings via contexto/hooks.
-3. `buildMonth` deriva a visao do mes atual.
+1. `StoreProvider` cria o store (Dexie + `writeQueue`) e chama `hydrate()`.
+2. `App` assina so o status; cada aba assina as fatias que usa via seletores.
+3. `selectMonthView` (memoizado) deriva a visao do mes com `buildMonth`.
 4. `useMonthOverridesActions` une overrides, faturas e eventos mensais.
-5. `QuickCaptureBar` pode gerar `CaptureDraft`, abrir revisao ou executar action segura.
-6. Sections renderizam dados derivados e disparam actions.
-7. Reducers/factories atualizam o estado base.
-8. Persistencia salva o estado no IndexedDB.
+5. `CaptureSheet` gera `CaptureDraft`, executa (ou abre revisao) e mostra o impacto
+   comparando `selectViewMonthMargin` antes e depois.
+6. Acoes do store aplicam reducers puros e enfileiram `put` por entidade.
+7. A `writeQueue` persiste so o que mudou (coalescido por `entidade:id`).
 
 Regra importante: **nao salve a month view como dado primario**. Ela e sempre
 derivada de `fixedExpenses`, `variableExpenses`, `installments`, `revenues` e

@@ -1,3 +1,2 @@
-export { ExpensesSection } from './ExpensesSection';
-export { FixedExpensesSection } from './fixed/FixedExpensesSection';
-export { VariableExpensesSection } from './variable/VariableExpensesSection';
+export { EntriesScreen } from './components/entries/EntriesScreen';
+export { FixedCommitments } from './components/fixed/FixedCommitments';

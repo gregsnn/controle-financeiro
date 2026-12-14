@@ -1,2 +1,2 @@
-export { FinanceProvider, useFinance } from '../shared/state/FinanceContext';
-export { default as FinanceApp } from './FinanceApp';
+export { default as App } from './App';
+export { StoreProvider } from '../shared/state/StoreProvider';

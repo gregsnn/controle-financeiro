@@ -115,6 +115,16 @@ export function detectCaptureIntent(
     };
   }
 
+  if (hasAmount && /\bfatura\b/.test(normalized) && !draft.fields.card) {
+    return {
+      intent: 'cardBill',
+      confidence: 'low',
+      alternatives: ['variableExpense'],
+      missingFields: ['card'],
+      warnings: ['Fatura sem cartão detectado: escolha o cartão antes de salvar.'],
+    };
+  }
+
   if (hasAmount) {
     return {
       intent: 'variableExpense',

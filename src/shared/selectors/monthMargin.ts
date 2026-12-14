@@ -1,0 +1,153 @@
+import type { MonthView } from '../domain/types';
+import { daysInMonth } from '../lib/dates';
+
+/**
+ * Margem do mês (spec, "Margem do mês: fórmulas"). Função pura: recebe a visão do mês,
+ * o mês e a data local de hoje. Os cálculos são feitos em centavos inteiros; o
+ * resultado volta em reais.
+ *
+ * Fica em `shared/` (e não em `features/today`) porque Hoje, a captura (impacto) e o
+ * menu lateral do shell usam o mesmo cálculo.
+ */
+export const MARGIN_THRESHOLDS = {
+  /** Ritmo até aqui é "no ritmo". */
+  paceOk: 1.0,
+  /** Ritmo acima disso é "estourou". */
+  paceWarn: 1.2,
+  /** Sobra abaixo desta fração do Livre acende "apertando"... */
+  lowSlackRatio: 0.1,
+  /** ...desde que ainda faltem mais que estes dias. */
+  lowSlackMinDays: 3,
+  /** Piso de dias no gasto esperado (evita vermelho falso no início do mês). */
+  expectedFloorDays: 3,
+} as const;
+
+export type MarginStatus = 'ok' | 'warn' | 'over' | 'neutral';
+export type MarginTense = 'past' | 'current' | 'future';
+export type MarginReason = 'normal' | 'noRevenue' | 'negativeBase';
+
+export interface MonthMargin {
+  tense: MarginTense;
+  status: MarginStatus;
+  reason: MarginReason;
+  /** Receitas previstas (recebidas ou não). */
+  R: number;
+  /** Parte de `R` já recebida. */
+  Rrec: number;
+  /** `R − Rrec`. */
+  toReceive: number;
+  /** Fixas do mês (com override), pagas ou não. */
+  F: number;
+  /** Parcelas que vencem no mês. */
+  P: number;
+  /** Livre para gastar: `R − F − P`. */
+  L: number;
+  /** Variáveis do mês. */
+  V: number;
+  /** Sobra: `L − V`. */
+  S: number;
+  /** Dias do mês. */
+  D: number;
+  /** Dia de hoje (corrente), `D` no passado e 0 no futuro. */
+  d: number;
+  /** Dias restantes contando hoje. */
+  dr: number;
+  /** Pode gastar por dia (`max(S,0)/dr` no corrente, `L/D` no futuro); `null` sem sentido. */
+  Q: number | null;
+  /** Gasto esperado até hoje: `L × max(d, 3) / D`. */
+  E: number;
+  /** Ritmo `V / E`; `null` quando não se aplica. */
+  r: number | null;
+  /** Plano diário original (`L / D`) quando há Livre. */
+  perDayPlan: number | null;
+}
+
+export interface MonthMarginInput {
+  monthView: MonthView;
+  /** `YYYY-MM`. */
+  monthKey: string;
+  /** Data local de hoje, `YYYY-MM-DD`. */
+  today: string;
+}
+
+const cents = (value: unknown) => Math.round(Number(value || 0) * 100);
+const sumCents = <T>(items: readonly T[], pick: (item: T) => unknown) =>
+  items.reduce((total, item) => total + cents(pick(item)), 0);
+const reais = (value: number) => value / 100;
+
+function tenseOf(monthKey: string, today: string): MarginTense {
+  const current = today.slice(0, 7);
+  if (monthKey < current) return 'past';
+  if (monthKey > current) return 'future';
+  return 'current';
+}
+
+export function selectMonthMargin({ monthView, monthKey, today }: MonthMarginInput): MonthMargin {
+  const T = MARGIN_THRESHOLDS;
+  const tense = tenseOf(monthKey, today);
+  const D = daysInMonth(monthKey);
+  const d = tense === 'current' ? Number(today.slice(8, 10)) : tense === 'past' ? D : 0;
+  const dr = tense === 'current' ? D - d + 1 : tense === 'future' ? D : 0;
+
+  const R = sumCents(monthView.revenues, (item) => item.amount);
+  const Rrec = sumCents(
+    monthView.revenues.filter((item) => item.received),
+    (item) => item.amount
+  );
+  const F = sumCents(monthView.fixedExpenses, (item) => item.amount);
+  const P = sumCents(monthView.installments, (item) => item.installmentValue);
+  const V = sumCents(monthView.variableExpenses, (item) => item.amount);
+  const L = R - F - P;
+  const S = L - V;
+  const E =
+    tense === 'current'
+      ? Math.round((L * Math.max(d, T.expectedFloorDays)) / D)
+      : tense === 'past'
+        ? L
+        : 0;
+
+  let status: MarginStatus;
+  let reason: MarginReason = 'normal';
+  let r: number | null = null;
+  let Q: number | null = null;
+
+  if (R <= 0) {
+    status = 'neutral';
+    reason = 'noRevenue';
+  } else if (L <= 0) {
+    status = 'over';
+    reason = 'negativeBase';
+  } else if (tense === 'past') {
+    status = S < 0 ? 'over' : 'ok';
+  } else if (tense === 'future') {
+    status = 'neutral';
+    Q = L / D;
+  } else {
+    r = E > 0 ? V / E : 0;
+    Q = Math.max(S, 0) / dr;
+    if (S < 0 || r > T.paceWarn) status = 'over';
+    else if (r > T.paceOk || (S < T.lowSlackRatio * L && dr > T.lowSlackMinDays)) status = 'warn';
+    else status = 'ok';
+  }
+
+  return {
+    tense,
+    status,
+    reason,
+    R: reais(R),
+    Rrec: reais(Rrec),
+    toReceive: reais(R - Rrec),
+    F: reais(F),
+    P: reais(P),
+    L: reais(L),
+    V: reais(V),
+    S: reais(S),
+    D,
+    d,
+    dr,
+    Q: Q === null ? null : Math.round(Q) / 100,
+    E: reais(E),
+    r,
+    perDayPlan: L > 0 ? Math.round(L / D) / 100 : null,
+  };
+}

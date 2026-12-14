@@ -92,5 +92,23 @@ export default [
       'react-hooks/exhaustive-deps': 'warn',
     },
   },
+  {
+    // Dexie só dentro da implementação local do repositório.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/shared/persistence/dexie/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'dexie',
+              message: 'Use o FinanceRepository; Dexie só em src/shared/persistence/dexie/**.',
+            },
+          ],
+        },
+      ],
+    },
+  },
   prettier,
 ];

@@ -1,104 +1,133 @@
 import { createFinanceId } from '../lib/ids';
-import { ALLOWED_PAYMENT_METHODS, DEFAULT_CARD_ID } from './constants';
+import { toMonthKey } from '../lib/dates';
+import { DEFAULT_CARD_ID } from './constants';
 import type { FixedExpense, Installment, Revenue, VariableExpense } from './types';
 
-export function normalizeFixedExpense(item: Record<string, unknown>): FixedExpense {
-  const paymentMethod = item?.paymentMethod as string | undefined;
-  const card = item?.card as string | undefined;
+type RawRecord = Record<string, unknown>;
 
-  if (paymentMethod === 'cartao') {
-    const normalizedCard = card?.trim() === '' ? DEFAULT_CARD_ID : card || DEFAULT_CARD_ID;
-    return { ...item, paymentMethod: 'cartao', card: normalizedCard } as unknown as FixedExpense;
-  }
+const isString = (value: unknown): value is string => typeof value === 'string';
+const isFiniteNumber = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value);
 
-  if (
-    !ALLOWED_PAYMENT_METHODS.includes(paymentMethod as (typeof ALLOWED_PAYMENT_METHODS)[number])
-  ) {
-    return { ...item, paymentMethod: 'boleto', card: null } as unknown as FixedExpense;
-  }
-
-  // For non-cartao valid payment methods, remove card information
-  return { ...item, card: null } as unknown as FixedExpense;
+function nonEmptyString(value: unknown): string | null {
+  return isString(value) && value.trim() !== '' ? value : null;
 }
 
-export function normalizeInstallment(item: Record<string, unknown>): Installment {
-  const raw = item?.card;
-  const trimmed =
-    typeof raw === 'string'
-      ? raw.trim()
-      : typeof raw === 'number' && Number.isFinite(raw)
-        ? String(raw)
-        : '';
-  const normalizedCard = trimmed !== '' ? trimmed : DEFAULT_CARD_ID;
-  return { ...item, card: normalizedCard } as unknown as Installment;
+function stringOr(value: unknown, fallback: string): string {
+  return isString(value) ? value : fallback;
 }
 
-export function normalizeRevenue(item: Record<string, unknown>): Revenue {
-  const amount = item?.amount as number | undefined;
-  const baseAmount = item?.baseAmount as number | undefined;
-  const id = item?.id as string | undefined;
+function nullableString(value: unknown): string | null {
+  return nonEmptyString(value);
+}
 
-  const updates: Record<string, unknown> = {};
+/** Número finito (aceita texto numérico de backups antigos) ou o fallback. */
+function numberOr<F extends number | null>(value: unknown, fallback: F): number | F {
+  if (isFiniteNumber(value)) return value;
+  if (isString(value) && value.trim() !== '') {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return fallback;
+}
+
+function optionalBoolean(value: unknown): { value?: boolean } {
+  return typeof value === 'boolean' ? { value } : {};
+}
+
+function normalizeCardId(card: unknown): string {
+  return nonEmptyString(card) ?? DEFAULT_CARD_ID;
+}
+
+/** Campos de sincronização: preservados quando válidos, para não perder versão nem exclusão. */
+function syncFields(item: RawRecord): { updatedAt?: string; deletedAt?: string | null } {
+  const fields: { updatedAt?: string; deletedAt?: string | null } = {};
+  if (isString(item.updatedAt)) fields.updatedAt = item.updatedAt;
+  if (isString(item.deletedAt) || item.deletedAt === null) fields.deletedAt = item.deletedAt;
+  return fields;
+}
+
+/**
+ * Meios de pagamento desconhecidos (ex.: "VR") são preservados; o default só
+ * vale quando o campo está ausente ou vazio.
+ */
+export function normalizeFixedExpense(item: RawRecord): FixedExpense {
+  const paymentMethod = nonEmptyString(item.paymentMethod) ?? 'boleto';
+  const recurring = optionalBoolean(item.recurring).value;
+  return {
+    ...item,
+    id: stringOr(item.id, ''),
+    name: stringOr(item.name, ''),
+    amount: numberOr(item.amount, 0),
+    dueDay: numberOr(item.dueDay, null),
+    category: nonEmptyString(item.category) ?? 'outro',
+    paymentMethod,
+    card: paymentMethod === 'cartao' ? normalizeCardId(item.card) : null,
+    active: item.active !== false,
+    startMonth: stringOr(item.startMonth, ''),
+    endMonth: nullableString(item.endMonth),
+    notes: stringOr(item.notes, ''),
+    ...(recurring === undefined ? {} : { recurring }),
+    ...syncFields(item),
+  };
+}
+
+export function normalizeInstallment(item: RawRecord): Installment {
+  const raw = item.card;
+  const card = isFiniteNumber(raw) ? String(raw) : isString(raw) ? raw.trim() : '';
+  return {
+    ...item,
+    id: stringOr(item.id, ''),
+    name: stringOr(item.name, ''),
+    totalInstallments: numberOr(item.totalInstallments, 1),
+    currentInstallment: numberOr(item.currentInstallment, 1),
+    installmentValue: numberOr(item.installmentValue, 0),
+    card: card !== '' ? card : DEFAULT_CARD_ID,
+    category: nonEmptyString(item.category) ?? 'outro',
+    startMonth: stringOr(item.startMonth, ''),
+    active: item.active !== false,
+    closedAt: nullableString(item.closedAt),
+    ...syncFields(item),
+  };
+}
+
+export function normalizeRevenue(item: RawRecord): Revenue {
   const rest = { ...item };
   delete rest.category;
-
-  if (amount !== undefined && baseAmount === undefined) {
-    updates.baseAmount = amount;
-  }
-
-  if (!id || id.trim() === '') {
-    updates.id = createFinanceId('rev');
-  }
-
-  if (item.recurring === undefined) {
-    updates.recurring = true;
-  }
-
-  if (item.paymentDay === undefined) {
-    updates.paymentDay = null;
-  }
-
-  if (Object.keys(updates).length > 0) {
-    return { ...rest, ...updates } as unknown as Revenue;
-  }
-
-  return rest as unknown as Revenue;
+  const amount = numberOr(item.amount, null);
+  const recurring = optionalBoolean(item.recurring).value;
+  return {
+    ...rest,
+    id: nonEmptyString(item.id) ?? createFinanceId('rev'),
+    name: stringOr(item.name, ''),
+    baseAmount: numberOr(item.baseAmount, amount ?? 0),
+    active: item.active !== false,
+    startMonth: stringOr(item.startMonth, ''),
+    paymentDay: numberOr(item.paymentDay, null),
+    recurring: recurring ?? true,
+    endMonth: nullableString(item.endMonth),
+    notes: stringOr(item.notes, ''),
+    ...syncFields(item),
+  };
 }
 
-export function normalizeVariableExpense(item: Record<string, unknown>): VariableExpense {
-  const paymentMethod = item?.paymentMethod as string | undefined;
-  const card = item?.card as string | undefined;
-  const date = typeof item?.date === 'string' ? item.date : '';
-  const monthKey =
-    typeof item?.monthKey === 'string' && item.monthKey ? item.monthKey : date.slice(0, 7);
+export function normalizeVariableExpense(item: RawRecord): VariableExpense {
+  const paymentMethod = nonEmptyString(item.paymentMethod) ?? 'pix';
+  const date = stringOr(item.date, '');
+  const monthKey = nonEmptyString(item.monthKey) ?? (date.slice(0, 7) || toMonthKey());
+  const isCard = paymentMethod === 'cartao';
 
-  const normalized: Record<string, unknown> = {
-    id: typeof item?.id === 'string' && item.id.trim() !== '' ? item.id : createFinanceId('var'),
-    name: typeof item?.name === 'string' ? item.name : '',
-    amount: Number(item?.amount || 0),
-    date: date || `${monthKey || new Date().toISOString().slice(0, 7)}-01`,
-    monthKey: monthKey || new Date().toISOString().slice(0, 7),
-    category: typeof item?.category === 'string' && item.category ? item.category : 'outro',
+  return {
+    id: nonEmptyString(item.id) ?? createFinanceId('var'),
+    name: stringOr(item.name, ''),
+    amount: numberOr(item.amount, 0),
+    date: date || `${monthKey}-01`,
+    monthKey,
+    category: nonEmptyString(item.category) ?? 'outro',
     paymentMethod,
-    paid: item?.paid === undefined ? true : item.paid === true,
-    notes: typeof item?.notes === 'string' ? item.notes : '',
+    card: isCard ? normalizeCardId(item.card) : null,
+    paid: item.paid === undefined ? !isCard : item.paid === true,
+    notes: stringOr(item.notes, ''),
+    ...syncFields(item),
   };
-
-  if (paymentMethod === 'cartao') {
-    normalized.card = card?.trim() === '' ? DEFAULT_CARD_ID : card || DEFAULT_CARD_ID;
-    normalized.paymentMethod = 'cartao';
-    normalized.paid = item?.paid === undefined ? false : item.paid === true;
-    return normalized as VariableExpense;
-  }
-
-  if (
-    !ALLOWED_PAYMENT_METHODS.includes(paymentMethod as (typeof ALLOWED_PAYMENT_METHODS)[number])
-  ) {
-    normalized.paymentMethod = 'pix';
-    normalized.card = null;
-    return normalized as VariableExpense;
-  }
-
-  normalized.card = null;
-  return normalized as VariableExpense;
 }

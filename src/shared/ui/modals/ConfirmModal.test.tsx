@@ -16,6 +16,21 @@ describe('ConfirmModal.tsx', () => {
     expect(screen.queryByText('Title')).not.toBeInTheDocument();
   });
 
+  it('abre com o foco em Cancelar, nunca na ação destrutiva', () => {
+    render(
+      <ConfirmModal
+        open={true}
+        title="Apagar tudo?"
+        message="Isso não pode ser desfeito."
+        confirmLabel="Apagar tudo"
+        cancelLabel="Cancelar"
+        onConfirm={() => {}}
+        onCancel={() => {}}
+      />
+    );
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveFocus();
+  });
+
   it('renders when open', () => {
     render(
       <ConfirmModal

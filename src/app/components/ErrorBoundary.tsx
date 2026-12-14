@@ -26,63 +26,16 @@ class ErrorBoundaryClass extends Component<ErrorBoundaryProps, ErrorBoundaryStat
   render(): ReactNode {
     if (this.state.hasError) {
       return (
-        <div
-          style={{
-            padding: '2rem',
-            textAlign: 'center',
-            fontFamily: 'system-ui, -apple-system, sans-serif',
-            background: '#fafafa',
-            minHeight: '100vh',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '1rem',
-          }}
-        >
-          <div style={{ fontSize: '3rem', marginBottom: '0.5rem' }}>⚠️</div>
-          <h1 style={{ fontSize: '1.5rem', fontWeight: 500, margin: 0, color: '#1a1a1a' }}>
-            Algo deu errado
-          </h1>
-          <p style={{ color: '#666', maxWidth: '400px', lineHeight: 1.5 }}>
-            Encontramos um erro inesperado. Tente recarregar a página.
-          </p>
-          <button
-            onClick={() => window.location.reload()}
-            style={{
-              marginTop: '1rem',
-              padding: '0.75rem 1.5rem',
-              background: '#1a73e8',
-              color: 'white',
-              border: 'none',
-              borderRadius: '4px',
-              fontSize: '0.875rem',
-              fontWeight: 500,
-              cursor: 'pointer',
-            }}
-          >
+        <div className="app-fallback" role="alert">
+          <h1>Algo deu errado</h1>
+          <p>Encontramos um erro inesperado. Seus dados continuam salvos; recarregue a página.</p>
+          <button className="btn btn-primary" onClick={() => window.location.reload()}>
             Recarregar página
           </button>
           {this.state.error && (
-            <details
-              style={{ marginTop: '1.5rem', textAlign: 'left', width: '100%', maxWidth: '500px' }}
-            >
-              <summary style={{ cursor: 'pointer', color: '#666', fontSize: '0.75rem' }}>
-                Detalhes do erro
-              </summary>
-              <pre
-                style={{
-                  marginTop: '0.5rem',
-                  padding: '1rem',
-                  background: '#f5f5f5',
-                  borderRadius: '4px',
-                  fontSize: '0.75rem',
-                  overflow: 'auto',
-                  color: '#d32f2f',
-                }}
-              >
-                {this.state.error?.message || String(this.state.error)}
-              </pre>
+            <details>
+              <summary>Detalhes do erro</summary>
+              <pre>{this.state.error?.message || String(this.state.error)}</pre>
             </details>
           )}
         </div>
