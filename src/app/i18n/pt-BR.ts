@@ -1,0 +1,17 @@
+export const appPtBR = {
+  'app.name': 'Controle Financeiro',
+  'tabs.label': 'Seções do aplicativo',
+  'tabs.resumo': 'Resumo',
+  'tabs.gastos': 'Despesas',
+  'tabs.parcelas': 'Cartões',
+  'tabs.receitas': 'Receitas',
+  'month.nav': 'Navegação de meses',
+  'month.prev': 'Mês anterior',
+  'month.next': 'Próximo mês',
+  'capture.toggle': 'Captura rápida',
+  'capture.toggleTitle': 'Abrir captura rápida (Ctrl/Cmd+K)',
+  'capture.toggleShort': 'Captura',
+  'theme.switchTo': 'Mudar para tema {theme}',
+  'theme.light': 'Claro',
+  'theme.dark': 'Escuro',
+} as const;

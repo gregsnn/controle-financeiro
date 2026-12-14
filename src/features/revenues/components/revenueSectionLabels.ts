@@ -1,15 +1,16 @@
 import { createSectionLabels } from '../../../shared/ui/crud/createSectionLabels';
+import { revenueColumns, t } from '../i18n';
 
 export const REVENUE_LABELS = createSectionLabels({
-  title: 'RECEITAS',
-  description: '',
-  addLabel: '+ Nova receita',
-  emptyText: 'Nenhuma receita cadastrada ainda.',
-  columns: ['Descrição', 'Recebimento', 'Recorrente', 'Status', 'Valor', 'Ações'] as const,
-  createTitle: 'Nova receita',
-  createSubmitLabel: 'Adicionar receita',
-  editTitle: 'Editar receita',
-  editSubmitLabel: 'Salvar alterações',
-  deleteTitle: 'Confirmar exclusão',
-  deleteMessage: (name: string) => `Tem certeza que deseja apagar a receita "${name}"?`,
+  title: t('section.title'),
+  description: t('section.description'),
+  addLabel: t('section.add'),
+  emptyText: t('section.empty'),
+  columns: revenueColumns,
+  createTitle: t('modal.createTitle'),
+  createSubmitLabel: t('modal.createSubmit'),
+  editTitle: t('modal.editTitle'),
+  editSubmitLabel: t('modal.editSubmit'),
+  deleteTitle: t('delete.title'),
+  deleteMessage: (name: string) => t('delete.message', { name }),
 });

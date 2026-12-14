@@ -31,18 +31,6 @@ export function categoryOptions(current: string): SelectOption[] {
   );
 }
 
-export interface Tab {
-  id: string;
-  labelKey: string;
-}
-
-export const TABS: Tab[] = [
-  { id: 'resumo', labelKey: 'tabs.resumo' },
-  { id: 'gastos', labelKey: 'tabs.gastos' },
-  { id: 'parcelas', labelKey: 'tabs.parcelas' },
-  { id: 'receitas', labelKey: 'tabs.receitas' },
-];
-
 export interface BillCardConfig {
   key: string;
   label: string;

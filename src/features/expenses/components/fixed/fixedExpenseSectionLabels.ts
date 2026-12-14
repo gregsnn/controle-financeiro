@@ -1,15 +1,16 @@
 import { createSectionLabels } from '../../../../shared/ui/crud/createSectionLabels';
+import { fixedExpenseColumns, t } from '../../i18n';
 
 export const FIXED_EXPENSE_LABELS = createSectionLabels({
-  title: 'DESPESAS FIXAS',
-  description: 'Cadastre uma vez e o valor passa a valer em todos os meses ativos.',
-  addLabel: '+ Nova despesa fixa',
-  emptyText: 'Nenhuma despesa fixa cadastrada ainda.',
-  columns: ['Descrição', 'Categoria', 'Pagamento', 'Vencimento', 'Valor', 'Pago', 'Ações'] as const,
-  createTitle: 'Nova despesa fixa',
-  createSubmitLabel: 'Adicionar despesa fixa',
-  editTitle: 'Editar despesa fixa',
-  editSubmitLabel: 'Salvar alterações',
-  deleteTitle: 'Confirmar exclusão',
-  deleteMessage: (name: string) => `Tem certeza que deseja apagar a despesa fixa "${name}"?`,
+  title: t('fixed.title'),
+  description: t('fixed.description'),
+  addLabel: t('fixed.add'),
+  emptyText: t('fixed.empty'),
+  columns: fixedExpenseColumns,
+  createTitle: t('fixed.createTitle'),
+  createSubmitLabel: t('fixed.createSubmit'),
+  editTitle: t('fixed.editTitle'),
+  editSubmitLabel: t('fixed.editSubmit'),
+  deleteTitle: t('fixed.deleteTitle'),
+  deleteMessage: (name: string) => t('fixed.deleteMessage', { name }),
 });

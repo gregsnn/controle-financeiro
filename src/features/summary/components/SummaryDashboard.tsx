@@ -249,7 +249,7 @@ export function SummaryDashboard({
                 className={`chart-switch-btn ${pieMode === 'cardsStatus' ? 'active' : ''}`}
                 onClick={() => setPieMode('cardsStatus')}
               >
-                {'pago x pendente'.toCapitalized()}
+                Pago X Pendente
               </button>
             </div>
           </div>

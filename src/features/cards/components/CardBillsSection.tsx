@@ -6,7 +6,7 @@ import {
   formatMoneyInput,
   parseMoneyInput,
 } from '../../../shared/lib/format/moneyInput';
-import { useI18n } from '../../../shared/lib/i18n';
+import { normalizeCardName } from '../../../shared/lib/i18n';
 import { ConfirmDelete } from '../../../shared/ui/crud/ConfirmDelete';
 import { EntityFormModal } from '../../../shared/ui/crud/EntityFormModal';
 import { useCardList } from '../../../shared/ui/crud/useCardList';
@@ -23,6 +23,7 @@ import {
   type CardFormState,
 } from './cardForm';
 import { EmptyBillsState } from './EmptyBillsState';
+import { t } from '../i18n';
 
 interface CardBillsSectionProps {
   cardBills: Record<string, number>;
@@ -33,8 +34,8 @@ interface CardBillsSectionProps {
 }
 
 const MODAL_LABELS = {
-  create: { title: 'Adicionar cartão', submitLabel: 'Adicionar' },
-  edit: { title: 'Editar cartão', submitLabel: 'Salvar alterações' },
+  create: { title: t('modal.createTitle'), submitLabel: t('modal.createSubmit') },
+  edit: { title: t('modal.editTitle'), submitLabel: t('modal.editSubmit') },
 };
 
 export function CardBillsSection({
@@ -44,7 +45,6 @@ export function CardBillsSection({
   onSetCardList,
   cardDeleteReasons,
 }: CardBillsSectionProps) {
-  const { normalizeCardName } = useI18n();
   const cards = useCardList(cardList);
   const canEditCards = Boolean(onSetCardList);
 
@@ -137,9 +137,9 @@ export function CardBillsSection({
 
       <ConfirmDelete
         item={crud.deleteTarget}
-        title="Apagar cartão"
-        message={(name) => `Tem certeza que deseja apagar o cartão "${name}"?`}
-        confirmLabel="Apagar"
+        title={t('delete.title')}
+        message={(name) => t('delete.message', { name })}
+        confirmLabel={t('delete.confirm')}
         onConfirm={crud.confirmDelete}
         onCancel={crud.cancelDelete}
       />

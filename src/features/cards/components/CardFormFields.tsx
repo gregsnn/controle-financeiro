@@ -3,6 +3,7 @@ import { detectBankColor } from '../../../shared/lib/bankColors';
 import { applyMoneyMaskPreservingCaret } from '../../../shared/lib/format/moneyInput';
 import type { CrudMode } from '../../../shared/ui/crud/useEntityCrud';
 import type { CardFormState } from './cardForm';
+import { t } from '../i18n';
 
 interface CardFormFieldsProps {
   mode: CrudMode;
@@ -27,7 +28,7 @@ function DayField({
         type="number"
         min="1"
         max="31"
-        placeholder="Opcional"
+        placeholder={t('form.optional')}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         autoComplete="off"
@@ -46,11 +47,11 @@ export function CardFormFields({ mode, form, setForm }: CardFormFieldsProps) {
   return (
     <div className="card-bill-add-form">
       <label className="field card-bill-add-field">
-        <span>Nome do cartão</span>
+        <span>{t('form.name')}</span>
         <input
           className="card-bill-add-input"
           type="text"
-          placeholder="Ex.: Sicredi"
+          placeholder={t('form.namePlaceholder')}
           value={form.name}
           onChange={(e) => set('name')(e.target.value)}
           autoComplete="off"
@@ -58,7 +59,7 @@ export function CardFormFields({ mode, form, setForm }: CardFormFieldsProps) {
       </label>
       {isCreate ? (
         <label className="field card-bill-add-field">
-          <span>Fatura deste mês</span>
+          <span>{t('form.bill')}</span>
           <input
             className="card-bill-add-input"
             type="text"
@@ -70,17 +71,13 @@ export function CardFormFields({ mode, form, setForm }: CardFormFieldsProps) {
           />
         </label>
       ) : null}
-      <DayField label="Dia de vencimento" value={form.dueDay} onChange={set('dueDay')} />
-      <DayField label="Dia de fechamento" value={form.closingDay} onChange={set('closingDay')} />
-      {isCreate ? (
-        <p className="card-bill-add-hint">
-          Fatura, vencimento e fechamento são opcionais. Você pode preencher depois.
-        </p>
-      ) : null}
+      <DayField label={t('form.dueDay')} value={form.dueDay} onChange={set('dueDay')} />
+      <DayField label={t('form.closingDay')} value={form.closingDay} onChange={set('closingDay')} />
+      {isCreate ? <p className="card-bill-add-hint">{t('form.hint')}</p> : null}
       {detectedColor ? (
         <div className="color-detection-info">
           <p className="color-detection-label">
-            Cor detectada automaticamente para <strong>{form.name}</strong>
+            {t('form.detectedColor')} <strong>{form.name}</strong>
           </p>
           <div
             className="color-preview"
@@ -88,7 +85,7 @@ export function CardFormFields({ mode, form, setForm }: CardFormFieldsProps) {
               background: `color-mix(in srgb, ${detectedColor} 18%, transparent)`,
               border: `2px solid ${detectedColor}`,
             }}
-            title="Cor do cartão"
+            title={t('form.colorTitle')}
           />
         </div>
       ) : null}

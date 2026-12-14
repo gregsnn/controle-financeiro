@@ -1,6 +1,6 @@
 import type { ChangeEvent, Dispatch, SetStateAction } from 'react';
 import type { CardBillItem } from '../../../shared/domain/types';
-import { useI18n } from '../../../shared/lib/i18n';
+import { normalizeCardName } from '../../../shared/lib/i18n';
 import { applyMoneyMaskPreservingCaret } from '../../../shared/lib/format/moneyInput';
 import { Input } from '../../../shared/ui/inputs';
 
@@ -18,11 +18,7 @@ interface InstallmentFormProps {
   cards: CardBillItem[];
 }
 
-function buildCardOptions(
-  cards: CardBillItem[],
-  selectedCard: string,
-  normalizeCardName: (name: string) => string
-) {
+function buildCardOptions(cards: CardBillItem[], selectedCard: string) {
   const options = cards.map((card) => ({ value: card.id, label: normalizeCardName(card.name) }));
 
   if (selectedCard && !options.some((option) => option.value === selectedCard)) {
@@ -33,8 +29,7 @@ function buildCardOptions(
 }
 
 export function InstallmentForm({ form, setForm, cards }: InstallmentFormProps) {
-  const { normalizeCardName } = useI18n();
-  const cardOptions = buildCardOptions(cards, form.card, normalizeCardName);
+  const cardOptions = buildCardOptions(cards, form.card);
 
   return (
     <>

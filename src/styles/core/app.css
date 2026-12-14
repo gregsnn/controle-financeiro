@@ -2,28 +2,19 @@
   min-height: 100vh;
 }
 
+/* Contêiner de rolagem do app (html/body ficam fixos); barra fina e discreta. */
 .app-scroll-shell {
   width: 100%;
   height: 100%;
+  overflow-x: hidden;
+  overflow-y: scroll;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 0, 0, 0.22) transparent;
 }
 
-.os-theme-ios {
-  box-sizing: border-box;
-  --os-size: 10px;
-  --os-padding-perpendicular: 2px;
-  --os-padding-axis: 2px;
-  --os-track-border-radius: 999px;
-  --os-handle-interactive-area-offset: 4px;
-  --os-handle-border-radius: 999px;
-  --os-handle-bg: rgba(0, 0, 0, 0.22);
-  --os-handle-bg-hover: rgba(0, 0, 0, 0.34);
-  --os-handle-bg-active: rgba(0, 0, 0, 0.46);
-}
-
-body[data-theme='dark'] .os-theme-ios {
-  --os-handle-bg: rgba(255, 255, 255, 0.24);
-  --os-handle-bg-hover: rgba(255, 255, 255, 0.36);
-  --os-handle-bg-active: rgba(255, 255, 255, 0.5);
+body[data-theme='dark'] .app-scroll-shell {
+  scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
 }
 
 .app-topbar {

@@ -7,7 +7,6 @@ import {
   CARD_ORDER,
   CATEGORIES,
   CATEGORY_LABELS,
-  TABS,
 } from '../ui/constants';
 
 describe('constants.ts', () => {
@@ -75,21 +74,6 @@ describe('constants.ts', () => {
   describe('CARD_LABELS', () => {
     it('has fallback card label', () => {
       expect(CARD_LABELS.outro).toBe('OUTROS');
-    });
-  });
-
-  describe('TABS', () => {
-    it('has all tabs', () => {
-      expect(TABS).toHaveLength(4);
-      expect(TABS.find((t) => t.id === 'resumo')).toBeDefined();
-      expect(TABS.find((t) => t.id === 'gastos')).toBeDefined();
-      expect(TABS.find((t) => t.id === 'parcelas')).toBeDefined();
-      expect(TABS.find((t) => t.id === 'receitas')).toBeDefined();
-    });
-
-    it('keeps stable ids while pointing to the new product labels', () => {
-      expect(TABS.find((t) => t.id === 'gastos')?.labelKey).toBe('tabs.gastos');
-      expect(TABS.find((t) => t.id === 'parcelas')?.labelKey).toBe('tabs.parcelas');
     });
   });
 });

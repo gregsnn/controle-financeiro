@@ -1,6 +1,6 @@
 import type { ChangeEvent, Dispatch, SetStateAction } from 'react';
 import type { CardBillItem } from '../../../../shared/domain/types';
-import { useI18n } from '../../../../shared/lib/i18n';
+import { normalizeCardName } from '../../../../shared/lib/i18n';
 import { applyMoneyMaskPreservingCaret } from '../../../../shared/lib/format/moneyInput';
 import { categoryOptions } from '../../../../shared/ui/constants';
 import { Input } from '../../../../shared/ui/inputs';
@@ -21,11 +21,7 @@ interface FixedExpenseFormProps {
   cards: CardBillItem[];
 }
 
-function buildPaymentOptions(
-  cards: CardBillItem[],
-  selectedPaymentMethod: string,
-  normalizeCardName: (name: string) => string
-) {
+function buildPaymentOptions(cards: CardBillItem[], selectedPaymentMethod: string) {
   const options = [
     { value: 'boleto', label: 'Boleto' },
     { value: 'pix', label: 'Pix' },
@@ -42,11 +38,7 @@ function buildPaymentOptions(
   return options;
 }
 
-function buildCardOptions(
-  cards: CardBillItem[],
-  selectedCard: string,
-  normalizeCardName: (name: string) => string
-) {
+function buildCardOptions(cards: CardBillItem[], selectedCard: string) {
   const options = cards.map((card) => ({ value: card.id, label: normalizeCardName(card.name) }));
 
   if (selectedCard && !options.some((option) => option.value === selectedCard)) {
@@ -56,9 +48,8 @@ function buildCardOptions(
   return options;
 }
 export function FixedExpenseForm({ form, setForm, cards }: FixedExpenseFormProps) {
-  const { normalizeCardName } = useI18n();
-  const paymentOptions = buildPaymentOptions(cards, form.paymentMethod, normalizeCardName);
-  const cardOptions = buildCardOptions(cards, form.card, normalizeCardName);
+  const paymentOptions = buildPaymentOptions(cards, form.paymentMethod);
+  const cardOptions = buildCardOptions(cards, form.card);
 
   return (
     <>

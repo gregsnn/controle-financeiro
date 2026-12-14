@@ -1,0 +1,18 @@
+export const cardsPtBR = {
+  'modal.createTitle': 'Adicionar cartão',
+  'modal.createSubmit': 'Adicionar',
+  'modal.editTitle': 'Editar cartão',
+  'modal.editSubmit': 'Salvar alterações',
+  'delete.title': 'Apagar cartão',
+  'delete.message': 'Tem certeza que deseja apagar o cartão "{name}"?',
+  'delete.confirm': 'Apagar',
+  'form.name': 'Nome do cartão',
+  'form.namePlaceholder': 'Ex.: Sicredi',
+  'form.bill': 'Fatura deste mês',
+  'form.dueDay': 'Dia de vencimento',
+  'form.closingDay': 'Dia de fechamento',
+  'form.optional': 'Opcional',
+  'form.hint': 'Fatura, vencimento e fechamento são opcionais. Você pode preencher depois.',
+  'form.detectedColor': 'Cor detectada automaticamente para',
+  'form.colorTitle': 'Cor do cartão',
+} as const;

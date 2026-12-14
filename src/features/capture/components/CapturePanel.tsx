@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ALLOWED_PAYMENT_METHODS, OVERRIDE_TYPES } from '../../../shared/domain/constants';
-import { useI18n } from '../../../shared/lib/i18n';
+import { normalizeCardName } from '../../../shared/lib/i18n';
 import { useEntityActions, useFinanceSelector } from '../../../shared/state/hooks';
 import {
   selectCards,
@@ -45,7 +45,6 @@ export function CapturePanel({
   activeTab,
   onNavigate,
 }: CapturePanelProps) {
-  const { normalizeCardName } = useI18n();
   const currentMonthKey = useFinanceSelector(selectViewMonth);
   const cards = useFinanceSelector(selectCards);
   const fixedExpenses = useFinanceSelector(selectMonthFixedExpenses);
@@ -85,7 +84,7 @@ export function CapturePanel({
         ...revenues.map((item) => ({ id: item.id, label: item.name, type: 'revenue' as const })),
       ],
     }),
-    [currentMonthKey, cards, fixedExpenses, installments, revenues, normalizeCardName]
+    [currentMonthKey, cards, fixedExpenses, installments, revenues]
   );
 
   const executorActions = useMemo(

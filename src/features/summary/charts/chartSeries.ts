@@ -7,6 +7,7 @@ import type {
 import { getExpenseCard } from '../../../shared/selectors/summarySelectors';
 import { CARD_LABELS, CATEGORY_LABELS } from '../../../shared/ui/constants';
 import { formatMoney } from '../../../shared/lib/utils';
+import { formatPercent } from '../../../shared/lib/format/intl';
 
 // Chart color palette
 export const CHART_COLORS = [
@@ -137,6 +138,6 @@ export function buildDonutTooltipLabel(context: ChartTooltipContext) {
   const dataset = context.dataset?.data || [];
   const total = dataset.reduce((sum, item) => sum + Number(item || 0), 0);
   const percent = total > 0 ? (value / total) * 100 : 0;
-  const percentLabel = percent.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+  const percentLabel = formatPercent(percent);
   return `${context.label}: ${formatMoney(value)} (${percentLabel}%)`;
 }

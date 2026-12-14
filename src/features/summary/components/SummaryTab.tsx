@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { PieMode } from '../../../shared/domain/constants';
-import { useI18n } from '../../../shared/lib/i18n';
+import { normalizeCardName } from '../../../shared/lib/i18n';
 import { useFinanceSelector } from '../../../shared/state/hooks';
 import {
   selectCards,
@@ -21,7 +21,6 @@ interface SummaryTabProps {
 
 /** Aba Resumo ligada ao store (assina só as fatias que exibe). */
 export function SummaryTab({ pieMode, setPieMode, onOpenCards }: SummaryTabProps) {
-  const { normalizeCardName } = useI18n();
   const monthView = useFinanceSelector(selectMonthView);
   const monthCardBills = useFinanceSelector(selectMonthCardBills);
   const monthOverrides = useFinanceSelector(selectMonthOverrides);
@@ -31,7 +30,7 @@ export function SummaryTab({ pieMode, setPieMode, onOpenCards }: SummaryTabProps
   const { pieChartRef, barChartRef } = useCharts(monthView, pieMode, 'resumo');
   const cardList = useMemo(
     () => cards.map((card) => ({ key: card.id, label: normalizeCardName(card.name) })),
-    [cards, normalizeCardName]
+    [cards]
   );
 
   return (

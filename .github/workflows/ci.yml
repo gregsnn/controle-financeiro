@@ -40,6 +40,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Bundle size (initial gzip < 180 kB)
+        run: npm run check:bundle
+
       - name: Audit (critical)
         run: npm audit --audit-level=critical
 

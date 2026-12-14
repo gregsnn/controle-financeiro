@@ -106,7 +106,7 @@ describe('App ligado ao store', () => {
     await renderWithStore(<App />, { data, now: NOW });
 
     expect(await screen.findByText('Dezembro De 2026')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('tab', { name: 'tabs.receitas' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Receitas' }));
     expect((await screen.findAllByText('Salário')).length).toBeGreaterThan(0);
     expect(screen.queryByText('Notebook')).not.toBeInTheDocument();
   });

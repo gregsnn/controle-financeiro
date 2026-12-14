@@ -42,28 +42,23 @@ por linguagem natural.
 
 ```
 src/
-├── App.tsx                    # Componente raiz
-├── main.tsx                   # Entry point
 ├── types.d.ts                 # Declaracao de modulos `*.css`
 ├── styles.css / styles/       # Estilos globais, tokens e secoes
-├── app/                       # Shell: FinanceApp, abas, loading, backup (export/import)
-├── features/                  # Um modulo por funcionalidade (sem imports entre features)
+├── app/                       # Shell: main.tsx, App, abas, header, loading, export, i18n/
+├── features/                  # Um modulo por funcionalidade: components/ hooks/ i18n/
 │   ├── capture/               # Captura rapida: components/ + engine/ (parser, OCR, executor)
-│   ├── expenses/              # Despesas: ExpensesSection, fixed/ e variable/
-│   ├── revenues/              # Receitas: section, form, row, helpers e hooks
+│   ├── expenses/              # Despesas: fixas e variaveis
+│   ├── revenues/              # Receitas
 │   ├── installments/          # Parcelamentos (aba Cartoes)
-│   ├── cards/                 # Faturas por cartao (CardBillsSection, MonthNav)
+│   ├── cards/                 # Cartoes e faturas
 │   └── summary/               # Resumo e graficos (charts/: loader, series, configs)
 └── shared/                    # Codigo usado por mais de uma feature
-    ├── domain/                # Tipos, constantes, reducers puros, migracoes
+    ├── domain/                # Tipos, constantes, reducers/ puros, migracoes
+    ├── persistence/           # Repositorio (contrato), dexie/, memory/, backup/
     ├── selectors/             # Dados derivados (buildMonth, summary, overrides)
-    ├── state/                 # FinanceContext e hooks de fachada de estado
-    ├── crud/                  # CrudSection, RowActions e hooks de CRUD
-    ├── ui/                    # Input, modais, RuleSection e constantes de UI
-    ├── hooks/                 # useCardList, useDebounce
-    └── lib/                   # i18n, ids, utils, bankColors
-        ├── format/            # currency, moneyInput
-        └── persistence/       # storage, schema, repository, exportData
+    ├── state/                 # store externo, fila de escrita, hooks e seletores
+    ├── ui/                    # crud/ (useEntityCrud, CrudSection), inputs, modais
+    └── lib/                   # dates, ids, memo, utils, bankColors, format/, i18n/
 ```
 
 Cada feature expoe sua API publica em `index.ts`. Os testes ficam ao lado do arquivo testado.
@@ -71,8 +66,8 @@ Cada feature expoe sua API publica em `index.ts`. Os testes ficam ao lado do arq
 ## Convencoes
 
 - **Testes ficam ao lado do codigo testado**: `lib/utils.ts` e testado em
-  `lib/utils.test.ts`, `components/MonthNav.tsx` em
-  `components/MonthNav.test.tsx`. O Vitest encontra qualquer
+  `lib/utils.test.ts`, `app/App.tsx` em
+  `app/App.render.test.tsx`. O Vitest encontra qualquer
   `src/**/*.test.{ts,tsx}`.
 - **Imports relativos sem extensao**: use `import { monthKey } from './utils'`,
   nunca `'./utils.js'` ou `'./utils.ts'`.

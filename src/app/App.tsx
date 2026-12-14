@@ -6,24 +6,22 @@ import { InstallmentsTab } from '../features/installments';
 import { RevenuesTab } from '../features/revenues';
 import { prefetchChartModule, SummaryTab } from '../features/summary';
 import type { PieMode } from '../shared/domain/constants';
-import { useI18n } from '../shared/lib/i18n';
 import { useFinanceActions, useFinanceSelector, useThemeSync } from '../shared/state/hooks';
 import { selectStatus } from '../shared/state/selectors';
-import { TABS } from '../shared/ui/constants';
 import { AppHeader } from './components/AppHeader';
 import { AppTabs } from './components/AppTabs';
 import { LoadingScreen } from './components/LoadingScreen';
 import { useHashImport } from './hooks/useHashImport';
+import { TABS, type TabId } from './tabs';
 
 /**
  * Shell do app: carga, cabeçalho e navegação. Cada aba assina só as fatias do store
  * que usa; a aba ativa é a única montada.
  */
 export default function App() {
-  const { t } = useI18n();
   const status = useFinanceSelector(selectStatus);
   const { importBackup } = useFinanceActions();
-  const [activeTab, setActiveTab] = useState('resumo');
+  const [activeTab, setActiveTab] = useState<TabId>('resumo');
   const [pieMode, setPieMode] = useState<PieMode>('categories');
   const [isCaptureOpen, setIsCaptureOpen] = useState(false);
   useThemeSync();
@@ -105,7 +103,7 @@ export default function App() {
         />
 
         <section className="dashboard-controls">
-          <AppTabs tabs={TABS} activeTab={activeTab} translate={t} onChange={setActiveTab} />
+          <AppTabs tabs={TABS} activeTab={activeTab} onChange={setActiveTab} />
         </section>
 
         <main className="app-content" aria-live="polite">

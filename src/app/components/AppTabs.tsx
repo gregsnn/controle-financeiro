@@ -1,18 +1,15 @@
-interface TabItem {
-  id: string;
-  labelKey: string;
-}
+import { t } from '../i18n';
+import type { Tab, TabId } from '../tabs';
 
 interface AppTabsProps {
-  tabs: TabItem[];
-  activeTab: string;
-  translate: (key: string) => string;
-  onChange: (tabId: string) => void;
+  tabs: readonly Tab[];
+  activeTab: TabId;
+  onChange: (tabId: TabId) => void;
 }
 
-export function AppTabs({ tabs, activeTab, translate, onChange }: AppTabsProps) {
+export function AppTabs({ tabs, activeTab, onChange }: AppTabsProps) {
   return (
-    <nav className="app-tabs" role="tablist" aria-label="Seções do aplicativo">
+    <nav className="app-tabs" role="tablist" aria-label={t('tabs.label')}>
       {tabs.map((tab) => (
         <button
           key={tab.id}
@@ -22,7 +19,7 @@ export function AppTabs({ tabs, activeTab, translate, onChange }: AppTabsProps) 
           className={`app-tab-btn ${activeTab === tab.id ? 'active' : ''}`}
           onClick={() => onChange(tab.id)}
         >
-          {translate(tab.labelKey)}
+          {t(tab.labelKey)}
         </button>
       ))}
     </nav>

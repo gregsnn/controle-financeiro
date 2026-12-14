@@ -2,7 +2,7 @@ import type { ChangeEvent, Dispatch, SetStateAction } from 'react';
 import { PAYMENT_METHOD_LABELS, PAYMENT_METHODS } from '../../../../shared/domain/constants';
 import type { CardBillItem } from '../../../../shared/domain/types';
 import { applyMoneyMaskPreservingCaret } from '../../../../shared/lib/format/moneyInput';
-import { useI18n } from '../../../../shared/lib/i18n';
+import { normalizeCardName } from '../../../../shared/lib/i18n';
 import { categoryOptions, withCurrentOption } from '../../../../shared/ui/constants';
 import { Input } from '../../../../shared/ui/inputs';
 import type { VariableExpenseFormState } from './variableExpenseForm';
@@ -19,7 +19,6 @@ const BASE_PAYMENT_OPTIONS = PAYMENT_METHODS.map((value) => ({
 }));
 
 export function VariableExpenseForm({ form, setForm, cards }: VariableExpenseFormProps) {
-  const { normalizeCardName } = useI18n();
   const paymentOptions = withCurrentOption(BASE_PAYMENT_OPTIONS, form.paymentMethod);
   const update =
     (field: keyof VariableExpenseFormState) =>
