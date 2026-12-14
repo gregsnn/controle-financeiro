@@ -13,11 +13,9 @@ if (!rootElement) {
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <ErrorBoundary>
-      <div className="app-scroll-shell">
-        <StoreProvider>
-          <App />
-        </StoreProvider>
-      </div>
+      <StoreProvider>
+        <App />
+      </StoreProvider>
     </ErrorBoundary>
   </React.StrictMode>
 );

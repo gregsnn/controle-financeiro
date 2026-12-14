@@ -1,0 +1,113 @@
+.regua {
+  margin-top: 20px;
+}
+
+.regua-scale {
+  position: relative;
+}
+
+.regua-bar {
+  position: relative;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--track);
+  overflow: hidden;
+}
+
+.hero.ok .regua-bar,
+.hero.warn .regua-bar,
+.hero.over .regua-bar {
+  background: var(--surface);
+}
+
+.regua-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 3px 0 0 3px;
+  background: var(--ink-3);
+}
+
+.regua.ok .regua-fill {
+  background: var(--ok-fill);
+}
+
+.regua.warn .regua-fill {
+  background: var(--warn-fill);
+}
+
+.regua.over .regua-fill {
+  background: repeating-linear-gradient(135deg, var(--over-fill) 0 6px, var(--over) 6px 9px);
+}
+
+.regua-ticks {
+  display: flex;
+  height: 10px;
+  margin-top: 3px;
+}
+
+.regua-ticks i {
+  flex: 1;
+  border-right: 1px solid var(--ink-3);
+  height: 4px;
+}
+
+.regua-ticks i.five {
+  height: 8px;
+  border-right-color: var(--ink);
+}
+
+.regua-ticks i.past {
+  border-right-color: var(--ink);
+}
+
+.regua-needle {
+  position: absolute;
+  top: -6px;
+  width: 2px;
+  height: 36px;
+  background: var(--ink);
+  transform: translateX(-1px);
+}
+
+.regua-ends {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--t-12);
+  color: var(--ink-2);
+  position: relative;
+  height: 18px;
+  margin-top: var(--s-1);
+}
+
+.hero.ok .regua-ends,
+.hero.warn .regua-ends,
+.hero.over .regua-ends {
+  color: var(--ink);
+}
+
+.regua-today {
+  position: absolute;
+  transform: translateX(-50%);
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.regua-read {
+  display: flex;
+  gap: var(--s-2);
+  align-items: flex-start;
+  font-size: var(--t-14);
+  margin-top: 10px;
+  line-height: 1.4;
+}
+
+.regua-read svg.i {
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+}
+
+.regua-read b {
+  font-weight: 600;
+}

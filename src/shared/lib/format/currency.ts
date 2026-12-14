@@ -40,3 +40,19 @@ export function parseCurrencyString(value: unknown): number {
   const parsed = Number(normalized.replace(/[^0-9.-]/g, ''));
   return Number.isFinite(parsed) ? parsed : 0;
 }
+
+const BRL_NUMBER = new Intl.NumberFormat('pt-BR', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+/** "R$ 1.234,56" sempre com valor absoluto (o sinal vem do texto ao redor). */
+export function formatBRL(value: unknown): string {
+  return `R$\u00a0${BRL_NUMBER.format(Math.abs(Number(value || 0)))}`;
+}
+
+/** Partes do número herói: inteiro e centavos ("3.233" e "33"). */
+export function splitBRL(value: unknown): { integer: string; cents: string } {
+  const [integer, cents = '00'] = BRL_NUMBER.format(Math.abs(Number(value || 0))).split(',');
+  return { integer, cents };
+}

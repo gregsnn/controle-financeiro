@@ -1,111 +1,120 @@
-:root {
-  --font-sans: 'Geist', 'Inter', 'Segoe UI', Arial, sans-serif;
-  --color-background-highlight: #f8fafc;
-  --color-background-glow: rgba(22, 163, 74, 0.06);
-  --color-background-canvas: #f5f6f8;
-  --color-background-primary: #ffffff;
-  --color-background-secondary: #f1f3f6;
-  --color-background-elevated: #ffffff;
-  --color-background-hover: #f8fafc;
-  --color-text-primary: #020617;
-  --color-text-secondary: #64748b;
-  --color-text-tertiary: #94a3b8;
-  --color-border-primary: #d9dee7;
-  --color-border-secondary: #e2e8f0;
-  --color-border-tertiary: #edf1f5;
-  --color-border: var(--color-border-primary);
-  --color-background-danger: #fff1f2;
-  --color-accent: #16a34a;
-  --color-accent-strong: #0f9f4a;
-  --color-accent-muted: rgba(22, 163, 74, 0.1);
-  --color-semantic-danger: #dc2626;
-  --color-semantic-success: #16a34a;
-  --color-semantic-warning: #f59e0b;
-  --color-semantic-info: #0284c7;
-  --color-summary-paid: #dc2626;
-  --color-summary-payable: #ea580c;
-  --color-pill-san-bg: #ffe4e6;
-  --color-pill-san-text: #9f1239;
-  --color-pill-nub-bg: #ede9fe;
-  --color-pill-nub-text: #5b21b6;
-  --color-pill-pix-bg: #dcfce7;
-  --color-pill-pix-text: #166534;
-  --color-pill-bol-bg: #fef3c7;
-  --color-pill-bol-text: #92400e;
-  --color-pill-ass-bg: #dbeafe;
-  --color-pill-ass-text: #1e40af;
-  --color-pill-cas-bg: #e5e7eb;
-  --color-pill-cas-text: #374151;
-  --color-alert-bg: #fffbeb;
-  --color-alert-guidance-bg: #fffbeb;
-  --color-alert-guidance-border: #f59e0b;
-  --color-alert-text: #92400e;
-  --color-receita-bg: #dcfce7;
-  --color-receita-text: #15803d;
-  --color-card-nubank: #8a3ffc;
-  --color-card-santander: #ec1b2c;
-  --color-card-bg: #ffffff;
-  --color-card-border: #e2e8f0;
-  --shadow-surface: 0 12px 28px -24px rgba(15, 23, 42, 0.28);
-  --shadow-glow-accent: 0 0 26px rgba(22, 163, 74, 0.08);
-  --border-radius-md: 8px;
-  --border-radius-lg: 14px;
-  --border-radius-xl: 18px;
+/*
+ * Tokens do Régua (docs/design/proposta-regua.md). Único arquivo com cores literais:
+ * `src/styles/noHardcodedColors.test.ts` falha se aparecer hex/rgb fora daqui
+ * (exceção documentada: cores de bancos em `shared/lib/bankColors.ts`).
+ *
+ * Contraste (claro): ink 17,2:1 · ink-2 8,5:1 · ink-3 5,7:1 (4,9 no canvas) ·
+ * ok 5,8:1 · warn 6,2:1 · over 5,7:1. Barras (`*-fill`) ≥ 3:1 (elemento gráfico).
+ */
+:root,
+[data-theme='light'] {
+  --canvas: #eceef3;
+  --surface: #ffffff;
+  --surface-2: #f3f4f8;
+  --ink: #151a2d;
+  --ink-2: #454c63;
+  --ink-3: #5e6680;
+  --line: #d5d9e3;
+  --line-strong: #8b93a9;
+  --brand: #24316e;
+  --brand-soft: #e2e6f6;
+  --on-brand: #ffffff;
+  --ok: #0d683c;
+  --ok-bg: #dcf0e4;
+  --ok-fill: #1b8a53;
+  --warn: #744e00;
+  --warn-bg: #faeac0;
+  --warn-fill: #a66c00;
+  --over: #a82117;
+  --over-bg: #fadeda;
+  --over-fill: #c9372b;
+  --track: #dde1ea;
+  --focus: #24316e;
+  --scrim: rgba(21, 26, 45, 0.46);
+  --shadow-1: 0 1px 2px rgba(21, 26, 45, 0.08);
+  --shadow-2: 0 -8px 32px rgba(21, 26, 45, 0.18);
+  --frame: #1b2036;
 
-  /* Vertical / layout rhythm — use consistently across shells, grids, and sections */
-  --layout-gap-sm: 8px;
-  --layout-gap: 12px;
-  --layout-gap-section: 16px;
-  --layout-gap-lg: 24px;
+  /* Gráfico "Por categoria" (Chart.js lê estes valores em tempo de execução). */
+  --chart-1: #24316e;
+  --chart-2: #1b8a53;
+  --chart-3: #a66c00;
+  --chart-4: #c9372b;
+  --chart-5: #5e6680;
+  --chart-6: #3f6fb5;
+  --chart-7: #7a4fa3;
+  --chart-8: #2f8f8a;
+  --chart-9: #b0567a;
+  --chart-10: #8b93a9;
+  --chart-axis: #5e6680;
+  --chart-grid: rgba(94, 102, 128, 0.16);
+  --chart-border: #ffffff;
 }
 
-body[data-theme='dark'] {
-  --color-background-highlight: #111827;
-  --color-background-glow: rgba(22, 163, 74, 0.04);
-  --color-background-canvas: #090d14;
-  --color-background-primary: #111827;
-  --color-background-secondary: #18202d;
-  --color-background-elevated: #151e2b;
-  --color-background-hover: #1c2635;
-  --color-text-primary: #f8fafc;
-  --color-text-secondary: #a7b0c0;
-  --color-text-tertiary: #748094;
-  --color-border-primary: #223044;
-  --color-border-secondary: #29374c;
-  --color-border-tertiary: #1d293a;
-  --color-border: var(--color-border-primary);
-  --color-background-danger: #331820;
-  --color-accent: #16a34a;
-  --color-accent-strong: #22c55e;
-  --color-accent-muted: rgba(34, 197, 94, 0.13);
-  --color-semantic-danger: #ef4444;
-  --color-semantic-success: #22c55e;
-  --color-semantic-warning: #f59e0b;
-  --color-semantic-info: #38bdf8;
-  --color-summary-paid: #ef4444;
-  --color-summary-payable: #f97316;
-  --color-pill-san-bg: #3a1720;
-  --color-pill-san-text: #fecdd3;
-  --color-pill-nub-bg: #2a2140;
-  --color-pill-nub-text: #ddd6fe;
-  --color-pill-pix-bg: #102a1d;
-  --color-pill-pix-text: #86efac;
-  --color-pill-bol-bg: #342410;
-  --color-pill-bol-text: #fde68a;
-  --color-pill-ass-bg: #0f2638;
-  --color-pill-ass-text: #bae6fd;
-  --color-pill-cas-bg: #202938;
-  --color-pill-cas-text: #d8dee8;
-  --color-alert-bg: #2b220f;
-  --color-alert-guidance-bg: #211b10;
-  --color-alert-guidance-border: #d97706;
-  --color-alert-text: #facc15;
-  --color-receita-bg: #102a1d;
-  --color-receita-text: #86efac;
-  --color-card-nubank: #8a3ffc;
-  --color-card-santander: #ec1b2c;
-  --color-card-bg: #111827;
-  --color-card-border: #29374c;
-  --shadow-surface: 0 18px 34px -28px rgba(0, 0, 0, 0.9);
-  --shadow-glow-accent: 0 0 22px rgba(34, 197, 94, 0.08);
+[data-theme='dark'] {
+  --canvas: #0e111d;
+  --surface: #171b2b;
+  --surface-2: #1f2437;
+  --ink: #eef0f8;
+  --ink-2: #bcc2d6;
+  --ink-3: #9ca4bc;
+  --line: #2c324a;
+  --line-strong: #6b7390;
+  --brand: #b3bff8;
+  --brand-soft: #262d4d;
+  --on-brand: #11162c;
+  --ok: #7bdca5;
+  --ok-bg: #11301f;
+  --ok-fill: #3fae74;
+  --warn: #f2c660;
+  --warn-bg: #33280c;
+  --warn-fill: #d69a1e;
+  --over: #ffa196;
+  --over-bg: #3b1714;
+  --over-fill: #e5584b;
+  --track: #2a3048;
+  --focus: #b3bff8;
+  --scrim: rgba(4, 6, 14, 0.62);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-2: 0 -8px 32px rgba(0, 0, 0, 0.55);
+
+  --chart-1: #b3bff8;
+  --chart-2: #3fae74;
+  --chart-3: #d69a1e;
+  --chart-4: #e5584b;
+  --chart-5: #9ca4bc;
+  --chart-6: #6f9be0;
+  --chart-7: #b18ad6;
+  --chart-8: #4fbdb6;
+  --chart-9: #e08aac;
+  --chart-10: #6b7390;
+  --chart-axis: #9ca4bc;
+  --chart-grid: rgba(156, 164, 188, 0.16);
+  --chart-border: #171b2b;
+}
+
+:root {
+  --font: 'Geist', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Seis tamanhos, três pesos (400, 500, 600). */
+  --t-12: 12px;
+  --t-14: 14px;
+  --t-16: 16px;
+  --t-20: 20px;
+  --t-28: 28px;
+  --t-48: 48px;
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --r-sm: 6px;
+  --r-md: 12px;
+  --r-lg: 20px;
+  --r-full: 999px;
+  --touch: 44px;
+  --focus-ring: 3px;
+  /* Altura da barra inferior no celular (captura + navegação). */
+  --dock-h: 128px;
 }

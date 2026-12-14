@@ -1,117 +1,194 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { CapturePanel } from '../features/capture';
-import { CardsTab } from '../features/cards';
-import { ExpensesTab } from '../features/expenses';
-import { InstallmentsTab } from '../features/installments';
-import { RevenuesTab } from '../features/revenues';
-import { prefetchChartModule, SummaryTab } from '../features/summary';
-import type { PieMode } from '../shared/domain/constants';
-import { useFinanceActions, useFinanceSelector, useThemeSync } from '../shared/state/hooks';
+import { CardsScreen } from '../features/cards';
+import { CommitmentsScreen } from '../features/commitments';
+import { EntriesScreen, FixedCommitments } from '../features/expenses';
+import { InstallmentCommitments } from '../features/installments';
+import { RevenueCommitments } from '../features/revenues';
+import { TodayScreen } from '../features/today';
+import type { FinanceData } from '../shared/domain/types';
+import {
+  BackupValidationError,
+  importFinanceBackupFile,
+} from '../shared/persistence/backup/backupValidation';
+import { downloadJSON, generateExportLink } from '../shared/persistence/backup/exportData';
+import { useFinanceSelector, useFinanceStore, useThemeSync } from '../shared/state/hooks';
 import { selectStatus } from '../shared/state/selectors';
-import { AppHeader } from './components/AppHeader';
-import { AppTabs } from './components/AppTabs';
+import { ConfirmModal, ModalShell } from '../shared/ui/modals';
+import { Toast, toastId, type ToastMessage } from '../shared/ui/Toast';
+import { CaptureBar } from './components/CaptureBar';
 import { LoadingScreen } from './components/LoadingScreen';
+import { Shell } from './components/Shell';
 import { useHashImport } from './hooks/useHashImport';
-import { TABS, type TabId } from './tabs';
+import { t } from './i18n';
+import { useRoute, type RouteId } from './navigation';
 
 /**
- * Shell do app: carga, cabeçalho e navegação. Cada aba assina só as fatias do store
- * que usa; a aba ativa é a única montada.
+ * Shell do app: carga, navegação por hash, captura (Ctrl/Cmd+K) e menu de backup.
+ * Cada tela assina só as fatias do store que usa; só a tela atual fica montada.
  */
 export default function App() {
+  const store = useFinanceStore();
   const status = useFinanceSelector(selectStatus);
-  const { importBackup } = useFinanceActions();
-  const [activeTab, setActiveTab] = useState<TabId>('resumo');
-  const [pieMode, setPieMode] = useState<PieMode>('categories');
-  const [isCaptureOpen, setIsCaptureOpen] = useState(false);
+  const { route, navigate } = useRoute();
+  const [captureOpen, setCaptureOpen] = useState(false);
+  const [pendingImport, setPendingImport] = useState<FinanceData | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
   useThemeSync();
-  useHashImport({ isReady: status === 'ready', onImport: importBackup });
 
-  useEffect(() => {
-    prefetchChartModule();
-  }, []);
+  const notify = useCallback((text: string) => setToast({ id: toastId(), text }), []);
+  const dismissToast = useCallback(() => setToast(null), []);
+
+  useHashImport({ isReady: status === 'ready', onValid: setPendingImport, onError: notify });
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        setIsCaptureOpen(true);
+        setCaptureOpen(true);
       }
     };
-
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
   if (status === 'error') {
     return (
-      <div className="app">
-        <p role="alert" className="app-load-error">
-          Não foi possível abrir os dados salvos neste navegador. Nada foi alterado; recarregue a
-          página para tentar de novo.
-        </p>
+      <div className="app-fallback">
+        <p role="alert">{t('app.loadError')}</p>
       </div>
     );
   }
 
-  if (status !== 'ready') {
-    return (
-      <div className="app">
-        <LoadingScreen />
-      </div>
-    );
-  }
+  if (status !== 'ready') return <LoadingScreen />;
 
-  const renderTabContent = () => {
-    if (activeTab === 'resumo') {
-      return (
-        <SummaryTab
-          pieMode={pieMode}
-          setPieMode={setPieMode}
-          onOpenCards={() => setActiveTab('parcelas')}
-        />
-      );
-    }
-    if (activeTab === 'gastos') return <ExpensesTab />;
-    if (activeTab === 'parcelas') {
-      return (
-        <section className="cards-section">
-          <CardsTab />
-          <InstallmentsTab />
-        </section>
-      );
-    }
-    return <RevenuesTab />;
+  const menu = {
+    onExport: async () => {
+      try {
+        const link = await generateExportLink(store.getState().data, store.actions.flush);
+        const copied = await navigator.clipboard
+          ?.writeText(link)
+          .then(() => true)
+          .catch(() => false);
+        if (copied) notify(t('export.copied'));
+        else window.prompt(t('export.manual'), link);
+      } catch (error) {
+        console.error('Erro ao exportar:', error);
+        notify(t('export.failed'));
+      }
+    },
+    onDownload: () => {
+      void downloadJSON(store.getState().data, store.actions.flush);
+    },
+    onImportFile: async (file: File) => {
+      try {
+        setPendingImport(await importFinanceBackupFile(file));
+      } catch (error) {
+        const reason = error instanceof BackupValidationError ? (error.errors[0] ?? '') : '';
+        notify(reason ? t('import.rejected', { reason }) : t('import.invalidFile'));
+      }
+    },
+    onReset: () => setConfirmReset(true),
   };
 
-  return (
-    <div className="app">
-      <h2 className="sr-only">Painel de controle financeiro</h2>
+  const goTo = (id: RouteId, params?: Record<string, string>) => {
+    navigate(id, params);
+    window.scrollTo?.({ top: 0 });
+  };
 
-      <AppHeader
-        isCaptureOpen={isCaptureOpen}
-        onToggleCapture={() => setIsCaptureOpen((value) => !value)}
+  const screen = (() => {
+    switch (route.id) {
+      case 'lancamentos':
+        return <EntriesScreen />;
+      case 'compromissos':
+        return (
+          <CommitmentsScreen
+            initialSegment={route.params.novo === 'receita' ? 'receitas' : undefined}
+            fixed={<FixedCommitments />}
+            installments={<InstallmentCommitments />}
+            revenues={<RevenueCommitments autoCreate={route.params.novo === 'receita'} />}
+          />
+        );
+      case 'cartoes':
+        return <CardsScreen />;
+      default:
+        return (
+          <TodayScreen
+            onAddRevenue={() => goTo('compromissos', { novo: 'receita' })}
+            onOpenCards={() => goTo('cartoes')}
+            onOpenCommitments={() => goTo('compromissos')}
+          />
+        );
+    }
+  })();
+
+  return (
+    <>
+      <Shell
+        route={route.id}
+        onNavigate={goTo}
+        menu={menu}
+        captureBar={(variant) => (
+          <CaptureBar
+            label="Anotar gasto"
+            example={variant === 'desk' ? 'mercado 230 nubank 3x' : 'mercado 230 nubank'}
+            photoLabel="Fotografar cupom"
+            shortcut={variant === 'desk' ? 'Ctrl K' : undefined}
+            onOpen={() => setCaptureOpen(true)}
+            onPhoto={() => setCaptureOpen(true)}
+          />
+        )}
+      >
+        {screen}
+      </Shell>
+
+      <ModalShell open={captureOpen} title="Anotar gasto" onClose={() => setCaptureOpen(false)}>
+        <CapturePanel
+          isOpen={captureOpen}
+          onOpen={() => setCaptureOpen(true)}
+          onClose={() => setCaptureOpen(false)}
+          activeTab={route.id}
+          onNavigate={() => undefined}
+        />
+      </ModalShell>
+
+      <ConfirmModal
+        open={pendingImport !== null}
+        title={t('import.confirmTitle')}
+        message={t('import.confirmMessage')}
+        confirmLabel={t('import.confirm')}
+        cancelLabel={t('import.cancel')}
+        onCancel={() => setPendingImport(null)}
+        onConfirm={async () => {
+          const data = pendingImport;
+          setPendingImport(null);
+          if (!data) return;
+          try {
+            await store.actions.importBackup(data);
+            notify(t('import.done'));
+          } catch (error) {
+            console.error('Erro ao importar:', error);
+            notify(t('import.failed'));
+          }
+        }}
       />
 
-      <div className="dashboard-shell">
-        <CapturePanel
-          isOpen={isCaptureOpen}
-          onOpen={() => setIsCaptureOpen(true)}
-          onClose={() => setIsCaptureOpen(false)}
-          activeTab={activeTab}
-          onNavigate={setActiveTab}
-        />
+      <ConfirmModal
+        open={confirmReset}
+        title={t('reset.title')}
+        message={t('reset.message')}
+        confirmLabel={t('reset.confirm')}
+        cancelLabel={t('reset.cancel')}
+        onCancel={() => setConfirmReset(false)}
+        onConfirm={async () => {
+          setConfirmReset(false);
+          await store.actions.reset();
+          notify(t('reset.done'));
+        }}
+      />
 
-        <section className="dashboard-controls">
-          <AppTabs tabs={TABS} activeTab={activeTab} onChange={setActiveTab} />
-        </section>
-
-        <main className="app-content" aria-live="polite">
-          <div className="app-screen app-screen--active" key={activeTab}>
-            {renderTabContent()}
-          </div>
-        </main>
-      </div>
-    </div>
+      <Toast message={toast} onDismiss={dismissToast} />
+    </>
   );
 }

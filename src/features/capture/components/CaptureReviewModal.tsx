@@ -107,17 +107,6 @@ export function CaptureReviewModal({
     onClose();
   }, [editedDraft, onClose]);
 
-  useEffect(() => {
-    if (!draft) return undefined;
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') closeAsCancelled();
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [closeAsCancelled, draft]);
-
   const save = async (afterSave: (draft: CaptureDraft) => void) => {
     if (!editedDraft) return;
 

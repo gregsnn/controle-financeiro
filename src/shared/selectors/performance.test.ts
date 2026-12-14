@@ -4,12 +4,12 @@ import {
   __resetChartLoaderForTests,
   loadChartModule,
   prefetchChartModule,
-} from '../../features/summary/charts/chartLoader';
+} from '../../features/today/charts/chartLoader';
 import {
   buildCardSeries,
   buildCardStatusSeries,
   buildCategorySeries,
-} from '../../features/summary/charts/chartSeries';
+} from '../../features/today/charts/chartSeries';
 import { createFinanceId } from '../lib/ids';
 import { formatMoneyInput } from '../lib/format/moneyInput';
 import type { MonthView } from '../domain/types';

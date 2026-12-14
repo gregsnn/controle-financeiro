@@ -54,7 +54,4 @@ export const PIE_MODES = ['categories', 'cards', 'cardsStatus'] as const;
 
 export type PieMode = (typeof PIE_MODES)[number];
 
-export const PAID_COLOR = '#1D9E75';
-export const UNPAID_COLOR = '#D85A30';
-
 export type { Theme } from './types';

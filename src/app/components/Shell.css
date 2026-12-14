@@ -1,0 +1,419 @@
+/* ---------- Celular ---------- */
+.shell {
+  min-height: 100vh;
+}
+
+.skip {
+  position: absolute;
+  left: var(--s-2);
+  top: -100px;
+  z-index: 300;
+  padding: var(--s-3) var(--s-4);
+  background: var(--surface);
+  color: var(--brand);
+  font-weight: 600;
+  border-radius: var(--r-md);
+}
+
+.skip:focus {
+  top: var(--s-2);
+}
+
+.appbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px;
+  background: var(--canvas);
+}
+
+.appbar-actions {
+  display: flex;
+  align-items: center;
+}
+
+.month {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.month-label {
+  font-weight: 600;
+  font-size: var(--t-16);
+  padding: 0 2px;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+
+.content {
+  padding: 0 var(--s-4) calc(var(--dock-h) + var(--s-5) + env(safe-area-inset-bottom));
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.content:focus {
+  outline: none;
+}
+
+.dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 100;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Barra "Anotar gasto" */
+.capture {
+  display: flex;
+  align-items: stretch;
+  height: 52px;
+  margin: 10px var(--s-4) 2px;
+  border: 1.5px solid var(--brand);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.capture-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 var(--s-3) 0 var(--s-4);
+  text-align: left;
+  border-radius: 0;
+}
+
+.capture .ph {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink-2);
+  font-size: var(--t-16);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.capture .ph b {
+  color: var(--ink);
+  font-weight: 600;
+  margin-right: 6px;
+}
+
+.capture kbd {
+  font-family: var(--font);
+  font-size: var(--t-12);
+  color: var(--ink-2);
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  padding: 1px 6px;
+}
+
+.capture .cam {
+  width: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--brand);
+  border-left: 1px solid var(--line);
+  border-radius: 0;
+}
+
+.capture :focus-visible {
+  outline-offset: -4px;
+}
+
+/* Barra inferior */
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  height: 64px;
+}
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: var(--touch);
+  font-size: var(--t-12);
+  font-weight: 500;
+  color: var(--ink-2);
+  text-decoration: none;
+}
+
+.tab .pill {
+  width: 52px;
+  height: 28px;
+  border-radius: var(--r-full);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tab[aria-current='page'] {
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.tab[aria-current='page'] .pill {
+  background: var(--brand-soft);
+}
+
+/* Menu secundário */
+.overflow {
+  position: relative;
+}
+
+.menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 160;
+  min-width: 248px;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-2);
+  display: grid;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: var(--touch);
+  padding: 0 var(--s-3);
+  border-radius: var(--r-sm);
+  font-size: var(--t-14);
+  font-weight: 500;
+  text-align: left;
+}
+
+.menu-item:hover {
+  background: var(--surface-2);
+}
+
+.menu-item.danger {
+  color: var(--over);
+}
+
+/* Marca */
+.wordmark {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  font-size: var(--t-16);
+  padding: 0 var(--s-2) var(--s-4);
+}
+
+.mark {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-sm);
+  background: var(--brand);
+  position: relative;
+  flex: none;
+}
+
+.mark::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 7px;
+  height: 9px;
+  background: repeating-linear-gradient(90deg, var(--on-brand) 0 2px, transparent 2px 5px);
+}
+
+.mark::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 7px;
+  height: 2px;
+  background: var(--on-brand);
+}
+
+/* Tela de carga e erro */
+.app-fallback {
+  min-height: 60vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-4);
+  padding: var(--s-6) var(--s-4);
+  text-align: center;
+  color: var(--ink-2);
+}
+
+.app-fallback h1 {
+  font-size: var(--t-28);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.app-fallback pre {
+  white-space: pre-wrap;
+  text-align: left;
+  font-size: var(--t-12);
+  color: var(--over);
+}
+
+.app-spinner {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 3px solid var(--track);
+  border-top-color: var(--brand);
+  animation: app-spin 0.8s linear infinite;
+}
+
+@keyframes app-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- Desktop ---------- */
+.shell.is-desktop {
+  display: grid;
+  grid-template-columns: 252px minmax(0, 1fr);
+  --dock-h: 0px;
+}
+
+.side {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+  padding: 20px var(--s-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+
+.month-boxed {
+  justify-content: space-between;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  margin-bottom: var(--s-3);
+}
+
+.month-boxed .month-label {
+  font-size: var(--t-14);
+}
+
+.side-links {
+  display: grid;
+  gap: var(--s-1);
+}
+
+.side-links .nav {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: var(--touch);
+  padding: 0 var(--s-3);
+  border-radius: var(--r-md);
+  font-size: var(--t-14);
+  font-weight: 500;
+  color: var(--ink-2);
+  text-decoration: none;
+}
+
+.side-links .nav:hover {
+  background: var(--surface-2);
+}
+
+.side-links .nav[aria-current='page'] {
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.pace {
+  margin-top: auto;
+  padding: 14px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+.pace.ok {
+  background: var(--ok-bg);
+}
+
+.pace.warn {
+  background: var(--warn-bg);
+}
+
+.pace.over {
+  background: var(--over-bg);
+}
+
+.pace-label {
+  font-size: var(--t-14);
+  margin-top: 10px;
+}
+
+.pace-value {
+  font-size: var(--t-20);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.pace-note {
+  font-size: var(--t-14);
+  margin-top: var(--s-1);
+}
+
+.deskbar {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  padding: var(--s-4) var(--s-5);
+}
+
+.deskbar .capture {
+  margin: 0;
+  width: 520px;
+  max-width: 50%;
+  flex: none;
+}
+
+.deskbar-space {
+  flex: 1;
+}
+
+.is-desktop .content {
+  max-width: none;
+  margin: 0;
+  padding: 0 var(--s-5) var(--s-6);
+}
+
+/* O menu lateral é sticky (100vh); o fundo do shell continua a coluna ao rolar. */
+.shell.is-desktop {
+  background: linear-gradient(
+    90deg,
+    var(--surface) 0 251px,
+    var(--line) 251px 252px,
+    var(--canvas) 252px
+  );
+}

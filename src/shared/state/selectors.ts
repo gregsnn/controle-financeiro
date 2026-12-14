@@ -4,6 +4,13 @@ import { enrichCardsWithColors } from '../lib/bankColors';
 import { parseMonthKey } from '../lib/dates';
 import { memoizeByRefs } from '../lib/memo';
 import { buildMonthView } from '../selectors/buildMonth';
+import {
+  projectCardBill,
+  selectCycleForMonth,
+  selectOpenCycle,
+  type OpenCycle,
+  type ProjectedCardBill,
+} from '../selectors/cardCycle';
 import { selectMonthMargin } from '../selectors/monthMargin';
 import {
   buildTrackedCardBills,
@@ -133,3 +140,49 @@ const monthMargin = memoizeByRefs((view: MonthView, viewMonth: string, today: st
 /** Margem do mês visualizado (Hoje, impacto da captura e menu lateral). */
 export const selectViewMonthMargin = (state: StoreState) =>
   monthMargin(selectMonthView(state), state.viewMonth, state.today);
+
+const cardProjections = memoizeByRefs(
+  (
+    cards: StoreState['data']['cards'],
+    fixedExpenses: StoreState['data']['fixedExpenses'],
+    variableExpenses: StoreState['data']['variableExpenses'],
+    installments: StoreState['data']['installments'],
+    monthOverrides: StoreState['data']['monthOverrides'],
+    viewMonth: string,
+    today: string
+  ): CardProjection[] =>
+    cards.map((card) => {
+      const cycle =
+        viewMonth === today.slice(0, 7)
+          ? selectOpenCycle(card, today)
+          : selectCycleForMonth(card, viewMonth);
+      const bill = projectCardBill(card, cycle, {
+        fixedExpenses,
+        variableExpenses,
+        installments,
+        monthOverrides,
+      });
+      return { card, cycle, bill };
+    })
+);
+
+export interface CardProjection {
+  card: StoreState['data']['cards'][number];
+  cycle: OpenCycle;
+  bill: ProjectedCardBill;
+}
+
+/**
+ * Fatura de cada cartão: no mês corrente, o ciclo aberto hoje; em outro mês, o ciclo
+ * que fecha nele. Só o já lançado (sem estimativa de ritmo).
+ */
+export const selectCardProjections = (state: StoreState) =>
+  cardProjections(
+    selectCards(state),
+    state.data.fixedExpenses,
+    state.data.variableExpenses,
+    state.data.installments,
+    state.data.monthOverrides,
+    state.viewMonth,
+    state.today
+  );

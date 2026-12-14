@@ -129,24 +129,24 @@ describe('import por link com backup inválido', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  it('não escreve nada no repositório e limpa o hash', async () => {
+  it('não escreve nada no repositório, avisa o erro e limpa o hash', async () => {
     const { store, repo } = await createTestStore();
     const replaceAll = vi.spyOn(repo, 'replaceAll');
-    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const onValid = vi.fn();
+    const onError = vi.fn();
     const before = store.getState();
 
     window.history.replaceState(null, '', `/#import=${encodeStateToHash(invalidOverride)}`);
-    renderHook(() => useHashImport({ isReady: true, onImport: store.actions.importBackup }));
+    renderHook(() => useHashImport({ isReady: true, onValid, onError }));
 
     await waitFor(() => expect(window.location.hash).toBe(''));
-    expect(alertSpy).toHaveBeenCalledWith(expect.stringContaining('nada foi importado'));
-    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(onError).toHaveBeenCalledWith(expect.stringContaining('nada foi importado'));
+    expect(onValid).not.toHaveBeenCalled();
     expect(replaceAll).not.toHaveBeenCalled();
     expect(store.getState()).toBe(before);
   });
 
-  it('com backup válido, grava pelo repositório antes de trocar o estado', async () => {
+  it('com backup válido, entrega os dados para confirmação; importar grava antes do estado', async () => {
     const { store, repo } = await createTestStore();
     const calls: string[] = [];
     const original = repo.replaceAll.bind(repo);
@@ -155,24 +155,26 @@ describe('import por link com backup inválido', () => {
       calls.push('replaceAll');
     });
     store.subscribe(() => calls.push('setState'));
-    vi.spyOn(window, 'alert').mockImplementation(() => {});
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const onValid = vi.fn();
 
     window.history.replaceState(null, '', `/#import=${encodeStateToHash(backup())}`);
-    renderHook(() => useHashImport({ isReady: true, onImport: store.actions.importBackup }));
+    renderHook(() => useHashImport({ isReady: true, onValid, onError: vi.fn() }));
 
-    await waitFor(() => expect(window.location.hash).toBe(''));
+    await waitFor(() => expect(onValid).toHaveBeenCalledTimes(1));
+    expect(window.location.hash).toBe('');
+    expect(calls).toEqual([]);
+    await store.actions.importBackup(onValid.mock.calls[0][0]);
     expect(calls).toEqual(['replaceAll', 'setState']);
     expect(await repo.fixedExpenses.list()).toHaveLength(1);
   });
 
   it('espera a hidratação (isReady) antes de processar o link', () => {
-    const onImport = vi.fn(async () => {});
+    const onValid = vi.fn();
     window.history.replaceState(null, '', `/#import=${encodeStateToHash(backup())}`);
 
-    renderHook(() => useHashImport({ isReady: false, onImport }));
+    renderHook(() => useHashImport({ isReady: false, onValid, onError: vi.fn() }));
 
     expect(window.location.hash).not.toBe('');
-    expect(onImport).not.toHaveBeenCalled();
+    expect(onValid).not.toHaveBeenCalled();
   });
 });

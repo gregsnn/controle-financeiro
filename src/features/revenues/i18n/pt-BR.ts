@@ -1,21 +1,22 @@
 export const revenuesPtBR = {
-  'section.title': 'RECEITAS',
-  'section.description': '',
-  'section.add': '+ Nova receita',
-  'section.empty': 'Nenhuma receita cadastrada ainda.',
+  'section.title': 'Receitas',
+  'section.add': 'Adicionar receita',
+  'section.empty': 'Nenhuma receita neste mês. Adicione o salário ou um freela.',
+  'section.total': '{amount}, {received} recebidos',
+  'row.received': 'Recebido',
+  'row.markReceived': 'Marcar como recebido',
+  'row.markReceivedLabel': 'Marcar {name} como recebido',
+  'row.edit': 'Editar',
+  'row.close': 'Encerrar',
+  'row.monthAmount': 'Valor em {month}',
+  'row.restoreAmount': 'Voltar ao valor de sempre',
   'modal.createTitle': 'Nova receita',
   'modal.createSubmit': 'Adicionar receita',
   'modal.editTitle': 'Editar receita',
   'modal.editSubmit': 'Salvar alterações',
-  'delete.title': 'Confirmar exclusão',
-  'delete.message': 'Tem certeza que deseja apagar a receita "{name}"?',
+  'delete.title': 'Encerrar {name}?',
+  'delete.message':
+    '"{name}" deixa de entrar a partir deste mês. Os meses anteriores continuam iguais.',
+  'delete.confirm': 'Encerrar',
+  'delete.cancel': 'Manter',
 } as const;
-
-export const revenueColumns = [
-  'Descrição',
-  'Recebimento',
-  'Recorrente',
-  'Status',
-  'Valor',
-  'Ações',
-] as const;

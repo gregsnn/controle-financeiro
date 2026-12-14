@@ -1,23 +1,22 @@
 export const installmentsPtBR = {
-  'section.title': 'PARCELAMENTOS',
-  'section.description':
-    'Cada parcela aparece enquanto ainda estiver ativa e some quando o total terminar.',
-  'section.add': '+ Novo parcelamento',
-  'section.empty': 'Nenhum parcelamento cadastrado ainda.',
+  'section.title': 'Parcelas',
+  'section.add': 'Adicionar parcelamento',
+  'section.empty': 'Nenhuma parcela vence neste mês.',
+  'section.total': '{amount}',
+  'row.progress': 'Parcela {current} de {total}, {card}',
+  'row.paid': 'Paga',
+  'row.markPaid': 'Marcar como paga',
+  'row.markPaidLabel': 'Marcar a parcela de {name} como paga',
+  'row.edit': 'Editar',
+  'row.close': 'Encerrar',
   'modal.createTitle': 'Novo parcelamento',
   'modal.createSubmit': 'Adicionar parcelamento',
   'modal.editTitle': 'Editar parcelamento',
   'modal.editSubmit': 'Salvar alterações',
-  'delete.title': 'Confirmar exclusão',
-  'delete.message': 'Tem certeza que deseja apagar o parcelamento "{name}"?',
+  'delete.title': 'Encerrar {name}?',
+  'delete.message':
+    'As parcelas de "{name}" deixam de aparecer a partir deste mês. Os meses anteriores continuam iguais.',
+  'delete.confirm': 'Encerrar',
+  'delete.cancel': 'Manter',
+  'card.none': 'sem cartão',
 } as const;
-
-export const installmentColumns = [
-  'Nome',
-  'Parcela',
-  'Cartão',
-  'Desde',
-  'Progresso',
-  'Pago',
-  'Ações',
-] as const;

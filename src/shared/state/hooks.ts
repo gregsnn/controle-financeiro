@@ -43,10 +43,11 @@ export function useEntityActions<K extends CrudEntity>(entity: K): EntityActions
   );
 }
 
-/** Aplica o tema do store em `<body data-theme>`. */
+/** Aplica o tema do store em `<html data-theme>` (e no body, por compatibilidade). */
 export function useThemeSync() {
   const theme = useFinanceSelector((state) => state.data.settings.theme);
   useEffect(() => {
+    document.documentElement.dataset.theme = theme;
     document.body.dataset.theme = theme;
   }, [theme]);
 }
