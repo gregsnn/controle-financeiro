@@ -7,10 +7,10 @@ import type {
   Revenue,
   Settings,
   VariableExpense,
-} from '../domain/types.js';
-import type { IFinanceRepository } from './financeRepository.js';
-import { emptyFinanceState, financeSchemaVersion } from './schema.js';
-import { clone, monthKey } from './utils.js';
+} from '../domain/types';
+import type { IFinanceRepository } from './financeRepository';
+import { emptyFinanceState, financeSchemaVersion } from './schema';
+import { clone, monthKey } from './utils';
 
 interface SettingsRow {
   key: string;

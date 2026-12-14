@@ -3,7 +3,7 @@ import {
   DEFAULT_CARD_ID,
   OVERRIDE_TYPES,
   type BillCard,
-} from '../domain/constants.js';
+} from '../domain/constants';
 import type {
   MonthOverride,
   MonthView,
@@ -11,7 +11,7 @@ import type {
   MonthViewInstallment,
   MonthViewVariableExpense,
   Revenue,
-} from '../domain/types.js';
+} from '../domain/types';
 
 export function readCardBill(
   cardBills: Record<string, number> | null | undefined,
