@@ -66,6 +66,32 @@ const monthRevenues = memoizeByRefs(
 export const selectMonthRevenues = (state: StoreState) =>
   monthRevenues(state.data.revenues, state.data.monthOverrides, state.viewMonth);
 
+const monthFixedExpenses = memoizeByRefs(
+  (
+    fixedExpenses: StoreState['data']['fixedExpenses'],
+    monthOverrides: StoreState['data']['monthOverrides'],
+    viewMonth: string
+  ) =>
+    buildMonthView(
+      { fixedExpenses, installments: [], revenues: [], monthOverrides },
+      parseMonthKey(viewMonth)
+    ).fixedExpenses
+);
+
+export const selectMonthFixedExpenses = (state: StoreState) =>
+  monthFixedExpenses(state.data.fixedExpenses, state.data.monthOverrides, state.viewMonth);
+
+const monthVariableExpenses = memoizeByRefs(
+  (variableExpenses: StoreState['data']['variableExpenses'], viewMonth: string) =>
+    buildMonthView(
+      { fixedExpenses: [], variableExpenses, installments: [], revenues: [], monthOverrides: [] },
+      parseMonthKey(viewMonth)
+    ).variableExpenses
+);
+
+export const selectMonthVariableExpenses = (state: StoreState) =>
+  monthVariableExpenses(state.data.variableExpenses, state.viewMonth);
+
 const monthInstallments = memoizeByRefs(
   (
     installments: StoreState['data']['installments'],

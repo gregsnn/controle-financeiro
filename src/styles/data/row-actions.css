@@ -36,6 +36,13 @@
   transition: opacity 0.15s ease;
 }
 
+.row-actions .edit,
+.row-actions .del {
+  /* Área de toque mínima de 44 px (acessibilidade). */
+  min-height: 44px;
+  min-width: 44px;
+}
+
 tr:hover .row-actions {
   opacity: 1;
 }
