@@ -34,7 +34,14 @@ export function ModalShell({
   useEffect(() => {
     if (!open) return undefined;
     const opener = document.activeElement as HTMLElement | null;
-    const first = boxRef.current?.querySelector<HTMLElement>(FOCUSABLE);
+    // Foco inicial: um alvo explícito, senão o primeiro controle que não seja destrutivo
+    // (evita que um Enter a mais confirme "Apagar tudo" ou "Substituir").
+    const box = boxRef.current;
+    const candidates = box ? Array.from(box.querySelectorAll<HTMLElement>(FOCUSABLE)) : [];
+    const first =
+      box?.querySelector<HTMLElement>('[data-autofocus]') ??
+      candidates.find((element) => !element.matches('[data-destructive], .btn-del')) ??
+      candidates[0];
     first?.focus();
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
