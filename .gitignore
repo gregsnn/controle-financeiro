@@ -11,3 +11,7 @@ CHANGELOG.md
 
 # Keep template file tracked
 !.env.example
+
+# Build artifacts
+*.tsbuildinfo
+docs/

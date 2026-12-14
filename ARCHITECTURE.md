@@ -470,8 +470,10 @@ Ressalvas atuais:
   especialmente apos a adicao de `tesseract.js`.
 - `*roadmap*` esta ignorado por `.gitignore`, entao documentos como
   `roadmap-deduplicacao.md` e `ROADMAP_PHASE5_ANALYSIS.md` nao sao rastreados.
-- `tsconfig.tsbuildinfo` aparece como arquivo rastreado/alteravel apos typecheck;
-  se virar ruido recorrente, decidir se deve ser removido do Git e ignorado.
+- `tsconfig.tsbuildinfo` nao e mais versionado (`*.tsbuildinfo` no `.gitignore`).
+- Deploy: unico caminho e o workflow `.github/workflows/deploy.yml`, que faz build
+  e publica `dist/` via `actions/deploy-pages` a cada push na `master`. Nao ha
+  mais pasta `docs/` versionada nem script `npm run deploy`.
 
 ---
 
