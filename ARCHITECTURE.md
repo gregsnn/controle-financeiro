@@ -27,67 +27,102 @@ O principio central da V1 e: **o mes e derivado, nao armazenado como fonte de ve
 src/
   App.tsx
   main.tsx
+  types.d.ts      # declaracao ambiente para imports `*.css`
   styles.css
   styles/
-    forms/
-    navigation/
-    sections/
-    shared/
-    theme/
-  features/
-    finance/
-      FinanceApp.tsx
-      capture/
-      components/
-      context/
-      domain/
-      hooks/
-      lib/
-      selectors/
-      ui/
+  app/            # shell da aplicacao
+  features/       # um modulo por funcionalidade
+    capture/
+    expenses/
+    revenues/
+    installments/
+    cards/
+    summary/
+  shared/         # codigo usado por mais de uma feature
+    domain/
+    selectors/
+    state/
+    crud/
+    ui/
+    hooks/
+    lib/
 ```
 
-### `features/finance`
+### Regras de modulo
 
-Toda a aplicacao financeira vive nessa feature. Evite espalhar regra de negocio
-fora dela.
+- Cada feature expoe sua API publica em `index.ts`; o shell (`app/`) importa
+  apenas desses barrels.
+- Uma feature nao importa outra feature. O que for usado por duas ou mais vai
+  para `shared/`.
+- `shared/` nunca importa de `features/` nem de `app/`.
+
+### `app/`
 
 ```text
-features/finance/
+app/
   FinanceApp.tsx                 # composicao principal da tela
-  performance.test.ts            # stress test transversal (varios modulos)
-  types.d.ts                     # declaracao ambiente para imports `*.css`
-  capture/                       # parser, detector, preview, executor, preferencias, sugestoes, OCR e metricas
-  components/                    # UI, rows, modais, sections e composicao visual
-  context/                       # provider, hidratacao e persistencia do estado
-  domain/                        # tipos, constantes, reducers puros, factories, migracoes
-  hooks/                         # orquestracao e facades para UI
-  lib/                           # infra e utilitarios
-  selectors/                     # dados derivados e calculos
-  ui/                            # constantes de UI
+  index.ts                       # FinanceApp, FinanceProvider, useFinance
+  components/                    # AppTabs, LoadingScreen, ErrorBoundary, ExportButton, ImportButton
+  hooks/useHashImport.ts         # import de backup via link
+```
+
+### `features/`
+
+```text
+features/
+  capture/
+    components/                  # QuickCaptureBar, CaptureReviewModal
+    engine/                      # parser, detector, preview, executor, preferencias, sugestoes, metricas
+      ocr/                       # cupom/DANFE, PDF textual, XML NF-e/NFC-e
+  expenses/
+    ExpensesSection.tsx          # composicao Fixas + Variaveis
+    fixed/                       # section, form, row, helpers, labels, hooks de despesas fixas
+    variable/                    # VariableExpensesSection
+  revenues/                      # section, form, row, helpers, labels, hooks de receitas
+  installments/                  # section, form, row, helpers, labels, hook de parcelamentos
+  cards/                         # CardBillsSection, EmptyBillsState, MonthNav, useCardDeleteReasons
+  summary/
+    SummaryDashboard.tsx, Summary.tsx, ChartEmpty.tsx, useSummaryMetrics.ts
+    charts/                      # chartLoader, chartSeries, chartTheme, configs, useCharts
+```
+
+### `shared/`
+
+```text
+shared/
+  domain/                        # tipos, constantes, reducers puros, factories, migracoes, overrides/
+  selectors/                     # dados derivados e calculos (+ performance.test.ts transversal)
+  state/                         # FinanceContext, hidratacao/persistencia e hooks de fachada
+  crud/                          # CrudSection, RowActions, useCrud*, createFormHelpers, createSectionLabels
+  ui/                            # inputs/, modals/, RuleSection, constantes de UI
+  hooks/                         # useCardList, useDebounce
+  lib/
+    format/                      # currency, moneyInput
+    persistence/                 # storage (Dexie), financeRepository, schema, exportData
+    i18n.tsx, ids.ts, utils.ts, bankColors.ts
 ```
 
 ---
 
 ## 3. Camadas e Responsabilidades
 
-### 3.1 Components
+### 3.1 Componentes
 
-`components/` deve conter renderizacao e eventos de interface. Nao coloque regra
+Componentes devem conter renderizacao e eventos de interface. Nao coloque regra
 de negocio duradoura em componentes.
 
 Principais grupos:
 
-- `app-shell/`: abas e tela de loading.
-- `inputs/`: `Input`.
-- `modals/`: `ModalShell`, `ConfirmModal`, `RuleModal`.
-- `sections/`: telas de receitas, despesas e cartoes.
-- `capture/`: `QuickCaptureBar` e `CaptureReviewModal`.
-- `sections/shared/`: abstracoes compartilhadas pelas sections.
-- `summary/`: dashboard/resumo e estados vazios de graficos.
-- `CardBillsSection.tsx`: painel de faturas por cartao usado dentro da aba Cartoes.
-- `MonthNav.tsx`: wrapper legado/testavel que combina navegacao mensal e `CardBillsSection`.
-- `RuleSection.tsx`: tabela generica ordenavel usada pelas sections.
+- `app/components/`: abas, tela de loading, `ErrorBoundary` e botoes de backup.
+- `shared/ui/inputs/`: `Input`.
+- `shared/ui/modals/`: `ModalShell`, `ConfirmModal`, `RuleModal`.
+- `shared/ui/RuleSection.tsx`: tabela generica ordenavel usada pelas sections.
+- `shared/crud/`: abstracoes compartilhadas pelas sections.
+- `features/*/`: uma pasta por section (receitas, despesas, parcelamentos, cartoes).
+- `features/capture/components/`: `QuickCaptureBar` e `CaptureReviewModal`.
+- `features/summary/`: dashboard/resumo e estados vazios de graficos.
+- `features/cards/CardBillsSection.tsx`: painel de faturas por cartao usado dentro da aba Cartoes.
+- `features/cards/MonthNav.tsx`: wrapper legado/testavel que combina navegacao mensal e `CardBillsSection`.
 
 ### 3.2 Sections
 
@@ -100,7 +135,7 @@ As sections especificas ainda preservam as diferencas de dominio:
 - `InstallmentsSection`: parcelamentos, cartao, pago/no pago, progresso e filtros
   de leitura dentro da aba Cartoes.
 
-O shell comum foi extraido para `sections/shared/CrudSection.tsx`, que cuida de:
+O shell comum foi extraido para `shared/crud/CrudSection.tsx`, que cuida de:
 
 - `RuleSection`;
 - abertura de modal de criacao/edicao;
@@ -120,10 +155,10 @@ ultimo cadastro no topo; filtros intencionais permitem ver `Perto de quitar`,
 
 ### 3.3 Capture
 
-`capture/` concentra a reducao de friccao de entrada de dados. Componentes React
+`features/capture/` concentra a reducao de friccao de entrada de dados. Componentes React
 nao devem implementar parsing ou regra de decisao diretamente.
 
-Arquivos principais:
+Arquivos principais (em `engine/`):
 
 - `types.ts`: contratos de `CaptureDraft`, intents, preview e contexto.
 - `parser.ts`: coordena parsers primitivos e aplica preferencias locais.
@@ -155,7 +190,7 @@ Regras:
 
 ### 3.4 Domain
 
-`domain/` deve ser puro e sem React.
+`shared/domain/` deve ser puro e sem React.
 
 Arquivos importantes:
 
@@ -169,7 +204,8 @@ Arquivos importantes:
 
 ### 3.5 Hooks
 
-`hooks/` faz a ponte entre UI, contexto e dominio.
+Hooks fazem a ponte entre UI, contexto e dominio. Os de estado ficam em
+`shared/state/`; os especificos de uma feature ficam na propria feature.
 
 Exemplos:
 
@@ -182,21 +218,22 @@ Exemplos:
 
 ### 3.6 Lib
 
-`lib/` contem utilitarios e infraestrutura:
+`shared/lib/` contem utilitarios e infraestrutura:
 
-- `storage.ts`: IndexedDB/Dexie.
-- `financeRepository.ts`: contrato de repositorio.
-- `schema.ts`: estado vazio e versao de schema.
-- `currency.ts` e `moneyInput.ts`: formatacao e mascara monetaria.
+- `persistence/storage.ts`: IndexedDB/Dexie.
+- `persistence/financeRepository.ts`: contrato de repositorio.
+- `persistence/schema.ts`: estado vazio e versao de schema.
+- `format/currency.ts` e `format/moneyInput.ts`: formatacao e mascara monetaria.
 - `utils.ts`: utilitarios de data/mes, `clone`, `resolvePaymentMethod`, `softDeleteItem`.
-- `exportData.ts`: import/export via arquivo/link.
-- `chartLoader.ts`, `chartSeries.ts`, `charts/`: suporte aos graficos.
-- `charts/chartTheme.ts`: tokens compartilhados para eixos, grades e textos de
-  Chart.js.
+- `persistence/exportData.ts`: import/export via arquivo/link.
+- `i18n.tsx`, `ids.ts`, `bankColors.ts`: idioma, geracao de IDs e cores de bancos.
+
+O suporte aos graficos (`chartLoader.ts`, `chartSeries.ts`, configs e
+`chartTheme.ts`, com tokens de Chart.js) fica em `features/summary/charts/`.
 
 ### 3.7 Selectors
 
-`selectors/` calcula dados derivados sem alterar estado:
+`shared/selectors/` calcula dados derivados sem alterar estado:
 
 - `buildMonth.ts`: constroi a visao mensal.
 - `summarySelectors.ts`: dados do resumo, cards e graficos.
@@ -429,12 +466,12 @@ Suite atual:
 
 - Vitest + Testing Library + jsdom.
 - Testes ficam ao lado do arquivo testado, com sufixo `.test.ts`/`.test.tsx`
-  (ex.: `selectors/buildMonth.ts` -> `selectors/buildMonth.test.ts`).
+  (ex.: `shared/selectors/buildMonth.ts` -> `shared/selectors/buildMonth.test.ts`).
 - Testes que cobrem varios arquivos de uma pasta ficam nessa pasta
-  (ex.: `capture/captureParsers.test.ts`); fixtures compartilhadas de captura
-  ficam em `capture/captureFixtures.ts`.
-- Stress tests: `selectors/buildMonth.performance.test.ts` e o transversal
-  `features/finance/performance.test.ts`.
+  (ex.: `features/capture/engine/captureParsers.test.ts`); fixtures compartilhadas
+  de captura ficam em `features/capture/engine/captureFixtures.ts`.
+- Stress tests: `shared/selectors/buildMonth.performance.test.ts` e o transversal
+  `shared/selectors/performance.test.ts`.
 - `vitest.config.ts` inclui `src/**/*.test.{ts,tsx}`.
 - Setup em `vitest.setup.ts`.
 
