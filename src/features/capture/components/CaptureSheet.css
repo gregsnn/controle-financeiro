@@ -20,7 +20,7 @@
   font: inherit;
   font-size: var(--t-20);
   font-weight: 500;
-  caret-color: var(--brand);
+  caret-color: var(--brand-text);
 }
 
 .capture-input input::placeholder {
@@ -38,7 +38,7 @@
 }
 
 .capture-input .capture-cam {
-  color: var(--brand);
+  color: var(--brand-text);
 }
 
 .capture-hint {

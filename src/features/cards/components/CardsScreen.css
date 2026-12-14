@@ -8,56 +8,162 @@
 
 .cards-grid {
   display: grid;
-  gap: var(--s-3);
+  gap: 10px;
   margin-top: var(--s-3);
 }
 
 @media (min-width: 1024px) {
   .cards-grid {
-    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 360px));
     align-items: start;
+    gap: var(--s-4);
   }
 }
 
 .ccard {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  padding: var(--s-4);
-}
-
-.ccard header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.ccard header h3 {
-  font-weight: 600;
-  font-size: var(--t-16);
-  flex: 1;
   min-width: 0;
 }
 
+.ccard-panel > summary {
+  list-style: none;
+}
+
+.ccard-panel > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Face do cartão: a cor do banco, tamanho fixo e texto sempre branco. */
+.cface {
+  position: relative;
+  overflow: hidden;
+  height: 124px;
+  box-sizing: border-box;
+  border-radius: 18px;
+  background: var(--face);
+  color: var(--on-face);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  cursor: pointer;
+}
+
+.cface.has-accent {
+  padding-left: 20px;
+}
+
+.cface.has-accent::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 6px;
+  background: var(--face-accent);
+}
+
+.cface-top,
+.cface-mid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.cface-mid {
+  align-items: baseline;
+}
+
+.cface h3 {
+  font-size: var(--t-16);
+  font-weight: 700;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cface-status {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: var(--r-full);
+  background: var(--chip-on-face);
+  color: var(--tag-ink);
+  font-size: var(--t-12);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cface-status.late {
+  color: var(--due-late-on-white);
+}
+
+.cface-status.soon {
+  color: var(--due-soon-on-white);
+}
+
+.cface-status.paid {
+  color: var(--ok-on-white);
+}
+
+.cface-label {
+  font-size: var(--t-13);
+}
+
+.cface-value {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.cface-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--t-12);
+}
+
+.cface-meter {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--on-face-track);
+  overflow: hidden;
+}
+
+.cface-meter i {
+  display: block;
+  height: 100%;
+  background: var(--on-face);
+}
+
+.cface-dates {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ccard-panel[open] > .cface {
+  border-radius: 18px 18px 0 0;
+}
+
+.ccard-body {
+  background: var(--surface);
+  border: 1px solid var(--divider);
+  border-top: 0;
+  border-radius: 0 0 18px 18px;
+  padding: var(--s-3) var(--s-4) var(--s-2);
+}
+
+.ccard-body .cap,
 .ccard .cap {
   font-size: var(--t-14);
   color: var(--ink-2);
-}
-
-.ccard .proj {
-  font-size: var(--t-28);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-  margin-top: var(--s-3);
-  font-variant-numeric: tabular-nums;
 }
 
 .ccard .meter {
   height: 8px;
   border-radius: 2px;
   background: var(--track);
-  margin: 10px 0 var(--s-2);
+  margin: 4px 0 var(--s-2);
   position: relative;
   overflow: hidden;
 }
@@ -66,6 +172,23 @@
   position: absolute;
   inset: 0 auto 0 0;
   background: var(--brand);
+}
+
+.ccard-next {
+  margin-bottom: var(--s-2);
+}
+
+.ccard > .closing-prompt {
+  background: var(--surface);
+  border: 1px solid var(--divider);
+  border-radius: 14px;
+  padding: var(--s-3);
+}
+
+.ccard-items-title {
+  font-size: var(--t-14);
+  font-weight: 600;
+  padding: var(--s-3) 0 var(--s-2);
 }
 
 .ccard-month {
@@ -124,16 +247,6 @@
 .ccard-more {
   margin-top: var(--s-2);
   border-top: 1px solid var(--divider);
-}
-
-.ccard-more summary {
-  min-height: var(--touch);
-  display: flex;
-  align-items: center;
-  font-size: var(--t-14);
-  font-weight: 600;
-  color: var(--brand);
-  cursor: pointer;
 }
 
 .ccard-items {

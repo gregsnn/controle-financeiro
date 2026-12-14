@@ -19,12 +19,55 @@ describe('CardsScreen', () => {
     });
 
     const nubank = screen.getByRole('article', { name: 'Nubank' });
-    expect(within(nubank).getByText('Lançado até agora')).toBeInTheDocument();
+    expect(within(nubank).getByText('Fatura aberta')).toBeInTheDocument();
     expect(within(nubank).getByText('R$ 377,90')).toBeInTheDocument();
+    expect(within(nubank).getByText('Fecha em 6 dias')).toBeInTheDocument();
+    expect(within(nubank).getByText('fecha dia 20 · vence dia 27')).toBeInTheDocument();
     expect(within(nubank).getByText('dia 20, em 6 dias')).toBeInTheDocument();
     expect(within(nubank).getByText('dia 27')).toBeInTheDocument();
     expect(within(nubank).getByText(/dia 24 de 30/)).toBeInTheDocument();
     expect(within(nubank).queryByText(/mesmo ritmo/)).not.toBeInTheDocument();
+  });
+
+  it('fatura informada acima do lançado: a face mostra o informado e a barra do lançado', async () => {
+    await renderWithStore(<CardsScreen />, {
+      now: TODAY,
+      data: {
+        cards: [card()],
+        variableExpenses: [variable()],
+        monthOverrides: [
+          {
+            id: 'ov',
+            type: 'cardBillAmount',
+            itemId: 'card_nu',
+            monthKey: '2026-12',
+            amount: 1000,
+          },
+        ],
+      },
+    });
+    const nubank = screen.getByRole('article', { name: 'Nubank' });
+    expect(within(nubank).getByText('Fatura informada')).toBeInTheDocument();
+    expect(within(nubank).getByText('R$ 1.000,00')).toBeInTheDocument();
+    expect(
+      within(nubank).getByRole('img', { name: /Lançado R\$\s.* de R\$\s1\.000,00 informados/ })
+    ).toBeInTheDocument();
+  });
+
+  it('ordena da fatura mais urgente para a menos', async () => {
+    await renderWithStore(<CardsScreen />, {
+      now: TODAY,
+      data: {
+        cards: [
+          card({ id: 'card_a', name: 'Santander', closingDay: 25, dueDay: 5 }),
+          card({ id: 'card_b', name: 'Itaú', closingDay: 15, dueDay: 22 }),
+        ],
+      },
+    });
+    const names = screen
+      .getAllByRole('article')
+      .map((item) => item.getAttribute('aria-labelledby'));
+    expect(names).toEqual(['card-card_b', 'card-card_a']);
   });
 
   it('sem fechamento: pede o dia e grava no cartão', async () => {

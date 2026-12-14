@@ -112,6 +112,13 @@ svg.i {
   color: var(--on-brand);
 }
 
+.btn-soft {
+  border: 0;
+  border-radius: var(--r-full);
+  color: var(--brand-soft-ink);
+  background: var(--brand-soft);
+}
+
 .btn-ghost {
   border: 1px solid var(--line-strong);
   color: var(--ink);
@@ -119,7 +126,7 @@ svg.i {
 }
 
 .btn-text {
-  color: var(--brand);
+  color: var(--brand-text);
   padding: 0 var(--s-2);
 }
 
@@ -238,7 +245,7 @@ svg.i {
 .sec .more {
   font-size: var(--t-14);
   font-weight: 600;
-  color: var(--brand);
+  color: var(--brand-text);
   text-decoration: none;
   min-height: var(--touch);
   display: inline-flex;
@@ -360,7 +367,7 @@ svg.i {
   min-height: 52px;
   padding: 0 var(--s-4);
   border-top: 1px solid var(--divider);
-  color: var(--brand);
+  color: var(--brand-text);
   font-size: var(--t-14);
   font-weight: 600;
 }

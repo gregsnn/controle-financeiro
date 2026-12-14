@@ -9,6 +9,7 @@ import {
 import { useFinanceActions, useFinanceSelector } from '../../../shared/state/hooks';
 import {
   selectCardProjections,
+  type CardProjection,
   selectCards,
   selectFixedExpenses,
   selectInstallments,
@@ -31,6 +32,9 @@ import { Icon } from '../../../shared/ui/icons/Icon';
 import { ConfirmModal } from '../../../shared/ui/modals';
 import { useCardDeleteReasons } from '../hooks/useCardDeleteReasons';
 import { t } from '../i18n';
+import { faceModel } from './cardFaceModel';
+import { formatBRL } from '../../../shared/lib/format/currency';
+import { formatMonthName } from '../../../shared/lib/format/intl';
 import { CardBillCard } from './CardBillCard';
 import { CardFormFields } from './CardFormFields';
 import {
@@ -148,14 +152,42 @@ export function CardsScreen() {
     if (previous) saveCard(previous, { ...previous, closingDay });
   };
 
+  const paidOf = (projection: CardProjection) =>
+    isCardBillPaid(monthOverrides, projection.card.id, projection.cycle);
+  const closedPaidOf = (projection: CardProjection) =>
+    projection.closed
+      ? isCardBillPaid(monthOverrides, projection.card.id, projection.closed.cycle)
+      : false;
+  // A mais urgente primeiro (vencida, depois a que vence antes); empate mantém a ordem do usuário.
+  const ordered = projections
+    .map((projection, index) => ({
+      projection,
+      index,
+      model: faceModel({
+        cycle: projection.cycle,
+        bill: projection.bill,
+        closed: projection.closed,
+        paid: paidOf(projection),
+        closedPaid: closedPaidOf(projection),
+        today,
+        viewMonth: monthKey,
+      }),
+    }))
+    .sort((a, b) => a.model.sortDate.localeCompare(b.model.sortDate) || a.index - b.index);
+  const total = ordered.reduce((sum, item) => sum + Math.round(item.model.value * 100), 0) / 100;
+
   return (
     <div className="cards-screen">
       <div className="pagehead">
         <div>
           <h2>{t('screen.title')}</h2>
-          <p>{t('screen.subtitle')}</p>
+          <p>
+            {ordered.length > 0
+              ? t('screen.subtitle', { month: formatMonthName(monthKey), total: formatBRL(total) })
+              : t('screen.subtitleEmpty')}
+          </p>
         </div>
-        <button type="button" className="btn btn-ghost" onClick={openCreate}>
+        <button type="button" className="btn btn-soft" onClick={openCreate}>
           <Icon name="plus" />
           {t('screen.add')}
         </button>
@@ -171,19 +203,15 @@ export function CardsScreen() {
         </div>
       ) : (
         <div className="cards-grid">
-          {projections.map((projection) => (
+          {ordered.map(({ projection }) => (
             <CardBillCard
               // Um ciclo novo remonta o card: o campo do valor não carrega o de outro mês.
               key={`${projection.card.id}-${cycleBillMonth(projection.cycle)}`}
               projection={projection}
               today={today}
               viewMonth={monthKey}
-              paid={isCardBillPaid(monthOverrides, projection.card.id, projection.cycle)}
-              closedPaid={
-                projection.closed
-                  ? isCardBillPaid(monthOverrides, projection.card.id, projection.closed.cycle)
-                  : false
-              }
+              paid={paidOf(projection)}
+              closedPaid={closedPaidOf(projection)}
               deleteReason={deleteReasons[projection.card.id]}
               onTogglePaid={(paid) =>
                 setCardBillPaidForCycle(projection.card.id, projection.cycle, paid)

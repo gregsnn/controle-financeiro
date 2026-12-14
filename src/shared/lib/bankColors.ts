@@ -170,29 +170,92 @@ export const BANK_COLORS: Record<string, string> = {
   dinersclub: '#0066B2',
 };
 
+const stripAccents = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const normalize = (value: string) => stripAccents(value.trim().toLowerCase());
+
+/** Nomes de banco do mais longo ao mais curto ("banco inter" antes de "inter"), sem acento. */
+const BANK_KEYS = Object.entries(BANK_COLORS)
+  .map(([name, color]) => [normalize(name), color] as const)
+  .sort((a, b) => b[0].length - a[0].length);
+
+const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 /**
- * Detects bank color based on card name
- * @param cardName The name of the card (e.g., "Nubank", "Santander")
- * @returns The hex color code if found, otherwise undefined
+ * Detecta a cor do banco pelo nome do cartão. Ignora acentos ("Itaú" = "itau") e só
+ * aceita o banco como palavra inteira: "Internacional" não vira Inter e "Ourocard" não
+ * vira ING.
  */
 export function detectBankColor(cardName: string): string | undefined {
   if (!cardName) return undefined;
-
-  const normalizedName = cardName.trim().toLowerCase();
-
-  // Direct match
-  if (BANK_COLORS[normalizedName]) {
-    return BANK_COLORS[normalizedName];
+  const name = normalize(cardName);
+  for (const [bank, color] of BANK_KEYS) {
+    if (name === bank) return color;
   }
-
-  // Partial match (check if the card name contains a known bank name)
-  for (const [bankName, color] of Object.entries(BANK_COLORS)) {
-    if (normalizedName.includes(bankName)) {
-      return color;
-    }
+  for (const [bank, color] of BANK_KEYS) {
+    if (new RegExp(`(^|[^a-z0-9])${escapeRegExp(bank)}($|[^a-z0-9])`).test(name)) return color;
   }
-
   return undefined;
+}
+
+/** Cor da marca quando o banco não é reconhecido. */
+export const FALLBACK_FACE = '#5B3FD6';
+
+/** Bancos cuja face usa outra cor da própria marca (o laranja do Itaú com texto branco não passa). */
+const FACE_OVERRIDES: Record<string, { face: string; accent: string | null }> = {
+  santander: { face: '#CC0000', accent: null },
+  inter: { face: '#B85600', accent: '#FF7A00' },
+  'banco inter': { face: '#B85600', accent: '#FF7A00' },
+  itau: { face: '#12306B', accent: '#EC7000' },
+  'itau unibanco': { face: '#12306B', accent: '#EC7000' },
+  'banco itau': { face: '#12306B', accent: '#EC7000' },
+};
+
+function hexToRgb(hex: string): [number, number, number] | null {
+  const match = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!match) return null;
+  const value = parseInt(match[1], 16);
+  return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+}
+
+const toHex = (rgb: [number, number, number]) =>
+  `#${rgb.map((part) => Math.round(part).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+
+function luminance([r, g, b]: [number, number, number]): number {
+  const channel = (value: number) => {
+    const c = value / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+}
+
+/** Contraste do texto branco sobre a cor. */
+export const whiteContrast = (rgb: [number, number, number]) => 1.05 / (luminance(rgb) + 0.05);
+
+export interface CardFace {
+  /** Fundo da face: a cor do banco, escurecida até o texto branco passar de 4,5:1. */
+  face: string;
+  /** A cor original, numa faixa lateral, quando o escurecimento a deixou irreconhecível. */
+  accent: string | null;
+}
+
+/**
+ * Face do cartão na cor do banco, sempre com texto branco: escurece a cor até 4,6:1
+ * (nada de texto preto sobre laranja). Cores muito claras ganham a original numa faixa.
+ */
+export function cardFace(color: string | undefined, cardName = ''): CardFace {
+  const name = normalize(cardName);
+  const override = Object.entries(FACE_OVERRIDES).find(
+    ([bank]) => name === bank || new RegExp(`(^|[^a-z0-9])${escapeRegExp(bank)}($|[^a-z0-9])`).test(name)
+  );
+  if (override) return { ...override[1] };
+  const rgb = hexToRgb(color ?? '') ?? (hexToRgb(FALLBACK_FACE) as [number, number, number]);
+  let current: [number, number, number] = [...rgb];
+  let steps = 0;
+  while (whiteContrast(current) < 4.6 && steps < 40) {
+    current = [current[0] * 0.95, current[1] * 0.95, current[2] * 0.95];
+    steps += 1;
+  }
+  return { face: toHex(current), accent: whiteContrast(rgb) < 3 ? toHex(rgb) : null };
 }
 
 /**
