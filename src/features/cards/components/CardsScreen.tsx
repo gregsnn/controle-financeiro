@@ -32,7 +32,7 @@ import { Icon } from '../../../shared/ui/icons/Icon';
 import { ConfirmModal } from '../../../shared/ui/modals';
 import { useCardDeleteReasons } from '../hooks/useCardDeleteReasons';
 import { t } from '../i18n';
-import { faceModel } from './cardFaceModel';
+import { faceModel } from '../../../shared/ui/cardFace/faceModel';
 import { formatBRL } from '../../../shared/lib/format/currency';
 import { formatMonthName } from '../../../shared/lib/format/intl';
 import { CardBillCard } from './CardBillCard';

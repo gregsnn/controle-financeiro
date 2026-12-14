@@ -392,28 +392,43 @@
   margin-top: var(--s-1);
 }
 
-.deskbar {
+.side-top {
   display: flex;
   align-items: center;
-  gap: var(--s-4);
-  padding: var(--s-4) var(--s-5);
+  justify-content: space-between;
+  gap: var(--s-1);
+  padding-bottom: var(--s-3);
 }
 
-.deskbar .capture {
-  margin: 0;
-  width: 520px;
-  max-width: 50%;
-  flex: none;
+.side-top .wordmark {
+  padding: 0 var(--s-1);
+  min-width: 0;
 }
 
-.deskbar-space {
-  flex: 1;
+.side-actions {
+  display: flex;
+  align-items: center;
+}
+
+.side .capture {
+  margin: 0 0 var(--s-3);
+  height: 46px;
+  border-radius: 12px;
+}
+
+.side .capture .ph .ex {
+  display: none;
+}
+
+/* No menu lateral a câmera fica dentro do sheet (botão da câmera ao lado do campo). */
+.side .capture .cam {
+  display: none;
 }
 
 .is-desktop .content {
   max-width: none;
   margin: 0;
-  padding: 0 var(--s-5) var(--s-6);
+  padding: var(--s-5) var(--s-5) var(--s-6);
 }
 
 /* O menu lateral é sticky (100vh); o fundo do shell continua a coluna ao rolar. */

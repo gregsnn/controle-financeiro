@@ -6,12 +6,12 @@ import {
 } from '../../../shared/lib/format/moneyInput';
 import { formatBRL } from '../../../shared/lib/format/currency';
 import { formatDayMonth, formatMonthName } from '../../../shared/lib/format/intl';
-import { cardFace } from '../../../shared/lib/bankColors';
 import { normalizeCardName } from '../../../shared/lib/i18n';
 import type { CardProjection } from '../../../shared/state/selectors';
 import { PaidStatus } from '../../../shared/ui/crud/PaidStatus';
 import { t } from '../i18n';
-import { faceModel, dayDiff } from './cardFaceModel';
+import { CardFaceContent, faceStyle, hasAccent } from '../../../shared/ui/cardFace/CardFaceView';
+import { dayDiff, faceModel } from '../../../shared/ui/cardFace/faceModel';
 import { ClosingDayPrompt } from './ClosingDayPrompt';
 
 interface CardBillCardProps {
@@ -71,46 +71,12 @@ export function CardBillCard({
   const missing = bill.manual !== null ? bill.manual - bill.launched : 0;
   const headingId = `card-${card.id}`;
   const model = faceModel({ cycle, bill, closed, paid, closedPaid, today, viewMonth });
-  const face = cardFace(card.color, card.name);
-  const faceStyle = {
-    '--face': face.face,
-    ...(face.accent ? { '--face-accent': face.accent } : {}),
-  } as React.CSSProperties;
 
   return (
-    <article className="ccard" aria-labelledby={headingId} style={faceStyle}>
+    <article className="ccard" aria-labelledby={headingId} style={faceStyle(card.color, card.name)}>
       <details className="ccard-panel">
-        <summary className={`cface${face.accent ? ' has-accent' : ''}`}>
-          <span className="cface-top">
-            <h3 id={headingId}>{name}</h3>
-            <span className={`cface-status ${model.tone}`}>{model.status}</span>
-          </span>
-          <span className="cface-mid">
-            <span className="cface-label">{model.label}</span>
-            <span className="cface-value num">{formatBRL(model.value)}</span>
-          </span>
-          {model.launchedShare !== null ? (
-            <span className="cface-foot">
-              <span
-                className="cface-meter"
-                role="img"
-                aria-label={t('face.launchedMeter', {
-                  launched: formatBRL(model.bill.launched),
-                  informed: formatBRL(model.value),
-                })}
-              >
-                <i style={{ width: `${Math.max(2, model.launchedShare * 100)}%` }}></i>
-              </span>
-              <span className="cface-dates num">
-                {t('face.launchedHere', { amount: formatBRL(model.bill.launched) })}
-                {model.dates ? ` · ${model.dates}` : ''}
-              </span>
-            </span>
-          ) : (
-            <span className="cface-foot">
-              <span className="cface-dates">{model.dates}</span>
-            </span>
-          )}
+        <summary className={`cface${hasAccent(card.color, card.name) ? ' has-accent' : ''}`}>
+          <CardFaceContent name={name} headingId={headingId} model={model} />
         </summary>
 
         <div className="ccard-body">

@@ -1,9 +1,13 @@
+import { formatWeekdayDate } from '../../../shared/lib/format/intl';
 import { useFinanceSelector } from '../../../shared/state/hooks';
 import {
+  selectToday,
   selectViewMonth,
+  selectViewMonthBillGaps,
   selectViewMonthDailySpend,
   selectViewMonthMargin,
 } from '../../../shared/state/selectors';
+import { t } from '../i18n';
 import { BillsPreview } from './BillsPreview';
 import { CategoryBreakdown } from './CategoryBreakdown';
 import { MonthMap } from './MonthMap';
@@ -23,24 +27,35 @@ export function TodayScreen({ onAddRevenue, onOpenCards, onOpenCommitments }: To
   const margin = useFinanceSelector(selectViewMonthMargin);
   const monthKey = useFinanceSelector(selectViewMonth);
   const daily = useFinanceSelector(selectViewMonthDailySpend);
+  const gaps = useFinanceSelector(selectViewMonthBillGaps);
+  const today = useFinanceSelector(selectToday);
   const showMap = margin.tense !== 'future' && margin.perDayPlan !== null;
+  // Onde o mês fecha mantido o ritmo dos gastos até hoje (só no mês corrente).
+  const projection =
+    margin.tense === 'current' && margin.d > 0
+      ? margin.S - (margin.Vtoday / margin.d) * (margin.dr - 1)
+      : null;
 
   return (
     <div className="today">
+      <h2 className="today-title">
+        {t('screen.titleDate', { date: formatWeekdayDate(today).toLowerCase() })}
+      </h2>
       <div className="today-main">
         <PaceHero
           margin={margin}
           monthKey={monthKey}
+          gaps={gaps}
           onAddRevenue={onAddRevenue}
           onOpenCommitments={onOpenCommitments}
         />
         {showMap && margin.perDayPlan !== null ? (
-          <MonthMap daily={daily} plan={margin.perDayPlan} day={margin.d} />
+          <MonthMap daily={daily} plan={margin.perDayPlan} day={margin.d} projection={projection} />
         ) : null}
-        <OpenAccount margin={margin} />
       </div>
       <div className="today-side">
         <BillsPreview onOpenCards={onOpenCards} />
+        <OpenAccount margin={margin} gaps={gaps} />
         <UpcomingList margin={margin} onOpenCommitments={onOpenCommitments} />
         <CategoryBreakdown />
       </div>

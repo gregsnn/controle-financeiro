@@ -1,6 +1,6 @@
-import { getDateFormat } from '../../../shared/lib/format/intl';
-import type { OpenCycle, ProjectedCardBill } from '../../../shared/selectors/cardCycle';
-import { t } from '../i18n';
+import { getDateFormat } from '../../lib/format/intl';
+import type { OpenCycle, ProjectedCardBill } from '../../selectors/cardCycle';
+import { t } from './i18n';
 
 export const dayDiff = (from: string, to: string) => {
   const [y1, m1, d1] = from.split('-').map(Number);

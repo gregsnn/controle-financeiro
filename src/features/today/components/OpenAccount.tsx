@@ -1,68 +1,116 @@
 import { formatBRL } from '../../../shared/lib/format/currency';
+import { normalizeCardName } from '../../../shared/lib/i18n';
+import type { CardBillGap } from '../../../shared/selectors/cardCycle';
 import type { MonthMargin } from '../../../shared/selectors/monthMargin';
 import { t } from '../i18n';
 
-/** Conta aberta: Receitas − Fixas − Parcelas − Variáveis = Sobra. */
-export function OpenAccount({ margin }: { margin: MonthMargin }) {
+interface Row {
+  key: string;
+  label: string;
+  value: number;
+  sign: '' | '−';
+  tone?: 'in' | 'over';
+  swatch?: string;
+  note?: string;
+}
+
+/**
+ * Conta do mês: receitas menos fixas, parcelas, gastos e a fatura além do lançado, com
+ * uma barra empilhada colorida (cada parte com a cor da sua linha) e a sobra.
+ */
+export function OpenAccount({
+  margin,
+  gaps = [],
+}: {
+  margin: MonthMargin;
+  gaps?: readonly CardBillGap[];
+}) {
   const noRevenue = margin.reason === 'noRevenue';
-  const variablesLabel =
-    // "até hoje" só quando não há gasto com data adiante somado na linha.
-    margin.tense === 'current' && margin.V === margin.Vtoday
-      ? t('calc.variables')
-      : t('calc.variablesMonth');
   const over = margin.S < 0;
+  const rows: Row[] = [
+    { key: 'r', label: t('calc.revenues'), value: margin.R, sign: '', tone: 'in', swatch: 'in' },
+    { key: 'f', label: t('calc.fixedLong'), value: margin.F, sign: '−', swatch: 'fixed' },
+    { key: 'p', label: t('calc.installments'), value: margin.P, sign: '−', swatch: 'inst' },
+    { key: 'v', label: t('calc.variablesSpent'), value: margin.V, sign: '−', swatch: 'var' },
+  ];
+  if (margin.G > 0) {
+    rows.push({
+      key: 'g',
+      label: t('calc.gap'),
+      value: margin.G,
+      sign: '−',
+      tone: 'over',
+      swatch: 'gap',
+      note: gaps
+        .map((gap) =>
+          t('calc.gapNote', {
+            name: normalizeCardName(gap.name),
+            informed: formatBRL(gap.informed),
+            launched: formatBRL(gap.launched),
+          })
+        )
+        .join('; '),
+    });
+  }
+  const spent = margin.F + margin.P + margin.V + margin.G;
+  const whole = Math.max(margin.R, spent) || 1;
+  const pct = (value: number) => `${(Math.max(0, value) / whole) * 100}%`;
 
   return (
-    <section aria-labelledby="calc-title">
-      <div className="sec">
-        <h3 id="calc-title">{noRevenue ? t('calc.titleKnown') : t('calc.title')}</h3>
-      </div>
-      <div className="list calc">
-        <div>
-          <span>
-            <span className="op"></span>
-            {t('calc.revenues')}
-          </span>
-          {noRevenue ? (
-            <span className="muted">{t('calc.revenuesMissing')}</span>
+    <section className="account" aria-labelledby="calc-title">
+      <h3 id="calc-title">{noRevenue ? t('calc.titleKnown') : t('calc.account')}</h3>
+      {noRevenue ? null : (
+        <div
+          className="account-stack"
+          role="img"
+          aria-label={t('calc.stackLabel', {
+            revenues: formatBRL(margin.R),
+            fixed: formatBRL(margin.F),
+            installments: formatBRL(margin.P),
+            variables: formatBRL(margin.V),
+            gap: margin.G > 0 ? t('calc.stackGap', { gap: formatBRL(margin.G) }) : '',
+            leftover: `${over ? '−' : ''}${formatBRL(Math.abs(margin.S))}`,
+          })}
+        >
+          <span className="fixed" style={{ width: pct(margin.F) }} />
+          <span className="inst" style={{ width: pct(margin.P) }} />
+          <span className="var" style={{ width: pct(margin.V) }} />
+          {margin.G > 0 ? <span className="gap" style={{ width: pct(margin.G) }} /> : null}
+          {over ? (
+            <span className="short" style={{ width: pct(spent - margin.R) }} />
           ) : (
-            <span>{formatBRL(margin.R)}</span>
+            <span className="left" style={{ width: pct(margin.S) }} />
           )}
         </div>
-        <div>
-          <span>
-            <span className="op">−</span>
-            {t('calc.fixed')}
-          </span>
-          <span>{formatBRL(margin.F)}</span>
-        </div>
-        <div>
-          <span>
-            <span className="op">−</span>
-            {t('calc.installments')}
-          </span>
-          <span>{formatBRL(margin.P)}</span>
-        </div>
-        <div>
-          <span>
-            <span className="op">−</span>
-            {variablesLabel}
-          </span>
-          <span>{formatBRL(margin.V)}</span>
-        </div>
+      )}
+      <ul className="account-rows">
+        {rows.map((row) => (
+          <li key={row.key} className={row.tone ?? ''}>
+            <span className={`sw ${row.swatch}`} aria-hidden="true" />
+            <span className="account-label">
+              {row.label}
+              {row.note ? <span className="account-note">{row.note}</span> : null}
+            </span>
+            {row.key === 'r' && noRevenue ? (
+              <span className="muted">{t('calc.revenuesMissing')}</span>
+            ) : (
+              <span className="num">
+                {row.sign ? `${row.sign} ` : ''}
+                {formatBRL(row.value)}
+              </span>
+            )}
+          </li>
+        ))}
         {noRevenue ? null : (
-          <div className="sum">
-            <span>
-              <span className="op">=</span>
-              {over ? t('calc.over') : t('calc.leftover')}
-            </span>
-            <span>
+          <li className={`sum${over ? ' over' : ''}`}>
+            <span className="account-label">{t('calc.leftover')}</span>
+            <span className="num">
               {over ? '− ' : ''}
-              {formatBRL(margin.S)}
+              {formatBRL(Math.abs(margin.S))}
             </span>
-          </div>
+          </li>
         )}
-      </div>
+      </ul>
     </section>
   );
 }

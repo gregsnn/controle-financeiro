@@ -1,5 +1,6 @@
 export const todayPtBR = {
   'screen.title': 'Hoje',
+  'screen.titleDate': 'Hoje, {date}',
   'hero.leftoverLabel': 'Sobra até o fim do mês',
   'hero.overLabel': 'Passou do que era livre',
   'hero.todayLabel': 'Ainda pode gastar hoje',
@@ -75,4 +76,27 @@ export const todayPtBR = {
   'chart.pending': 'Pendente (rastreado)',
   'chart.basis': 'Baseado em despesas fixas e parcelas.',
   'chart.installmentMonth': 'Parcela deste mês',
+  'hero.daysAhead': '{days} dias pela frente',
+  'hero.dayAhead': '1 dia pela frente',
+  'hero.gapOne':
+    'A fatura do {names} veio <b>{gap}</b> acima do que está lançado aqui. Isso já conta como gasto.',
+  'hero.gapMany':
+    'As faturas de {names} vieram <b>{gap}</b> acima do que está lançado aqui. Isso já conta como gasto.',
+  'hero.cutPerDay': 'Para fechar no zero, corte <b>{perDay} por dia</b> do que vier até {date}.',
+  'map.projection': 'nesse ritmo fecha em {amount}',
+  'map.inPlan': 'no plano',
+  'map.near': 'perto',
+  'map.overLegend': 'acima',
+  'map.planLegend': 'plano {plan}',
+  'map.labelColors':
+    'Gasto por dia até hoje: {ok} no plano, {near} perto e {over} acima do plano de {plan}.',
+  'bills.thisMonth': 'Faturas deste mês',
+  'calc.account': 'Conta do mês',
+  'calc.fixedLong': 'Contas fixas',
+  'calc.variablesSpent': 'Gastos do mês',
+  'calc.gap': 'Fatura além do lançado',
+  'calc.gapNote': '{name}: informada {informed}, lançado {launched}',
+  'calc.stackLabel':
+    'Receitas {revenues}: fixas {fixed}, parcelas {installments}, gastos {variables}{gap} e sobra {leftover}.',
+  'calc.stackGap': ', fatura além do lançado {gap}',
 } as const;
