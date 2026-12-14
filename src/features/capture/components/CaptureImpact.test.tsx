@@ -23,6 +23,9 @@ const before: MonthMargin = {
   E: 2481.25,
   r: 0.88,
   perDayPlan: 177.23,
+  Vday: 0,
+  cota: 183.89,
+  leftToday: 183.89,
 };
 
 const renderImpact = (after: Partial<MonthMargin>, props: Record<string, unknown> = {}) => {

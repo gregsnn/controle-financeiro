@@ -23,6 +23,9 @@ const base: MonthMargin = {
   E: 2481.25,
   r: 0.88,
   perDayPlan: 177.23,
+  Vday: 61.4,
+  cota: 187.3,
+  leftToday: 125.9,
 };
 
 const renderHero = (margin: Partial<MonthMargin>, handlers = {}) =>
@@ -37,39 +40,49 @@ const renderHero = (margin: Partial<MonthMargin>, handlers = {}) =>
   );
 
 describe('PaceHero', () => {
-  it('no ritmo: chip com ícone e texto, sobra, R$ por dia e régua com leitura', () => {
+  it('no ritmo: chip, quanto ainda cabe hoje, cota do dia e cota que subiu', () => {
     const { container } = renderHero({});
     expect(screen.getByText('No ritmo').querySelector('svg')).not.toBeNull();
-    expect(screen.getByText('Sobra até o fim do mês')).toBeInTheDocument();
-    expect(screen.getByText('R$ 3.310,00', { selector: '.amount .sr-only' })).toBeInTheDocument();
-    expect(screen.getByText(/Você pode gastar/)).toHaveTextContent(
-      'Você pode gastar R$ 183,89 por dia até o dia 31.'
+    expect(screen.getByText('R$ 297,05 abaixo do esperado')).toBeInTheDocument();
+    expect(screen.getByText('Ainda pode gastar hoje')).toBeInTheDocument();
+    expect(screen.getByText('R$ 125,90', { selector: '.amount .sr-only' })).toBeInTheDocument();
+    expect(container.querySelector('.say')).toHaveTextContent(
+      'Cota de hoje R$ 187,30 · você já gastou R$ 61,40.'
     );
-    expect(container.querySelector('.hero.ok')).not.toBeNull();
-    expect(screen.getByRole('img', { name: /Gasto de R\$\s2\.184,20/ })).toBeInTheDocument();
-    expect(screen.getByText(/O esperado até hoje era/)).toHaveTextContent(
-      'Gastou R$ 2.184,20. O esperado até hoje era R$ 2.481,25: R$ 297,05 abaixo.'
+    expect(container.querySelector('.hero-foot')).toHaveTextContent(
+      'Sua cota subiu de R$ 177,23 para R$ 187,30 por dia porque você gastou menos.'
     );
+    expect(container.querySelector('.hero.cota.ok')).not.toBeNull();
   });
 
-  it('apertando: mostra o plano original por dia', () => {
+  it('apertando: quanto passou do esperado e a cota que caiu', () => {
     const { container } = renderHero({
       status: 'warn',
       V: 3974.2,
       Vtoday: 3974.2,
       S: 1520,
-      Q: 126.67,
       E: 3544.65,
       d: 20,
       dr: 12,
+      Vday: 0,
+      cota: 126.67,
+      leftToday: 126.67,
     });
     expect(screen.getByText('Apertando').querySelector('svg')).not.toBeNull();
-    expect(screen.getByText('O plano era R$ 177,23 por dia.')).toBeInTheDocument();
-    expect(screen.getByText(/acima/)).toBeInTheDocument();
+    expect(screen.getByText('R$ 429,55 acima do esperado')).toBeInTheDocument();
+    expect(container.querySelector('.hero-foot')).toHaveTextContent(
+      'Sua cota caiu de R$ 177,23 para R$ 126,67 por dia. Mais um dia acima e ela cai de novo.'
+    );
     expect(container.querySelector('.hero.warn')).not.toBeNull();
   });
 
-  it('estourou: quanto passou e a ação "gaste só com o essencial"', () => {
+  it('hoje passou da cota: mostra quanto passou, sem sinal escondido no número', () => {
+    renderHero({ Vday: 250, cota: 187.3, leftToday: -62.7 });
+    expect(screen.getByText('Hoje passou da cota')).toBeInTheDocument();
+    expect(screen.getByText('R$ 62,70', { selector: '.amount .sr-only' })).toBeInTheDocument();
+  });
+
+  it('estourou: quanto passou do livre e a ação "só o essencial"', () => {
     const { container } = renderHero({
       status: 'over',
       V: 5806.7,
@@ -79,14 +92,16 @@ describe('PaceHero', () => {
       E: 4785.27,
       d: 27,
       dr: 5,
+      cota: 0,
+      leftToday: -61.4,
     });
     expect(screen.getByText('Estourou').querySelector('svg')).not.toBeNull();
-    expect(screen.getByText('Passou do que podia')).toBeInTheDocument();
-    expect(screen.getByText(/Você passou/)).toHaveTextContent(
-      'Você passou R$ 312,50 do que podia. Gaste só com o essencial.'
+    expect(screen.getByText('Passou do que era livre')).toBeInTheDocument();
+    expect(container.querySelector('.say')).toHaveTextContent(
+      'Você gastou R$ 5.806,70 de R$ 5.494,20 livres.'
     );
     expect(screen.getByText('Faltam 4 dias para o mês virar.')).toBeInTheDocument();
-    expect(screen.getByText(/O Livre do mês era/)).toBeInTheDocument();
+    expect(container.querySelector('.hero-foot')).toHaveTextContent(/só o essencial/);
     expect(container.querySelector('.hero.over')).not.toBeNull();
   });
 
@@ -102,15 +117,6 @@ describe('PaceHero', () => {
     expect(container.querySelector('.hero.ok, .hero.warn, .hero.over')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar receita' }));
     expect(onAddRevenue).toHaveBeenCalled();
-  });
-
-  it('estourou pelo ritmo com sobra: mantém o R$/dia e avisa quanto passou do esperado', () => {
-    renderHero({ status: 'over', V: 3200, Vtoday: 3200, E: 2481.25, S: 2294.2, Q: 127.46 });
-    expect(screen.getByText('Estourou')).toBeInTheDocument();
-    expect(screen.getByText('Sobra até o fim do mês')).toBeInTheDocument();
-    expect(
-      screen.getByText('Você está R$ 718,75 acima do esperado para hoje. Gaste só com o essencial.')
-    ).toBeInTheDocument();
   });
 
   it('fixas e parcelas acima das receitas: vermelho sem ritmo', () => {
@@ -150,6 +156,6 @@ describe('PaceHero', () => {
   it('o valor herói não usa aria-label em <p> (4.1.2)', () => {
     const { container } = renderHero({});
     expect(container.querySelector('p.amount')).not.toHaveAttribute('aria-label');
-    expect(container.querySelector('p.amount')).toHaveTextContent('R$ 3.310,00');
+    expect(container.querySelector('p.amount')).toHaveTextContent('R$ 125,90');
   });
 });

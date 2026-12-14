@@ -6,18 +6,128 @@
 }
 
 .hero.ok {
-  background: var(--ok-bg);
+  --hero-ink: var(--hero-ok-ink);
+  --hero-veil: var(--hero-veil-light);
+  --hero-fill: var(--hero-ok-fill);
+  background: var(--hero-ok-bg);
   border-color: transparent;
 }
 
 .hero.warn {
-  background: var(--warn-bg);
+  --hero-ink: var(--hero-warn-ink);
+  --hero-veil: var(--hero-veil-dark);
+  --hero-fill: var(--hero-warn-fill);
+  background: var(--hero-warn-bg);
   border-color: transparent;
 }
 
 .hero.over {
-  background: var(--over-bg);
+  --hero-ink: var(--hero-over-ink);
+  --hero-veil: var(--hero-veil-light);
+  --hero-fill: var(--hero-over-fill);
+  background: var(--hero-over-bg);
   border-color: transparent;
+}
+
+.hero.ok,
+.hero.warn,
+.hero.over {
+  color: var(--hero-ink);
+}
+
+.hero.ok .lbl,
+.hero.warn .lbl,
+.hero.over .lbl,
+.hero.ok .amount.over,
+.hero.warn .amount.over,
+.hero.over .amount.over {
+  color: inherit;
+}
+
+.hero.ok .chip {
+  background: var(--hero-ok-chip-bg);
+  color: var(--hero-ok-chip-ink);
+}
+
+.hero.warn .chip {
+  background: var(--hero-warn-chip-bg);
+  color: var(--hero-warn-chip-ink);
+}
+
+.hero.over .chip {
+  background: var(--hero-over-chip-bg);
+  color: var(--hero-over-chip-ink);
+}
+
+.hero.ok :focus-visible,
+.hero.warn :focus-visible,
+.hero.over :focus-visible {
+  outline-color: currentColor;
+}
+
+.hero.cota {
+  padding: var(--s-5) 20px;
+  border-radius: 28px;
+}
+
+.hero-state {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.hero-state .chip {
+  border-radius: var(--r-full);
+  padding: 0 12px 0 10px;
+}
+
+.hero-note {
+  font-size: var(--t-14);
+}
+
+.hero.cota .amount {
+  font-size: 64px;
+  font-weight: 600;
+  margin-top: var(--s-1);
+}
+
+.hero.cota .amount sup,
+.hero.cota .amount small {
+  font-size: var(--t-28);
+}
+
+.hero.cota .say {
+  max-width: none;
+  font-size: 15px;
+}
+
+.hero-today {
+  height: 12px;
+  margin-top: var(--s-4);
+  border-radius: 6px;
+  background: var(--hero-veil, var(--surface-2));
+  overflow: hidden;
+}
+
+.hero-today span {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  background: var(--hero-fill, var(--ink-3));
+}
+
+.hero-foot {
+  margin-top: var(--s-4);
+  padding: var(--s-3) 14px;
+  border-radius: 14px;
+  background: var(--hero-veil, var(--surface-2));
+  font-size: var(--t-14);
+  line-height: 1.45;
+}
+
+.hero-foot b {
+  font-weight: 600;
 }
 
 .hero .lbl {
@@ -128,5 +238,126 @@
 
   .today-side > section:first-child .sec {
     margin-top: 0;
+  }
+}
+
+/* ---------- Mapa do mês ---------- */
+.map {
+  margin-top: var(--s-4);
+  padding: var(--s-4);
+  background: var(--surface);
+  border-radius: var(--r-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.map-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+}
+
+.map-head h3 {
+  font-size: var(--t-16);
+  font-weight: 600;
+}
+
+.map-count {
+  font-size: var(--t-14);
+  color: var(--ink-2);
+}
+
+.map-count.over {
+  color: var(--over);
+  font-weight: 600;
+}
+
+.map-bars {
+  position: relative;
+  height: 104px;
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.map-bar {
+  flex: 1;
+  min-width: 0;
+  border-radius: 3px;
+  background: var(--bar);
+}
+
+.map-bar.over {
+  background: var(--bar-over);
+}
+
+.map-bar.future {
+  background: var(--bar-empty);
+}
+
+.map-bar.today {
+  outline: 2px solid var(--bar-line);
+  outline-offset: 1px;
+}
+
+.map-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 2px dashed var(--bar-line);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.map-axis {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--t-12);
+  color: var(--ink-3);
+}
+
+.map-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-4);
+  font-size: var(--t-12);
+  color: var(--ink-3);
+}
+
+.map-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.map-legend .sw {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--bar);
+}
+
+.map-legend .sw.over {
+  background: var(--bar-over);
+}
+
+.map-legend .sw.line {
+  width: 14px;
+  height: 0;
+  border-radius: 0;
+  border-top: 2px dashed var(--bar-line);
+  background: none;
+}
+
+@media (min-width: 1024px) {
+  .map-bars {
+    height: 150px;
+    gap: 4px;
   }
 }

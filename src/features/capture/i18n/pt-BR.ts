@@ -58,6 +58,16 @@ export const capturePtBR = {
   'intent.markAsPaid': 'Marcar como pago',
   'intent.unknown': 'Falta escolher',
 
+  'live.title': 'Se você salvar',
+  'live.change': '{from} → {to}',
+  'live.today': 'Sobra para hoje',
+  'live.was': 'Antes: ',
+  'live.cota': 'Cota dos próximos dias',
+  'live.free': 'Livre no mês',
+  'live.fits': 'Cabe no que sobrou de hoje.',
+  'live.passToday': 'Hoje passa da cota em {amount}. Os próximos {days} dias ficam mais curtos.',
+  'live.passMonth':
+    'Esse gasto passa do livre do mês em {amount}. Tem certeza de que não dá para esperar?',
   'impact.title': 'Gasto salvo',
   'impact.titleFixed': 'Despesa fixa salva',
   'impact.titleInstallment': 'Parcelamento salvo',

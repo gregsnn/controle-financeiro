@@ -173,36 +173,54 @@ export function EntriesScreen() {
           </p>
         </div>
       ) : null}
-      {groups.map(([date, dayItems]) => (
-        <section key={date} aria-label={dayTitle(date, today)}>
-          <div className="sec">
-            <h3>{dayTitle(date, today)}</h3>
-            <span className="tot">
-              {formatBRL(dayItems.reduce((sum, item) => sum + Number(item.amount || 0), 0))}
-            </span>
-          </div>
-          <div className="list">
-            {dayItems.map((item) => (
-              <ExpandableRow
-                key={item.id}
-                tile={initials(item.name).charAt(0)}
-                title={item.name}
-                subtitle={paymentLabel(item, cardNames)}
-                value={formatBRL(item.amount)}
-                expanded={!isDesktop && openId === item.id}
-                selected={isDesktop && selected?.id === item.id}
-                showMore={!isDesktop}
-                onToggle={() => {
-                  setConfirmId(null);
-                  setOpenId((current) => (current === item.id && !isDesktop ? null : item.id));
-                }}
-              >
-                {isDesktop ? null : actionsFor(item)}
-              </ExpandableRow>
-            ))}
-          </div>
-        </section>
-      ))}
+      {groups.map(([date, dayItems]) => {
+        const dayTotal = dayItems.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+        const plan = margin.perDayPlan;
+        const above = plan !== null && dayTotal > plan;
+        return (
+          <section key={date} aria-label={dayTitle(date, today)}>
+            <div className={`sec day${above ? ' above' : ''}`}>
+              <h3>{dayTitle(date, today)}</h3>
+              <span className="tot">
+                {formatBRL(dayTotal)}
+                {plan !== null ? (
+                  <span className="of">{t('entries.ofPlan', { plan: formatBRL(plan) })}</span>
+                ) : null}
+              </span>
+              {plan !== null ? (
+                <span className="day-bar" aria-hidden="true">
+                  <span style={{ width: `${Math.min(100, (dayTotal / plan) * 100)}%` }} />
+                </span>
+              ) : null}
+              {above && plan !== null ? (
+                <span className="day-warn">
+                  {t('entries.abovePlan', { amount: formatBRL(dayTotal - plan) })}
+                </span>
+              ) : null}
+            </div>
+            <div className="list">
+              {dayItems.map((item) => (
+                <ExpandableRow
+                  key={item.id}
+                  tile={initials(item.name).charAt(0)}
+                  title={item.name}
+                  subtitle={paymentLabel(item, cardNames)}
+                  value={formatBRL(item.amount)}
+                  expanded={!isDesktop && openId === item.id}
+                  selected={isDesktop && selected?.id === item.id}
+                  showMore={!isDesktop}
+                  onToggle={() => {
+                    setConfirmId(null);
+                    setOpenId((current) => (current === item.id && !isDesktop ? null : item.id));
+                  }}
+                >
+                  {isDesktop ? null : actionsFor(item)}
+                </ExpandableRow>
+              ))}
+            </div>
+          </section>
+        );
+      })}
     </div>
   );
 

@@ -207,3 +207,102 @@
 .impact-another {
   flex: 2;
 }
+
+/* ---------- Impacto ao vivo (antes de salvar) ---------- */
+.live {
+  margin-top: var(--s-4);
+  padding: var(--s-4);
+  border-radius: var(--r-lg);
+  background: var(--ok-bg);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.live.warn {
+  background: var(--hero-warn-bg);
+  color: var(--hero-warn-ink);
+}
+
+.live.over {
+  background: var(--hero-over-bg);
+  color: var(--hero-over-ink);
+}
+
+.live-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.live-head h3 {
+  font-size: var(--t-14);
+  font-weight: 600;
+}
+
+.live-chip {
+  padding: 4px 10px;
+  border-radius: var(--r-full);
+  font-size: var(--t-12);
+  font-weight: 600;
+  background: var(--hero-ok-bg);
+  color: var(--hero-ok-ink);
+}
+
+.live.warn .live-chip {
+  background: var(--hero-warn-chip-bg);
+  color: var(--hero-warn-chip-ink);
+}
+
+.live.over .live-chip {
+  background: var(--hero-over-chip-bg);
+  color: var(--hero-over-chip-ink);
+}
+
+.live-k {
+  font-size: var(--t-14);
+}
+
+.live-big {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.live-big s {
+  font-size: 15px;
+  opacity: 0.8;
+}
+
+.live-big b {
+  font-size: 36px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+
+.live-grid {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: var(--s-3);
+  font-size: var(--t-14);
+}
+
+.live-grid dd {
+  white-space: nowrap;
+}
+
+.live-grid dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.live-say {
+  font-size: var(--t-14);
+  line-height: 1.4;
+}

@@ -1,4 +1,4 @@
-import type { FormEvent, RefObject } from 'react';
+import type { FormEvent, ReactNode, RefObject } from 'react';
 import { Icon } from '../../../shared/ui/icons/Icon';
 import type { CaptureDraft } from '../engine/types';
 import { t } from '../i18n';
@@ -18,6 +18,8 @@ interface CaptureFormProps {
   rows: ParsedRow[];
   canSave: boolean;
   repeatText?: string | null;
+  /** Impacto ao vivo do gasto digitado (antes de salvar). */
+  live?: ReactNode;
   onTextChange: (text: string) => void;
   onRepeat: (text: string) => void;
   onReview: (draft: CaptureDraft) => void;
@@ -38,6 +40,7 @@ export function CaptureForm({
   rows,
   canSave,
   repeatText,
+  live,
   onTextChange,
   onRepeat,
   onReview,
@@ -130,6 +133,7 @@ export function CaptureForm({
               </button>
             ))}
           </div>
+          {live}
         </>
       ) : (
         <p className="capture-hint">{t('sheet.empty')}</p>

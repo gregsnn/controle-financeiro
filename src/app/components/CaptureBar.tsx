@@ -34,7 +34,7 @@ export function CaptureBar({
       >
         <span className="ph">
           <b>{label}</b>
-          {example}
+          <span className="ex">{example}</span>
         </span>
         {shortcut ? <kbd>{shortcut}</kbd> : null}
       </button>
