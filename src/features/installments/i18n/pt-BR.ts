@@ -2,7 +2,7 @@ export const installmentsPtBR = {
   'section.title': 'Parcelas',
   'section.add': 'Adicionar parcelamento',
   'section.empty': 'Nenhuma parcela vence neste mês.',
-  'section.total': '{amount}',
+  'section.total': '{amount}, {paid} de {count} pagas',
   'row.progress': 'Parcela {current} de {total}, {card}',
   'row.paid': 'Paga',
   'row.markPaid': 'Marcar como paga',

@@ -42,8 +42,13 @@ export interface MonthMargin {
   P: number;
   /** Livre para gastar: `R − F − P`. */
   L: number;
-  /** Variáveis do mês. */
+  /** Variáveis do mês (inclui as com data adiante: entram na sobra). */
   V: number;
+  /**
+   * Variáveis com data até hoje: base do ritmo e da régua. Um gasto agendado para o dia
+   * 30 não é "gasto até hoje" e não pode acender "Apertando" no dia 14.
+   */
+  Vtoday: number;
   /** Sobra: `L − V`. */
   S: number;
   /** Dias do mês. */
@@ -52,11 +57,11 @@ export interface MonthMargin {
   d: number;
   /** Dias restantes contando hoje. */
   dr: number;
-  /** Pode gastar por dia (`max(S,0)/dr` no corrente, `L/D` no futuro); `null` sem sentido. */
+  /** Pode gastar por dia (`max(S,0)/dr` no corrente, `max(S,0)/D` no futuro); `null` sem sentido. */
   Q: number | null;
   /** Gasto esperado até hoje: `L × max(d, 3) / D`. */
   E: number;
-  /** Ritmo `V / E`; `null` quando não se aplica. */
+  /** Ritmo `Vtoday / E`; `null` quando não se aplica. */
   r: number | null;
   /** Plano diário original (`L / D`) quando há Livre. */
   perDayPlan: number | null;
@@ -97,6 +102,15 @@ export function selectMonthMargin({ monthView, monthKey, today }: MonthMarginInp
   const F = sumCents(monthView.fixedExpenses, (item) => item.amount);
   const P = sumCents(monthView.installments, (item) => item.installmentValue);
   const V = sumCents(monthView.variableExpenses, (item) => item.amount);
+  const Vtoday =
+    tense === 'current'
+      ? sumCents(
+          monthView.variableExpenses.filter((item) => !item.date || item.date <= today),
+          (item) => item.amount
+        )
+      : tense === 'past'
+        ? V
+        : 0;
   const L = R - F - P;
   const S = L - V;
   const E =
@@ -121,9 +135,10 @@ export function selectMonthMargin({ monthView, monthKey, today }: MonthMarginInp
     status = S < 0 ? 'over' : 'ok';
   } else if (tense === 'future') {
     status = 'neutral';
-    Q = L / D;
+    // Gastos já lançados para o mês futuro também saem do "por dia" (mesmo número da conta).
+    Q = Math.max(S, 0) / D;
   } else {
-    r = E > 0 ? V / E : 0;
+    r = E > 0 ? Vtoday / E : 0;
     Q = Math.max(S, 0) / dr;
     if (S < 0 || r > T.paceWarn) status = 'over';
     else if (r > T.paceOk || (S < T.lowSlackRatio * L && dr > T.lowSlackMinDays)) status = 'warn';
@@ -141,6 +156,7 @@ export function selectMonthMargin({ monthView, monthKey, today }: MonthMarginInp
     P: reais(P),
     L: reais(L),
     V: reais(V),
+    Vtoday: reais(Vtoday),
     S: reais(S),
     D,
     d,

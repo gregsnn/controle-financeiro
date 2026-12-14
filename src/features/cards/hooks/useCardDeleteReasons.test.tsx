@@ -8,9 +8,9 @@ describe('useCardDeleteReasons', () => {
       useCardDeleteReasons({
         cardBills: [{ id: 'itau', name: 'Itau' }],
         fixedExpenses: [],
-        monthViewInstallments: [],
+        installments: [],
         currentKey: '2026-05',
-        monthViewVariableExpenses: [
+        variableExpenses: [
           {
             id: 'var-1',
             name: 'Mercado',
@@ -28,5 +28,48 @@ describe('useCardDeleteReasons', () => {
     );
 
     expect(result.current.itau).toBe('despesas variáveis');
+  });
+
+  it('bloqueia em qualquer mês: lançamento de dezembro visto de novembro', () => {
+    const { result } = renderHook(() =>
+      useCardDeleteReasons({
+        cardBills: [
+          { id: 'nubank', name: 'Nubank' },
+          { id: 'inter', name: 'Inter' },
+        ],
+        fixedExpenses: [],
+        variableExpenses: [],
+        currentKey: '2026-12',
+        installments: [
+          {
+            id: 'inst-1',
+            name: 'Notebook',
+            totalInstallments: 10,
+            currentInstallment: 1,
+            installmentValue: 350,
+            card: 'nubank',
+            category: 'outro',
+            startMonth: '2027-01',
+            active: true,
+            closedAt: null,
+          },
+          {
+            id: 'inst-2',
+            name: 'Quitado',
+            totalInstallments: 2,
+            currentInstallment: 1,
+            installmentValue: 10,
+            card: 'inter',
+            category: 'outro',
+            startMonth: '2026-01',
+            active: true,
+            closedAt: null,
+          },
+        ],
+      })
+    );
+
+    expect(result.current.nubank).toBe('parcelamentos');
+    expect(result.current.inter).toBeUndefined();
   });
 });

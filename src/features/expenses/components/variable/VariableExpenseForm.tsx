@@ -3,7 +3,7 @@ import { PAYMENT_METHOD_LABELS, PAYMENT_METHODS } from '../../../../shared/domai
 import type { CardBillItem } from '../../../../shared/domain/types';
 import { applyMoneyMaskPreservingCaret } from '../../../../shared/lib/format/moneyInput';
 import { normalizeCardName } from '../../../../shared/lib/i18n';
-import { categoryOptions, withCurrentOption } from '../../../../shared/ui/constants';
+import { variableCategoryOptions, withCurrentOption } from '../../../../shared/ui/constants';
 import { Input } from '../../../../shared/ui/inputs';
 import type { VariableExpenseFormState } from './variableExpenseForm';
 
@@ -52,7 +52,7 @@ export function VariableExpenseForm({ form, setForm, cards }: VariableExpenseFor
         <label className="field">
           <span>Categoria</span>
           <select value={form.category} onChange={update('category')}>
-            {categoryOptions(form.category).map((option) => (
+            {variableCategoryOptions(form.category).map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>
@@ -67,7 +67,13 @@ export function VariableExpenseForm({ form, setForm, cards }: VariableExpenseFor
               setForm((prev) => ({
                 ...prev,
                 paymentMethod: e.target.value,
-                paid: e.target.value === 'cartao' ? 'false' : prev.paid,
+                // Cartão começa pendente; ao sair do cartão volta a pago (Pix/débito já saíram).
+                paid:
+                  e.target.value === 'cartao'
+                    ? 'false'
+                    : prev.paymentMethod === 'cartao'
+                      ? 'true'
+                      : prev.paid,
               }))
             }
           >

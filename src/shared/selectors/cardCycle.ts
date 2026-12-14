@@ -123,6 +123,58 @@ export function selectCardCycle(card: CardBillItem, viewMonth: string, today: st
 }
 
 /**
+ * Fatura que fechou no mês corrente antes de hoje (fechamento dia 3, visto em 14/12: o
+ * ciclo de 04/11 a 03/12, que vence em 10/12). O mês corrente mostra o ciclo aberto, e o
+ * mês seguinte mostra o mesmo ciclo aberto, então sem isto essa fatura não aparecia em
+ * mês nenhum. `null` fora do mês corrente, sem fechamento ou se ele ainda não passou.
+ */
+export function selectClosedCycle(
+  card: CardBillItem,
+  viewMonth: string,
+  today: string
+): OpenCycle | null {
+  if (viewMonth !== today.slice(0, 7)) return null;
+  const open = selectOpenCycle(card, today);
+  if (open.needsClosingDay || open.end.slice(0, 7) === viewMonth) return null;
+  const closingDay = validDay(card.closingDay) as number;
+  const end = dayIn(viewMonth, closingDay);
+  const previousClosing = dayIn(addMonths(viewMonth, -1), closingDay);
+  const dueDay = validDay(card.dueDay);
+  return {
+    start: nextDay(previousClosing),
+    end,
+    closingDate: end,
+    dueDate: dueDay === null ? null : dueAfter(end, dueDay),
+    needsClosingDay: false,
+  };
+}
+
+/**
+ * A fatura a pagar agora: a que já fechou no mês (se houver); senão, a do ciclo mostrado.
+ * É a que "fatura nubank paga" marca na captura.
+ */
+export function selectPayableCycle(card: CardBillItem, viewMonth: string, today: string) {
+  return selectClosedCycle(card, viewMonth, today) ?? selectCardCycle(card, viewMonth, today);
+}
+
+/** Fatura do ciclo marcada como paga (o pagamento vive no mês do fechamento). */
+export function isCardBillPaid(
+  overrides: MonthOverride[],
+  cardId: string,
+  cycle: OpenCycle
+): boolean {
+  const month = cycleBillMonth(cycle);
+  return overrides.some(
+    (override) =>
+      !override.deletedAt &&
+      override.type === OVERRIDE_TYPES.CARD_BILL_PAYMENT &&
+      override.itemId === cardId &&
+      override.monthKey === month &&
+      override.paid === true
+  );
+}
+
+/**
  * Mês em que fica o valor manual da fatura do ciclo: o do fechamento. Pode não ser o
  * mês visualizado (fechamento dia 2 visto em 14/12 grava em janeiro).
  */

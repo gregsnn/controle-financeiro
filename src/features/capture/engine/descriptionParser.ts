@@ -76,7 +76,12 @@ function isNumericToken(value: string) {
   if (/^\d+x$/i.test(value.replace(/[^\dx]/gi, ''))) return true;
   if (/[a-zA-Z]/.test(value) && /\d/.test(value)) return false;
   const cleaned = value.replace(/^[^\d]+|[^\dx]+$/g, '');
-  return /^\d+(?:[.,]\d+)?x?$/.test(cleaned) || /^\d+\/\d+$/.test(cleaned);
+  return (
+    // "12.345,67" e "1.500,00": milhar com ponto (senão sobrava "1234567" na descrição).
+    /^\d{1,3}(?:\.\d{3})+(?:,\d+)?x?$/.test(cleaned) ||
+    /^\d+(?:[.,]\d+)?x?$/.test(cleaned) ||
+    /^\d+\/\d+$/.test(cleaned)
+  );
 }
 
 function isModelNumberToken(tokens: ReturnType<typeof tokenizeCaptureText>, index: number) {

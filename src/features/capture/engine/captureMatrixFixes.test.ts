@@ -60,7 +60,7 @@ describe('dateParser (matrix fixes)', () => {
     expect(parseCaptureDate('sorvete 14 pix 08/12', '2026-12', options)?.date).toBe('2026-12-08');
     expect(parseCaptureDate('padaria 03/12/2026', '2026-12', options)?.date).toBe('2026-12-03');
     expect(parseCaptureDate('padaria 03/11/25', '2026-12', options)?.date).toBe('2025-11-03');
-    expect(parseCaptureDate('padaria 31/02', '2026-12', options)).toBeNull();
+    expect(parseCaptureDate('padaria 31/02', '2026-12', options)).toEqual({ invalid: true });
   });
 
   it('keeps "2/10" with a card as an installment, not a date', () => {

@@ -65,6 +65,16 @@
   gap: var(--s-4);
 }
 
+.form-error {
+  color: var(--over);
+  font-size: var(--t-14, 0.875rem);
+  font-weight: 600;
+}
+
+.form-error:empty {
+  display: none;
+}
+
 .modal-message {
   color: var(--ink-2);
   font-size: var(--t-16);

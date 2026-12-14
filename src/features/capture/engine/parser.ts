@@ -34,6 +34,9 @@ export function createCaptureDraft(rawText: string): CaptureDraft {
   };
 }
 
+const DATED_INTENTS = new Set(['variableExpense', 'installment']);
+export const INVALID_DATE_WARNING = 'Data inválida: confira o dia.';
+
 export function parseCaptureInput(rawText: string, context: CaptureContext): CaptureResult {
   const draft = createCaptureDraft(rawText);
   const amount = parseAmount(draft.rawText);
@@ -49,10 +52,12 @@ export function parseCaptureInput(rawText: string, context: CaptureContext): Cap
   const category = classifyCategory(draft.rawText, context.categories);
   const description = parseDescription(draft.rawText, context.cards);
 
-  if (amount) draft.fields.amount = amount.amount;
+  if (amount?.negative) draft.fields.amountNegative = true;
+  else if (amount) draft.fields.amount = amount.amount;
   if (description) draft.fields.description = description;
   if (parsedDate?.day) draft.fields.day = parsedDate.day;
   if (parsedDate?.date) draft.fields.date = parsedDate.date;
+  if (parsedDate?.invalid) draft.fields.dateInvalid = true;
   if (recurrence) draft.fields.recurring = recurrence.recurring;
   if (installment) {
     draft.fields.totalInstallments = installment.totalInstallments;
@@ -81,6 +86,12 @@ export function parseCaptureInput(rawText: string, context: CaptureContext): Cap
   draft.alternatives = detection.alternatives;
   draft.missingFields = detection.missingFields;
   draft.warnings = detection.warnings;
+  // Data que não existe (31/11, 29/02 fora de ano bissexto): nada de gravar "hoje" em
+  // silêncio nem uma data impossível; vai para a conferência pedindo o dia.
+  if (draft.fields.dateInvalid && DATED_INTENTS.has(draft.intent)) {
+    draft.warnings = [...draft.warnings, INVALID_DATE_WARNING];
+    if (!draft.missingFields.includes('day')) draft.missingFields = [...draft.missingFields, 'day'];
+  }
 
   return {
     draft,

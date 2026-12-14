@@ -30,7 +30,8 @@ export function useCaptureWiring(): {
   const fixed = useEntityActions('fixedExpenses');
   const installment = useEntityActions('installments');
   const revenue = useEntityActions('revenues');
-  const { setMonthCardBill, setMonthRevenueReceived, toggleMonthPaid } = useMonthOverridesActions();
+  const { setShownCardBill, setPayableCardBillPaid, setMonthRevenueReceived, toggleMonthPaid } =
+    useMonthOverridesActions();
 
   const captureContext = useMemo<CaptureContext>(
     () => ({
@@ -67,9 +68,10 @@ export function useCaptureWiring(): {
       addFixedExpense: fixed.add,
       addInstallment: installment.add,
       addRevenue: revenue.add,
-      setMonthCardBill,
-      setCardBillPaid: (cardId: string, paid: boolean) =>
-        toggleMonthPaid(OVERRIDE_TYPES.CARD_BILL_PAYMENT, cardId, paid),
+      // Fatura informada vai para o mês do fechamento do ciclo (como o cadastro do cartão),
+      // e "fatura paga" marca a fatura a pagar agora, não o mês visto.
+      setMonthCardBill: setShownCardBill,
+      setCardBillPaid: setPayableCardBillPaid,
       setFixedExpensePaid: (itemId: string, paid: boolean) =>
         toggleMonthPaid(OVERRIDE_TYPES.FIXED_EXPENSE_PAYMENT, itemId, paid),
       setInstallmentPaid: (itemId: string, paid: boolean) =>
@@ -81,7 +83,8 @@ export function useCaptureWiring(): {
       fixed,
       installment,
       revenue,
-      setMonthCardBill,
+      setShownCardBill,
+      setPayableCardBillPaid,
       setMonthRevenueReceived,
       toggleMonthPaid,
     ]

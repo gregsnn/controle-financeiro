@@ -14,7 +14,7 @@ function setup() {
       emptyForm: () => ({ name: '' }),
       toForm: (item) => ({ name: item.name }),
       fromForm: (form) => ({ name: form.name.trim() }),
-      validate: (form) => form.name.trim() !== '',
+      validate: (form) => (form.name.trim() !== '' ? null : 'Escreva um nome.'),
       onSaved,
     })
   );
@@ -28,6 +28,52 @@ describe('useEntityCrud', () => {
     await act(() => result.current.submit());
     expect(actions.add).not.toHaveBeenCalled();
     expect(result.current.isOpen).toBe(true);
+    expect(result.current.error).toBe('Escreva um nome.');
+    act(() => result.current.setForm({ name: 'M' }));
+    expect(result.current.error).toBeNull();
+  });
+
+  it('avisa quando fromForm recusa o formulário', async () => {
+    const actions = { add: vi.fn(), update: vi.fn(), remove: vi.fn() };
+    const { result } = renderHook(() =>
+      useEntityCrud<Item, Form, { name: string }>({
+        actions,
+        emptyForm: () => ({ name: 'x' }),
+        toForm: (item) => ({ name: item.name }),
+        fromForm: () => null,
+        invalidMessage: 'Informe um valor maior que zero.',
+      })
+    );
+    act(() => result.current.openCreate());
+    await act(() => result.current.submit());
+    expect(actions.add).not.toHaveBeenCalled();
+    expect(result.current.error).toBe('Informe um valor maior que zero.');
+  });
+
+  it('ignora um segundo envio enquanto o primeiro grava', async () => {
+    let resolveAdd: () => void = () => {};
+    const actions = {
+      add: vi.fn(() => new Promise<void>((resolve) => (resolveAdd = resolve))),
+      update: vi.fn(),
+      remove: vi.fn(),
+    };
+    const { result } = renderHook(() =>
+      useEntityCrud<Item, Form, { name: string }>({
+        actions,
+        emptyForm: () => ({ name: 'Luz' }),
+        toForm: (item) => ({ name: item.name }),
+        fromForm: (form) => ({ name: form.name }),
+      })
+    );
+    act(() => result.current.openCreate());
+    let first: Promise<void> = Promise.resolve();
+    act(() => {
+      first = result.current.submit();
+    });
+    await act(() => result.current.submit());
+    resolveAdd();
+    await act(() => first);
+    expect(actions.add).toHaveBeenCalledTimes(1);
   });
 
   it('cria, edita e fecha o modal; onSaved recebe payload e modo', async () => {

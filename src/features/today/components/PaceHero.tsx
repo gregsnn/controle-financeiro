@@ -99,7 +99,8 @@ export function PaceHero({ margin, monthKey, onAddRevenue, onOpenCommitments }: 
       <section className="hero" aria-label={t('screen.title')}>
         <PaceChip status="neutral" label={t('hero.futureChip')} />
         <h2 className="lbl">{t('hero.futureLabel', { month })}</h2>
-        <Amount value={margin.L} />
+        {/* Mesma sobra da conta e do menu lateral: gastos já lançados no mês saem dela. */}
+        <Amount value={margin.S} tone={margin.S < 0 ? 'over' : undefined} />
         <p className="say">
           <RichText text={t('hero.futureText', { perDay: formatBRL(margin.Q) })} />
           {toReceive}
@@ -132,7 +133,7 @@ export function PaceHero({ margin, monthKey, onAddRevenue, onOpenCommitments }: 
             ) : null}
             {margin.status === 'over' ? (
               <span className="aside">
-                {t('hero.paceOver', { diff: formatBRL(margin.V - margin.E) })}
+                {t('hero.paceOver', { diff: formatBRL(margin.Vtoday - margin.E) })}
               </span>
             ) : null}
           </>
@@ -140,7 +141,7 @@ export function PaceHero({ margin, monthKey, onAddRevenue, onOpenCommitments }: 
         {toReceive}
       </p>
       <Ruler
-        V={margin.V}
+        V={margin.Vtoday}
         L={margin.L}
         E={margin.E}
         day={margin.d}

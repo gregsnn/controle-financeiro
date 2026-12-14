@@ -38,10 +38,15 @@ export const capturePtBR = {
   'value.missing': 'Falta preencher',
 
   'reason.firstInstallment': 'A 1ª entra em {month}',
+  'reason.nthInstallment': 'A {n}ª entra em {month}',
+  'reason.installmentAmount': 'Valor da parcela ou total?',
+  'reason.invalidDate': 'Essa data não existe',
   'reason.deduced': 'Deduzi pelo nome',
   'reason.unknownIntent': 'Não entendi se é gasto, receita ou pagamento',
 
   'error.noAmount': "Não achei o valor. Escreva algo como 'mercado 230'.",
+  'error.negativeAmount':
+    'Valor negativo não vira gasto. Para estorno ou crédito, anote como receita.',
   'error.saveFailed': 'Não salvou. O texto continua aqui; tente de novo.',
   'error.receipt': 'Não consegui ler o cupom. Tente de novo com mais luz ou digite o valor.',
 
@@ -54,12 +59,20 @@ export const capturePtBR = {
   'intent.unknown': 'Falta escolher',
 
   'impact.title': 'Gasto salvo',
+  'impact.titleFixed': 'Despesa fixa salva',
+  'impact.titleInstallment': 'Parcelamento salvo',
+  'impact.titleRevenue': 'Receita salva',
+  'impact.titleCardBill': 'Fatura salva',
+  'impact.titlePaid': 'Pagamento anotado',
+  'impact.savedCardBill': 'Fatura do {card}, {amount}',
+  'impact.savedRevenue': '{name}, {amount}',
   'impact.saved': 'Salvo: {what}',
   'impact.fallbackName': 'Gasto',
   'impact.savedInstallment': '{name}, {amount} em {count}x',
   'impact.savedSimple': '{name}, {amount}',
   'impact.via': ' no {method}',
   'impact.left': 'Sobram {amount}',
+  'impact.forecast': 'Previsão',
   'impact.passed': 'Passou {amount} do Livre',
   'impact.perMonth': 'no mês',
   'impact.perDay': 'no mês · {amount}/dia',

@@ -5,6 +5,29 @@ import { normalizeCaptureText, tokenizeCaptureText } from './tokenizer';
 export interface ParsedCaptureDate {
   day?: number;
   date?: string;
+  /** A frase traz uma data que não existe (31/11, 29 de fevereiro de 2027). */
+  invalid?: boolean;
+}
+
+const pad = (value: number) => String(value).padStart(2, '0');
+
+/**
+ * Ano de uma data sem ano explícito: o que deixa o mês mais perto do mês visto
+ * ("5 de janeiro" anotado em dezembro é o janeiro seguinte; "10 de outubro", o que passou).
+ */
+function nearestYear(month: number, monthKey: string): string {
+  const [viewYear, viewMonth] = monthKey.split('-').map(Number);
+  const diff = month - viewMonth;
+  if (diff > 6) return String(viewYear - 1);
+  if (diff < -6) return String(viewYear + 1);
+  return String(viewYear);
+}
+
+/** Data `YYYY-MM-DD` conferida: dia além do fim do mês vira `{ invalid: true }`. */
+function buildDate(day: number, month: number, year: string): ParsedCaptureDate {
+  const monthKey = `${year}-${pad(month)}`;
+  if (day > daysInMonth(monthKey)) return { invalid: true };
+  return { day, date: `${monthKey}-${pad(day)}` };
 }
 
 const MONTH_BY_NAME: Record<string, string> = {
@@ -65,7 +88,7 @@ function toParsedDate(date: string): ParsedCaptureDate {
 
 function parseSlashDate(
   input: string,
-  currentYear: string,
+  monthKey: string,
   options: ParseCaptureDateOptions
 ): ParsedCaptureDate | null {
   const normalized = normalizeCaptureText(input);
@@ -76,11 +99,13 @@ function parseSlashDate(
 
   const day = Number(match[1]);
   const month = Number(match[2]);
-  if (!isValidMonthDay(day) || month < 1 || month > 12) return null;
-  const year = match[3] ? (match[3].length === 2 ? `20${match[3]}` : match[3]) : currentYear;
-  const monthKey = `${year}-${String(month).padStart(2, '0')}`;
-  if (day > daysInMonth(monthKey)) return null;
-  return { day, date: `${monthKey}-${String(day).padStart(2, '0')}` };
+  if (!isValidMonthDay(day) || month < 1 || month > 12) return { invalid: true };
+  const year = match[3]
+    ? match[3].length === 2
+      ? `20${match[3]}`
+      : match[3]
+    : nearestYear(month, monthKey);
+  return buildDate(day, month, year);
 }
 
 export function parseCaptureDate(
@@ -89,7 +114,6 @@ export function parseCaptureDate(
   options: ParseCaptureDateOptions = {}
 ): ParsedCaptureDate | null {
   const tokens = tokenizeCaptureText(input);
-  const currentYear = monthKey.slice(0, 4);
 
   const relative = tokens.find((token) => token.normalized in RELATIVE_DAYS);
   if (relative) {
@@ -97,7 +121,7 @@ export function parseCaptureDate(
     return toParsedDate(addDays(base, RELATIVE_DAYS[relative.normalized]));
   }
 
-  const slashDate = parseSlashDate(input, currentYear, options);
+  const slashDate = parseSlashDate(input, monthKey, options);
   if (slashDate) return slashDate;
 
   for (let index = 0; index < tokens.length; index += 1) {
@@ -121,11 +145,13 @@ export function parseCaptureDate(
           ? MONTH_BY_NAME[explicitMonthToken.replace(/[^\w]/g, '')]
           : null;
         const explicitYear = explicitMonth ? explicitYearAfter(tokens, explicitMonthIndex) : null;
-
-        return {
-          day,
-          date: `${explicitYear || currentYear}-${explicitMonth || monthKey.slice(5, 7)}-${String(day).padStart(2, '0')}`,
-        };
+        if (!explicitMonth) {
+          // "dia 31" sem mês: o dia do mês visto. Fixas usam só o dia (vence todo mês).
+          const lastDay = daysInMonth(monthKey);
+          return day > lastDay ? { day, invalid: true } : { day, date: `${monthKey}-${pad(day)}` };
+        }
+        const month = Number(explicitMonth);
+        return buildDate(day, month, explicitYear || nearestYear(month, monthKey));
       }
     }
 
@@ -136,10 +162,7 @@ export function parseCaptureDate(
     if (month && isValidMonthDay(day)) {
       const monthIndex = next === 'de' ? index + 2 : index + 1;
       const explicitYear = explicitYearAfter(tokens, monthIndex);
-      return {
-        day,
-        date: `${explicitYear || currentYear}-${month}-${String(day).padStart(2, '0')}`,
-      };
+      return buildDate(day, Number(month), explicitYear || nearestYear(Number(month), monthKey));
     }
   }
 

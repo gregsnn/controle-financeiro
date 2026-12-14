@@ -1,81 +1,83 @@
 import { useMemo } from 'react';
-import type { CardBillItem, FixedExpense, MonthView } from '../../../shared/domain/types';
-import { isMonthInRange } from '../../../shared/lib/utils';
+import type {
+  CardBillItem,
+  FixedExpense,
+  Installment,
+  VariableExpense,
+} from '../../../shared/domain/types';
+import { addMonths } from '../../../shared/lib/dates';
 
 interface UseCardDeleteReasonsParams {
   cardBills: CardBillItem[];
+  /** Todos os registros, não só os do mês visto: excluir o cartão vale para todos os meses. */
   fixedExpenses: FixedExpense[];
-  monthViewVariableExpenses: MonthView['variableExpenses'];
-  monthViewInstallments: MonthView['installments'];
+  variableExpenses: VariableExpense[];
+  installments: Installment[];
+  /** Mês de hoje: fixas encerradas e parcelamentos quitados antes dele não bloqueiam. */
   currentKey: string;
 }
 
+const alive = (item: { deletedAt?: string | null; active?: boolean }) =>
+  !item.deletedAt && item.active !== false;
+
+/** Último mês com parcela do parcelamento. */
+const lastInstallmentMonth = (item: Installment) =>
+  addMonths(
+    item.startMonth,
+    Number(item.totalInstallments || 1) - Number(item.currentInstallment || 1)
+  );
+
 /**
- * O que impede excluir cada cartão: lançamentos que apontam para ele. O valor manual
- * da fatura não entra: é dado do próprio cartão e a exclusão o apaga junto.
+ * O que impede excluir cada cartão: lançamentos que apontam para ele em qualquer mês.
+ * Olhar só o mês visto deixava excluir o cartão num mês vazio e os lançamentos dos
+ * outros meses ficavam órfãos. O valor manual da fatura não entra: é dado do próprio
+ * cartão e a exclusão o apaga junto.
  */
 export function useCardDeleteReasons({
   cardBills,
   fixedExpenses,
-  monthViewVariableExpenses,
-  monthViewInstallments,
+  variableExpenses,
+  installments,
   currentKey,
 }: UseCardDeleteReasonsParams): Record<string, string> {
   return useMemo(() => {
-    const existingCardIds = new Set(cardBills.map((card) => card.id));
     const reasons: Record<string, string> = {};
 
-    const allUsedCardIds = new Set<string>([
-      ...fixedExpenses
-        .filter(
-          (item) =>
-            item.paymentMethod === 'cartao' &&
-            !!item.card &&
-            isMonthInRange(currentKey, item.startMonth, item.endMonth)
-        )
-        .map((item) => item.card as string),
-      ...monthViewInstallments
-        .filter((item) => !!item.card && item.currentInstallment <= item.totalInstallments)
-        .map((item) => item.card as string),
-      ...monthViewVariableExpenses
-        .filter((item) => item.paymentMethod === 'cartao' && !!item.card)
-        .map((item) => item.card as string),
-    ]);
-
-    allUsedCardIds.forEach((cardId) => {
-      if (!existingCardIds.has(cardId)) return;
-
+    cardBills.forEach(({ id }) => {
       const labels: string[] = [];
       if (
         fixedExpenses.some(
           (item) =>
+            alive(item) &&
             item.paymentMethod === 'cartao' &&
-            item.card === cardId &&
-            isMonthInRange(currentKey, item.startMonth, item.endMonth)
+            item.card === id &&
+            (!item.endMonth || item.endMonth >= currentKey)
         )
       ) {
         labels.push('despesas fixas');
       }
       if (
-        monthViewInstallments.some(
-          (item) => item.card === cardId && item.currentInstallment <= item.totalInstallments
+        installments.some(
+          (item) =>
+            alive(item) &&
+            item.card === id &&
+            !!item.startMonth &&
+            lastInstallmentMonth(item) >= currentKey &&
+            (!item.closedAt || item.closedAt >= currentKey)
         )
       ) {
         labels.push('parcelamentos');
       }
       if (
-        monthViewVariableExpenses.some(
-          (item) => item.paymentMethod === 'cartao' && item.card === cardId
+        variableExpenses.some(
+          (item) => !item.deletedAt && item.paymentMethod === 'cartao' && item.card === id
         )
       ) {
         labels.push('despesas variáveis');
       }
-
-      if (labels.length > 0) {
-        reasons[cardId] = labels.join(', ');
-      }
+      if (labels.length > 0) reasons[id] = labels.join(', ');
     });
 
     return reasons;
-  }, [cardBills, fixedExpenses, monthViewVariableExpenses, monthViewInstallments, currentKey]);
+  }, [cardBills, fixedExpenses, variableExpenses, installments, currentKey]);
 }

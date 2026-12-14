@@ -15,7 +15,7 @@ import { downloadJSON, generateExportLink } from '../shared/persistence/backup/e
 import { useFinanceSelector, useFinanceStore, useThemeSync } from '../shared/state/hooks';
 import { selectStatus } from '../shared/state/selectors';
 import { ConfirmModal } from '../shared/ui/modals';
-import { Toast, toastId, type ToastMessage } from '../shared/ui/Toast';
+import { showToast, ToastHost } from '../shared/ui/Toast';
 import { CaptureBar } from './components/CaptureBar';
 import { LoadingScreen } from './components/LoadingScreen';
 import { Shell } from './components/Shell';
@@ -30,12 +30,18 @@ import { DESTINATIONS, useRoute, type RouteId } from './navigation';
 export default function App() {
   const store = useFinanceStore();
   const status = useFinanceSelector(selectStatus);
-  const { route, navigate } = useRoute();
+  const { route, navigate, replace } = useRoute();
+  // `#/compromissos?novo=receita` abre o formulário uma vez: depois de aberto, o parâmetro
+  // sai da URL para que recarregar a página não o abra de novo.
+  const pendingNew =
+    status === 'ready' && route.id === 'compromissos' ? route.params.novo : undefined;
+  useEffect(() => {
+    if (pendingNew) replace('compromissos');
+  }, [pendingNew, replace]);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [photoRequest, setPhotoRequest] = useState(0);
   const [pendingImport, setPendingImport] = useState<FinanceData | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
-  const [toast, setToast] = useState<ToastMessage | null>(null);
   useThemeSync();
 
   // 2.4.2: o título da página acompanha a tela atual.
@@ -44,8 +50,7 @@ export default function App() {
     document.title = destination ? `${t(destination.labelKey)} · ${t('app.name')}` : t('app.name');
   }, [route.id]);
 
-  const notify = useCallback((text: string) => setToast({ id: toastId(), text }), []);
-  const dismissToast = useCallback(() => setToast(null), []);
+  const notify = useCallback((text: string) => showToast({ text }), []);
 
   useHashImport({ isReady: status === 'ready', onValid: setPendingImport, onError: notify });
 
@@ -191,7 +196,7 @@ export default function App() {
         }}
       />
 
-      <Toast message={toast} onDismiss={dismissToast} />
+      <ToastHost />
     </>
   );
 }

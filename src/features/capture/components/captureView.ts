@@ -5,9 +5,13 @@ import {
   formatMonthName,
   formatWeekdayDate,
 } from '../../../shared/lib/format/intl';
-import { paymentLabel, sentenceCase } from '../../../shared/lib/format/labels';
+import { capitalizeFirst, paymentLabel, sentenceCase } from '../../../shared/lib/format/labels';
 import { normalizeCardName } from '../../../shared/lib/i18n';
-import { installmentStartMonthFrom, installmentValueFrom } from '../engine/executor';
+import {
+  defaultPaymentMethod,
+  installmentStartMonthFrom,
+  installmentValueFrom,
+} from '../engine/executor';
 import type { CaptureContext, CaptureDraft } from '../engine/types';
 import { t, type CaptureMessageKey } from '../i18n';
 
@@ -45,12 +49,28 @@ export function withCleanDescription(draft: CaptureDraft): CaptureDraft {
 export function withDefaultDate(draft: CaptureDraft, context: CaptureContext): CaptureDraft {
   const today = context.today;
   if (!today || draft.fields.date || !DATED_INTENTS.has(draft.intent)) return draft;
+  // Data inválida na frase: pedir o dia, não trocar por hoje em silêncio.
+  if (draft.fields.dateInvalid) return draft;
   if (today.slice(0, 7) !== context.currentMonthKey) return draft;
   return {
     ...draft,
     fields: { ...draft.fields, date: today, day: draft.fields.day ?? Number(today.slice(8, 10)) },
   };
 }
+
+/**
+ * Forma de pagamento padrão gravada já no rascunho: o sheet, a conferência e o executor
+ * mostram e gravam a mesma (fixa sem forma dizia "Pix" e gravava "Boleto").
+ */
+export function withDefaultPayment(draft: CaptureDraft): CaptureDraft {
+  if (draft.fields.paymentMethod || !PAYABLE_INTENTS.has(draft.intent)) return draft;
+  return {
+    ...draft,
+    fields: { ...draft.fields, paymentMethod: defaultPaymentMethod(draft.intent, draft.fields) },
+  };
+}
+
+const PAYABLE_INTENTS = new Set(['variableExpense', 'fixedExpense', 'installment']);
 
 function cardNames(context: CaptureContext): Record<string, string> {
   return Object.fromEntries(
@@ -81,7 +101,9 @@ export function installmentInfo(draft: CaptureDraft, context: CaptureContext): I
 
 function paymentOf(draft: CaptureDraft, context: CaptureContext) {
   const card = draft.fields.card ? String(draft.fields.card) : '';
-  const method = String(draft.fields.paymentMethod || '');
+  const method = String(
+    draft.fields.paymentMethod || defaultPaymentMethod(draft.intent, draft.fields)
+  );
   return paymentLabel({ paymentMethod: card ? 'cartao' : method, card }, cardNames(context));
 }
 
@@ -89,6 +111,22 @@ function dayValue(date: string, today?: string) {
   return date === today
     ? t('value.today', { date: formatDayMonth(date) })
     : formatWeekdayDate(date);
+}
+
+/**
+ * Motivo da linha de parcelas: "3/10" é a 3ª parcela (não a 1ª), e sem dizer se o valor
+ * é da parcela ou o total ("iphone 3/10 500") o valor fica em dúvida.
+ */
+function installmentReason(draft: CaptureDraft, info: InstallmentInfo): string {
+  const current = Number(draft.fields.currentInstallment || 1);
+  const month = formatMonthName(info.startMonth);
+  const when =
+    current > 1
+      ? t('reason.nthInstallment', { n: current, month })
+      : t('reason.firstInstallment', { month });
+  return draft.fields.currentInstallment && !draft.fields.amountRole
+    ? `${t('reason.installmentAmount')} ${when}`
+    : when;
 }
 
 /** O que o sheet mostra como "Entendi assim": cada campo, com os duvidosos marcados. */
@@ -120,7 +158,7 @@ export function buildParsedRows(draft: CaptureDraft, context: CaptureContext): P
       'description',
       t('field.what'),
       fields.description
-        ? sentenceCase(String(fields.description))
+        ? capitalizeFirst(String(fields.description))
         : missing.has('description')
           ? null
           : ''
@@ -156,9 +194,7 @@ export function buildParsedRows(draft: CaptureDraft, context: CaptureContext): P
             amount: formatBRL(installment.value),
           })
         : null,
-      fields.totalInstallments
-        ? t('reason.firstInstallment', { month: formatMonthName(installment.startMonth) })
-        : undefined
+      fields.totalInstallments ? installmentReason(draft, installment) : undefined
     );
   }
 
@@ -179,6 +215,8 @@ export function buildParsedRows(draft: CaptureDraft, context: CaptureContext): P
       t('field.dueDay'),
       fields.day ? t('value.monthly', { day: Number(fields.day) }) : null
     );
+  } else if (DATED_INTENTS.has(intent) && fields.dateInvalid && !fields.date) {
+    row('day', t('field.day'), null, t('reason.invalidDate'));
   } else if (DATED_INTENTS.has(intent) && fields.date) {
     row('day', t('field.day'), dayValue(String(fields.date), context.today));
   }
@@ -189,11 +227,23 @@ export function buildParsedRows(draft: CaptureDraft, context: CaptureContext): P
 /** "Mercado, R$ 230,00 em 3x no Nubank" / "Jantar, R$ 180,00 no Pix". */
 export function savedText(draft: CaptureDraft, context: CaptureContext, fallback: string): string {
   const { fields, intent } = draft;
+  if (intent === 'cardBill' && fields.amount && fields.card) {
+    return t('impact.savedCardBill', {
+      card: cardNames(context)[String(fields.card)] ?? String(fields.card),
+      amount: formatBRL(Number(fields.amount)),
+    });
+  }
+  if (intent === 'revenue' && fields.amount) {
+    return t('impact.savedRevenue', {
+      name: fields.description ? capitalizeFirst(String(fields.description)) : t('intent.revenue'),
+      amount: formatBRL(Number(fields.amount)),
+    });
+  }
   if (!['variableExpense', 'installment', 'fixedExpense'].includes(intent) || !fields.amount) {
     return fallback;
   }
   const name = fields.description
-    ? sentenceCase(String(fields.description))
+    ? capitalizeFirst(String(fields.description))
     : t('impact.fallbackName');
   const card = fields.card ? cardNames(context)[String(fields.card)] : undefined;
   const method = String(fields.paymentMethod || '');

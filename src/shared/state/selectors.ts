@@ -7,6 +7,7 @@ import { buildMonthView } from '../selectors/buildMonth';
 import {
   projectCardBill,
   selectCardCycle,
+  selectClosedCycle,
   type OpenCycle,
   type ProjectedCardBill,
 } from '../selectors/cardCycle';
@@ -20,6 +21,8 @@ export const selectViewMonth = (state: StoreState) => state.viewMonth;
 export const selectSaveFailed = (state: StoreState) => state.saveFailed;
 export const selectTheme = (state: StoreState) => state.data.settings.theme;
 export const selectFixedExpenses = (state: StoreState) => state.data.fixedExpenses;
+export const selectVariableExpenses = (state: StoreState) => state.data.variableExpenses;
+export const selectInstallments = (state: StoreState) => state.data.installments;
 export const selectMonthOverrides = (state: StoreState) => state.data.monthOverrides;
 
 const viewDate = memoizeByRefs((viewMonth: string) => parseMonthKey(viewMonth));
@@ -142,14 +145,17 @@ const cardProjections = memoizeByRefs(
     today: string
   ): CardProjection[] =>
     cards.map((card) => {
+      const data = { fixedExpenses, variableExpenses, installments, monthOverrides };
       const cycle = selectCardCycle(card, viewMonth, today);
-      const bill = projectCardBill(card, cycle, {
-        fixedExpenses,
-        variableExpenses,
-        installments,
-        monthOverrides,
-      });
-      return { card, cycle, bill };
+      const closedCycle = selectClosedCycle(card, viewMonth, today);
+      return {
+        card,
+        cycle,
+        bill: projectCardBill(card, cycle, data),
+        closed: closedCycle
+          ? { cycle: closedCycle, bill: projectCardBill(card, closedCycle, data) }
+          : null,
+      };
     })
 );
 
@@ -157,6 +163,8 @@ export interface CardProjection {
   card: StoreState['data']['cards'][number];
   cycle: OpenCycle;
   bill: ProjectedCardBill;
+  /** Fatura que fechou neste mês antes de hoje (só no mês corrente). */
+  closed: { cycle: OpenCycle; bill: ProjectedCardBill } | null;
 }
 
 /**

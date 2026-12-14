@@ -1,3 +1,4 @@
+import { DEFAULT_CARD_ID } from '../../../shared/domain/constants';
 import type { CardBillItem } from '../../../shared/domain/types';
 import { formatMoneyInput, parseMoneyInput } from '../../../shared/lib/format/moneyInput';
 import { createFormHelpers } from '../../../shared/ui/crud/createFormHelpers';
@@ -38,16 +39,18 @@ const installmentFormHelpers = createFormHelpers<
     installmentValue: formatMoneyInput(item.installmentValue),
     totalInstallments: String(item.totalInstallments || ''),
     startMonth: item.startMonth || '',
-    card: item.card || '',
+    card: item.card && item.card !== DEFAULT_CARD_ID ? item.card : '',
   }),
   buildPayload: (currentForm) => {
-    const installmentValue = parseMoneyInput(currentForm.installmentValue);
-    if (installmentValue === null) return null;
+    const installmentValue = parseMoneyInput(currentForm.installmentValue, { allowZero: false });
+    const totalInstallments = Number(currentForm.totalInstallments);
+    if (installmentValue === null || !Number.isInteger(totalInstallments) || totalInstallments < 1)
+      return null;
 
     return {
       name: currentForm.name,
       installmentValue,
-      totalInstallments: Number(currentForm.totalInstallments),
+      totalInstallments,
       startMonth: currentForm.startMonth,
       card: currentForm.card,
     };

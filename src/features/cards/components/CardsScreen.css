@@ -104,6 +104,19 @@
   font-weight: 600;
 }
 
+.ccard-closed {
+  display: grid;
+  gap: var(--s-2);
+  margin-top: var(--s-3);
+  padding: var(--s-3);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+.ccard-closed .ccard-more {
+  margin-top: 0;
+}
+
 .ccard-acts {
   margin-top: var(--s-3);
 }

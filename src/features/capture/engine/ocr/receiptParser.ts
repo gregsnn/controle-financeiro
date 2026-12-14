@@ -1,3 +1,4 @@
+import { daysInMonth } from '../../../../shared/lib/dates';
 import { parseCaptureInput } from '../parser';
 import type { CaptureContext, CaptureDraft } from '../types';
 import type { ParsedReceipt, ReceiptCaptureSource, ReceiptOcrResult } from './types';
@@ -50,19 +51,25 @@ function parseReceiptDateAfter(text: string, pattern: RegExp, windowSize = 90) {
 }
 
 function dayFromReceiptDate(date: string | null) {
-  if (!date) return null;
-  const match = date.match(/^(\d{2})\//);
+  if (!isoDateFromReceiptDate(date)) return null;
+  const match = date?.match(/^(\d{2})\//);
   return match ? Number(match[1]) : null;
 }
 
+/** `dd/mm/aaaa` → `aaaa-mm-dd`, ou `null` se a data não existe (31/02 de um cupom mal lido). */
 function isoDateFromReceiptDate(date: string | null) {
   if (!date) return null;
   const match = date.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
   if (!match) return null;
 
   const [, day, month, year] = match;
+  const monthNumber = Number(month);
+  if (monthNumber < 1 || monthNumber > 12) return null;
+  if (Number(day) < 1 || Number(day) > daysInMonth(`${year}-${month}`)) return null;
   return `${year}-${month}-${day}`;
 }
+
+const squeeze = (value: string) => value.replace(/\s+/g, ' ').trim();
 
 function extractReceiptTotal(text: string) {
   const lines = text
@@ -315,7 +322,13 @@ function draftFromReceipt(source: ReceiptCaptureSource, context: CaptureContext)
       : null;
   if (!total) return [];
 
-  const description = productDescription || merchant || source.fileName;
+  // Nota com vários produtos: o 1º produto com o total da nota enganava ("Arroz,
+  // R$ 1.234,56"); quem vendeu descreve melhor. Com um produto só, ele é a descrição.
+  const manyProducts = nfeXml && (source.text.match(/<det[\s>]/g)?.length ?? 0) > 1;
+  const description = squeeze(
+    (manyProducts ? merchant || productDescription : productDescription || merchant) ||
+      source.fileName
+  );
   const input = `${description} ${total.toFixed(2).replace('.', ',')}`;
   const draft = parseCaptureInput(input, context).draft;
   const receiptDate = nfeXml
@@ -325,6 +338,7 @@ function draftFromReceipt(source: ReceiptCaptureSource, context: CaptureContext)
       : extractReceiptDate(source.text);
   const day = dayFromReceiptDate(receiptDate);
   const isoDate = isoDateFromReceiptDate(receiptDate);
+  const invalidDate = Boolean(receiptDate) && !isoDate;
   const accessKey = nfeXml
     ? extractNfeXmlAccessKey(source.text)
     : danfe
@@ -332,7 +346,8 @@ function draftFromReceipt(source: ReceiptCaptureSource, context: CaptureContext)
       : null;
   const notes = [
     nfeXml ? 'Origem: XML NF-e/NFC-e.' : danfe ? 'Origem: NF-e/DANFE.' : '',
-    merchant ? `Emitente: ${merchant}.` : '',
+    merchant ? `Emitente: ${squeeze(merchant)}.` : '',
+    productDescription ? `Produto: ${squeeze(productDescription)}.` : '',
     accessKey ? `Chave NF-e: ${accessKey}.` : '',
   ]
     .filter(Boolean)
@@ -347,6 +362,7 @@ function draftFromReceipt(source: ReceiptCaptureSource, context: CaptureContext)
         amount: total,
         ...(day ? { day } : {}),
         ...(isoDate ? { date: isoDate } : {}),
+        ...(invalidDate ? { dateInvalid: true } : {}),
         notes,
       },
       confidence: 'medium',

@@ -13,6 +13,8 @@ interface EntityFormModalProps {
   labels: EntityModalLabels;
   onClose: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  /** Pendência do último envio recusado, anunciada junto dos botões. */
+  error?: string | null;
   children: ReactNode;
 }
 
@@ -23,6 +25,7 @@ export function EntityFormModal({
   labels,
   onClose,
   onSubmit,
+  error = null,
   children,
 }: EntityFormModalProps) {
   return (
@@ -32,6 +35,7 @@ export function EntityFormModal({
       submitLabel={labels[mode].submitLabel}
       onClose={onClose}
       onSubmit={onSubmit}
+      error={error}
     >
       {children}
     </RuleModal>

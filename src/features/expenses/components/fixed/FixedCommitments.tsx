@@ -14,6 +14,13 @@ import {
 } from '../../../../shared/state/selectors';
 import { useMonthOverridesActions } from '../../../../shared/state/useMonthOverridesActions';
 import { CommitmentList } from '../../../../shared/ui/crud/CommitmentList';
+import {
+  FORM_MESSAGES,
+  firstPending,
+  hasText,
+  isOptionalDay,
+  isPositiveMoney,
+} from '../../../../shared/ui/crud/formValidation';
 import { MonthAmountField } from '../../../../shared/ui/crud/MonthAmountField';
 import { PaidStatus } from '../../../../shared/ui/crud/PaidStatus';
 import { t } from '../../i18n';
@@ -82,7 +89,14 @@ export function FixedCommitments() {
       emptyForm={() => createFixedExpenseEmptyForm(monthKey, cards[0]?.id ?? '')}
       toForm={(item) => createFixedExpenseEditForm(rawOf(item), monthKey)}
       fromForm={(form) => buildFixedExpensePayload(form, cards)}
-      validate={(form) => !!(form.name.trim() && form.amount !== '' && form.startMonth.trim())}
+      validate={(form) =>
+        firstPending([
+          [hasText(form.name), FORM_MESSAGES.name],
+          [isPositiveMoney(form.amount), FORM_MESSAGES.amount],
+          [isOptionalDay(form.dueDay), FORM_MESSAGES.day],
+          [hasText(form.startMonth), FORM_MESSAGES.startMonth],
+        ])
+      }
       renderForm={(form, setForm) => (
         <FixedExpenseForm form={form} setForm={setForm} cards={cards} />
       )}

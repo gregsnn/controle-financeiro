@@ -39,7 +39,8 @@ export function impactAnnouncement(
   monthKey: string
 ): string {
   const parts = [t('impact.saved', { what: saved })];
-  if (after.status === 'neutral') {
+  // Mês futuro também é "neutral" (previsão): só falta receita quando o motivo diz.
+  if (after.reason === 'noRevenue') {
     parts.push(t('impact.noRevenue', { month: formatMonthName(monthKey) }));
   } else {
     parts.push(
@@ -78,11 +79,11 @@ export function CaptureImpact({
     anotherRef.current?.focus();
   }, []);
 
-  const neutral = after.status === 'neutral';
+  const neutral = after.reason === 'noRevenue';
   const worse = isWorse(before, after);
   const afterPerDay = perDay(after);
   const beforePerDay = perDay(before);
-  const above = after.V - after.E;
+  const above = after.Vtoday - after.E;
   const beforeText = beforePerDay
     ? t('impact.beforePerDay', { amount: formatBRL(before.S), perDay: beforePerDay })
     : t('impact.before', { amount: formatBRL(before.S) });
@@ -132,11 +133,15 @@ export function CaptureImpact({
             </div>
           ) : (
             <p className="impact-chip">
-              <PaceChip status={after.status} soft />
+              <PaceChip
+                status={after.status}
+                label={after.tense === 'future' ? t('impact.forecast') : undefined}
+                soft
+              />
             </p>
           )}
           <Ruler
-            V={after.V}
+            V={after.tense === 'current' ? after.Vtoday : after.V}
             L={after.L}
             E={after.E}
             day={after.tense === 'current' ? after.d : null}

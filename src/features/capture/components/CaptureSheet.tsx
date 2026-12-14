@@ -88,7 +88,7 @@ export function CaptureSheet({ open, onClose, photoRequest = 0 }: CaptureSheetPr
     if (!draft) return;
     setInfo(null);
     if (!draft.fields.amount && draft.intent !== 'markAsPaid') {
-      setError(t('error.noAmount'));
+      setError(t(draft.fields.amountNegative ? 'error.negativeAmount' : 'error.noAmount'));
       return;
     }
     if (!canSave) {
@@ -149,6 +149,20 @@ export function CaptureSheet({ open, onClose, photoRequest = 0 }: CaptureSheetPr
   const undo = () => {
     if (!impact) return;
     impact.created.forEach(({ entity, id }) => store.actions.discard(entity, id));
+    // Fatura informada ou paga: devolve o ajuste do mês como estava.
+    impact.overrides.forEach(({ identity, before }) => {
+      if (before) {
+        store.actions.upsertMonthOverride({
+          ...identity,
+          amount: before.amount,
+          paid: before.paid,
+          name: before.name,
+          hidden: before.hidden,
+        });
+      } else {
+        store.actions.clearMonthOverride(identity);
+      }
+    });
     setText(impact.text);
     setImpact(null);
     setInfo(t('sheet.undone'));
@@ -159,7 +173,7 @@ export function CaptureSheet({ open, onClose, photoRequest = 0 }: CaptureSheetPr
     <>
       <ModalShell
         open={open && !reviewDraft}
-        title={impact ? t('impact.title') : t('sheet.title')}
+        title={impact ? impact.title : t('sheet.title')}
         hideTitle={Boolean(impact)}
         onClose={close}
         status={
@@ -180,7 +194,7 @@ export function CaptureSheet({ open, onClose, photoRequest = 0 }: CaptureSheetPr
             monthKey={captureContext.currentMonthKey}
             saved={impact.saved}
             note={impact.note}
-            canUndo={impact.created.length > 0}
+            canUndo={impact.created.length > 0 || impact.overrides.length > 0}
             onUndo={undo}
             onAnother={another}
           />

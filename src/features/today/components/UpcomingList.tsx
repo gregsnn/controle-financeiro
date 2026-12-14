@@ -16,9 +16,11 @@ export function UpcomingList({
 }) {
   const fixed = useFinanceSelector(selectMonthFixedExpenses);
   const fromDay = margin.tense === 'current' ? margin.d : 1;
+  // Dia 31 em fevereiro vence no último dia do mês (como a fatura do cartão faz).
+  const dueOf = (item: { dueDay?: number | null }) => Math.min(item.dueDay ?? 0, margin.D);
   const next = fixed
-    .filter((item) => !item.paid && (item.dueDay ?? 0) >= fromDay)
-    .sort((a, b) => (a.dueDay ?? 0) - (b.dueDay ?? 0))
+    .filter((item) => !item.paid && dueOf(item) >= fromDay)
+    .sort((a, b) => dueOf(a) - dueOf(b))
     .slice(0, LIMIT);
 
   const when = (day: number) => {
@@ -42,11 +44,11 @@ export function UpcomingList({
           next.map((item) => (
             <div className="row" key={item.id}>
               <span className="tile" aria-hidden="true">
-                {item.dueDay}
+                {dueOf(item)}
               </span>
               <span className="tx">
                 <b>{item.name}</b>
-                <span>{when(item.dueDay ?? 0)}</span>
+                <span>{when(dueOf(item))}</span>
               </span>
               <span className="val">{formatBRL(item.amount)}</span>
             </div>

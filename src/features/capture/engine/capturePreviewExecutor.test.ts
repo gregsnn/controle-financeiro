@@ -39,7 +39,7 @@ describe('capture preview and executor', () => {
 
     expect(mockedActions.addVariableExpense).toHaveBeenCalledWith(
       expect.objectContaining({
-        name: 'mercado',
+        name: 'Mercado',
         amount: 123.45,
         monthKey: '2026-05',
         category: 'casa',
@@ -57,7 +57,7 @@ describe('capture preview and executor', () => {
       mockedActions
     );
     expect(mockedActions.addFixedExpense).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'internet', amount: 120, dueDay: 10 })
+      expect.objectContaining({ name: 'Internet', amount: 120, dueDay: 10 })
     );
 
     await executeCaptureDraft(
@@ -67,7 +67,7 @@ describe('capture preview and executor', () => {
     );
     expect(mockedActions.addInstallment).toHaveBeenCalledWith(
       expect.objectContaining({
-        name: 'geladeira',
+        name: 'Geladeira',
         totalInstallments: 10,
         installmentValue: 240,
         card: 'itau',
@@ -101,7 +101,7 @@ describe('capture preview and executor', () => {
     );
     expect(mockedActions.addInstallment).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        name: 'iphone 16 pro',
+        name: 'Iphone 16 pro',
         totalInstallments: 18,
         installmentValue: 400,
         card: 'santander',
@@ -186,7 +186,7 @@ describe('capture preview and executor', () => {
       mockedActions
     );
     expect(mockedActions.addRevenue).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'salario', baseAmount: 5000, paymentDay: 5, recurring: true })
+      expect.objectContaining({ name: 'Salario', baseAmount: 5000, paymentDay: 5, recurring: true })
     );
 
     await executeCaptureDraft(
