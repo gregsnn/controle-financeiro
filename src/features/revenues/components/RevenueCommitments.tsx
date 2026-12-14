@@ -82,7 +82,7 @@ export function RevenueCommitments({ autoCreate = false }: { autoCreate?: boolea
             paid={item.received}
             paidLabel={t('row.received')}
             todoLabel={t('row.markReceived')}
-            ariaLabel={t('row.markReceivedLabel', { name: item.name })}
+            name={item.name}
             onChange={(value) => setMonthRevenueReceived(item.id, value)}
           />
         ),

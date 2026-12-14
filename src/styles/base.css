@@ -266,7 +266,7 @@ svg.i {
   gap: var(--s-3);
   min-height: 60px;
   padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4);
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--divider);
 }
 
 .list > :first-child,
@@ -359,7 +359,7 @@ svg.i {
   width: 100%;
   min-height: 52px;
   padding: 0 var(--s-4);
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--divider);
   color: var(--brand);
   font-size: var(--t-14);
   font-weight: 600;
@@ -477,7 +477,7 @@ svg.i {
 }
 
 .calc .sum {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--divider);
   color: var(--ink);
   font-weight: 600;
   min-height: 42px;
@@ -560,4 +560,9 @@ svg.i {
 
 .commitments {
   max-width: 760px;
+}
+
+.field .req {
+  color: var(--ink-2);
+  font-weight: 400;
 }

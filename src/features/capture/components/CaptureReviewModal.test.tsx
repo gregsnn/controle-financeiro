@@ -40,7 +40,7 @@ describe('CaptureReviewModal', () => {
     fireEvent.change(screen.getByLabelText('Tipo'), {
       target: { value: 'variableExpense' },
     });
-    fireEvent.change(screen.getByLabelText('Descrição'), {
+    fireEvent.change(screen.getByLabelText(/^Descrição/), {
       target: { value: 'Mercado' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
@@ -121,5 +121,39 @@ describe('CaptureReviewModal', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
 
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('ao salvar sem valor: alerta único, aria-invalid, describedby e foco no primeiro campo inválido', () => {
+    const executorActions = actions();
+    const draft = parseCaptureInput('cartao 200', captureTestContext).draft;
+    render(
+      <CaptureReviewModal
+        draft={draft}
+        captureContext={captureTestContext}
+        executorActions={executorActions}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+        onSavedAndAddAnother={vi.fn()}
+      />
+    );
+    fireEvent.change(screen.getByLabelText('Tipo'), { target: { value: 'variableExpense' } });
+    fireEvent.change(screen.getByLabelText(/^Valor/), { target: { value: '' } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('Falta preencher: valor, descrição.');
+    expect(screen.getAllByText(/Falta preencher/)).toHaveLength(1);
+    const description = screen.getByLabelText(/^Descrição/);
+    const amount = screen.getByLabelText(/^Valor/);
+    expect(amount).toHaveAttribute('aria-invalid', 'true');
+    expect(amount).toHaveAttribute('aria-describedby', alert.id);
+    expect(description).toHaveAttribute('aria-invalid', 'true');
+    expect(amount).toHaveAttribute('aria-required', 'true');
+    expect(amount).toHaveFocus();
+    expect(screen.getByLabelText(/^Valor \(obrigatório\)/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Dia')).not.toHaveAttribute('aria-required');
+    expect(executorActions.addVariableExpense).not.toHaveBeenCalled();
   });
 });

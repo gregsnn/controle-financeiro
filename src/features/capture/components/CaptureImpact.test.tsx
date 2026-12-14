@@ -55,6 +55,7 @@ describe('CaptureImpact', () => {
     ).toBeInTheDocument();
     // Sem piora: só o chip do estado (ícone + texto), sem aviso.
     expect(screen.getByText('No ritmo')).toBeInTheDocument();
+    expect(screen.queryByText(/Seu mês passou/)).not.toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.getByRole('img', { name: /Gasto de/ })).toBeInTheDocument();
 
@@ -71,7 +72,7 @@ describe('CaptureImpact', () => {
       { note: undefined, saved: 'Jantar, R$ 180,00 no Pix' }
     );
 
-    expect(screen.getByRole('status')).toHaveTextContent(
+    expect(screen.getByText(/Seu mês passou/).closest('.notice')).toHaveTextContent(
       /Seu mês passou de No ritmo para Apertando\. Você está R\$\s98,75 acima do esperado para hoje\./
     );
   });
@@ -81,7 +82,7 @@ describe('CaptureImpact', () => {
 
     expect(screen.getByText(/^Passou R\$\s305,80 do Livre$/)).toBeInTheDocument();
     expect(screen.getByText('no mês')).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent(
+    expect(screen.getByText(/Seu mês passou/).closest('.notice')).toHaveTextContent(
       'Seu mês passou de No ritmo para Estourou.'
     );
   });

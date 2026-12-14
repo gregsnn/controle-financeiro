@@ -86,7 +86,7 @@ export function InstallmentCommitments() {
             paid={item.paid}
             paidLabel={t('row.paid')}
             todoLabel={t('row.markPaid')}
-            ariaLabel={t('row.markPaidLabel', { name: item.name })}
+            name={item.name}
             onChange={(paid) => toggleMonthPaid(OVERRIDE_TYPES.INSTALLMENT_PAYMENT, item.id, paid)}
           />
         ),

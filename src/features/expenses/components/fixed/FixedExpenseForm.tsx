@@ -4,6 +4,7 @@ import { normalizeCardName } from '../../../../shared/lib/i18n';
 import { applyMoneyMaskPreservingCaret } from '../../../../shared/lib/format/moneyInput';
 import { categoryOptions } from '../../../../shared/ui/constants';
 import { Input } from '../../../../shared/ui/inputs';
+import { t } from '../../i18n';
 
 export type FixedExpenseFormState = {
   name: string;
@@ -96,13 +97,12 @@ export function FixedExpenseForm({ form, setForm, cards }: FixedExpenseFormProps
       </div>
       <div className="form-grid">
         <label className="field">
-          <span>Forma de pagamento</span>
+          <span>{t('fixed.paymentMethod')}</span>
           <select
             value={form.paymentMethod}
             onChange={(e: ChangeEvent<HTMLSelectElement>) =>
               setForm((prev) => ({ ...prev, paymentMethod: e.target.value }))
             }
-            aria-label="Forma de pagamento"
           >
             {paymentOptions.map((option) => (
               <option key={option.value} value={option.value}>
@@ -113,13 +113,12 @@ export function FixedExpenseForm({ form, setForm, cards }: FixedExpenseFormProps
         </label>
         {form.paymentMethod === 'cartao' ? (
           <label className="field">
-            <span>Cartão</span>
+            <span>{t('fixed.card')}</span>
             <select
               value={form.card}
               onChange={(e: ChangeEvent<HTMLSelectElement>) =>
                 setForm((prev) => ({ ...prev, card: e.target.value }))
               }
-              aria-label="Cartão"
             >
               {cardOptions.map((option) => (
                 <option key={option.value} value={option.value}>

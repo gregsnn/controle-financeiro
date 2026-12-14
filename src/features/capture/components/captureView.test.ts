@@ -67,4 +67,19 @@ describe('captureView', () => {
     expect(missing.length).toBeGreaterThan(0);
     expect(missing.every((row) => row.doubt)).toBe(true);
   });
+
+  it('texto de salvo sem descrição usa "Gasto" e um único valor, sem "r$" minúsculo', () => {
+    const draft = parse('230');
+    const text = savedText(
+      {
+        ...draft,
+        intent: 'variableExpense',
+        fields: { ...draft.fields, amount: 230, description: '' },
+      },
+      captureMatrixContext,
+      'Despesa variável - R$ 230,00'
+    );
+    expect(text).toMatch(/^Gasto, R\$\s230,00$/);
+    expect(text).not.toMatch(/r\$/);
+  });
 });

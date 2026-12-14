@@ -55,6 +55,7 @@ export const capturePtBR = {
 
   'impact.title': 'Gasto salvo',
   'impact.saved': 'Salvo: {what}',
+  'impact.fallbackName': 'Gasto',
   'impact.savedInstallment': '{name}, {amount} em {count}x',
   'impact.savedSimple': '{name}, {amount}',
   'impact.via': ' no {method}',
@@ -91,6 +92,7 @@ export const capturePtBR = {
   'review.target': 'O que foi pago',
   'review.select': 'Escolher',
   'review.recurring': 'Repete todo mês',
+  'review.required': '(obrigatório)',
   'review.missing': 'Falta preencher: {fields}.',
   'review.missingWarning': 'Preencha os campos que faltam antes de salvar.',
   'review.unknownIntent': 'Escolha o tipo do lançamento.',

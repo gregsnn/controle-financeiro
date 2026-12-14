@@ -4,19 +4,18 @@ interface PaidStatusProps {
   paid: boolean;
   paidLabel: string;
   todoLabel: string;
-  /** Nome acessível estável ("Marcar Aluguel como pago"); o estado vai em `aria-pressed`. */
-  ariaLabel: string;
+  /** Item do botão ("Aluguel"): o nome acessível é "Marcar como pago: Aluguel" (WCAG 2.5.3). */
+  name: string;
   onChange: (paid: boolean) => void;
 }
 
 /** "Pago" em verde com check, ou o botão "Marcar como pago" (substitui os toggles). */
-export function PaidStatus({ paid, paidLabel, todoLabel, ariaLabel, onChange }: PaidStatusProps) {
+export function PaidStatus({ paid, paidLabel, todoLabel, name, onChange }: PaidStatusProps) {
   return (
     <button
       type="button"
       className={`status ${paid ? 'done' : 'todo'}`}
-      aria-pressed={paid}
-      aria-label={ariaLabel}
+      aria-label={`${paid ? paidLabel : todoLabel}: ${name}`}
       onClick={() => onChange(!paid)}
     >
       {paid ? <Icon name="ok" /> : null}

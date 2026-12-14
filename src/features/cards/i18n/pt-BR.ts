@@ -22,7 +22,6 @@ export const cardsPtBR = {
   'bill.dueUnknown': 'não informado',
   'bill.paid': 'Fatura paga',
   'bill.markPaid': 'Marcar fatura como paga',
-  'bill.markPaidLabel': 'Marcar a fatura do {name} como paga',
   'bill.items': 'Ver {count} lançamentos',
   'bill.itemsOne': 'Ver 1 lançamento',
   'bill.itemInstallment': 'parcela',

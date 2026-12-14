@@ -10,7 +10,7 @@ import type { CaptureDraft } from '../engine/types';
 import { useCaptureWiring } from '../hooks/useCaptureWiring';
 import { t } from '../i18n';
 import { CaptureForm } from './CaptureForm';
-import { CaptureImpact } from './CaptureImpact';
+import { CaptureImpact, impactAnnouncement } from './CaptureImpact';
 import { CaptureReviewModal } from './CaptureReviewModal';
 import {
   buildImpact,
@@ -162,6 +162,16 @@ export function CaptureSheet({ open, onClose, photoRequest = 0 }: CaptureSheetPr
         title={impact ? t('impact.title') : t('sheet.title')}
         hideTitle={Boolean(impact)}
         onClose={close}
+        status={
+          impact
+            ? impactAnnouncement(
+                impact.before,
+                impact.after,
+                impact.saved,
+                captureContext.currentMonthKey
+              )
+            : ''
+        }
       >
         {impact ? (
           <CaptureImpact

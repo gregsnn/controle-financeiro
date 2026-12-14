@@ -17,7 +17,8 @@ interface PaceHeroProps {
 export function Amount({ value, tone }: { value: number; tone?: 'over' }) {
   const { integer, cents } = splitBRL(value);
   return (
-    <p className={`amount${tone ? ` ${tone}` : ''}`} aria-label={formatBRL(value)}>
+    <p className={`amount${tone ? ` ${tone}` : ''}`}>
+      <span className="sr-only">{formatBRL(value)}</span>
       <small aria-hidden="true">R$</small>
       <span aria-hidden="true">{integer}</span>
       <sup aria-hidden="true">,{cents}</sup>

@@ -31,6 +31,34 @@ function perDay(margin: MonthMargin) {
   return margin.Q !== null && margin.S >= 0 ? formatBRL(margin.Q) : null;
 }
 
+/** Texto lido pela região de status do diálogo: salvo, quanto sobra e, se piorou, o aviso. */
+export function impactAnnouncement(
+  before: MonthMargin,
+  after: MonthMargin,
+  saved: string,
+  monthKey: string
+): string {
+  const parts = [t('impact.saved', { what: saved })];
+  if (after.status === 'neutral') {
+    parts.push(t('impact.noRevenue', { month: formatMonthName(monthKey) }));
+  } else {
+    parts.push(
+      after.S >= 0
+        ? t('impact.left', { amount: formatBRL(after.S) })
+        : t('impact.passed', { amount: formatBRL(after.S) })
+    );
+    if (isWorse(before, after)) {
+      parts.push(
+        t('impact.worse', {
+          from: t(`state.${before.status}`),
+          to: t(`state.${after.status}`),
+        })
+      );
+    }
+  }
+  return parts.join('. ').replace(/<[^>]+>/g, '');
+}
+
 /**
  * Depois de salvar: quanto sobra no mês e por dia, como era antes, aviso se o estado
  * piorou e a régua já com o gasto novo.
@@ -60,7 +88,7 @@ export function CaptureImpact({
     : t('impact.before', { amount: formatBRL(before.S) });
 
   return (
-    <div className="impact" aria-live="polite">
+    <div className="impact">
       <p className="impact-saved">
         <Icon name="ok" />
         <span>{t('impact.saved', { what: saved })}</span>
@@ -86,7 +114,7 @@ export function CaptureImpact({
             {note ? ` ${note}` : ''}
           </p>
           {worse ? (
-            <div className={`notice ${after.status}`} role="status">
+            <div className={`notice ${after.status}`}>
               <Icon name={after.status} />
               <span>
                 <RichText

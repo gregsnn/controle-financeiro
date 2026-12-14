@@ -101,7 +101,7 @@ export function FixedCommitments() {
             paid={item.paid}
             paidLabel={t('fixed.paid')}
             todoLabel={t('fixed.markPaid')}
-            ariaLabel={t('fixed.markPaidLabel', { name: item.name })}
+            name={item.name}
             onChange={(paid) =>
               toggleMonthPaid(OVERRIDE_TYPES.FIXED_EXPENSE_PAYMENT, item.id, paid)
             }

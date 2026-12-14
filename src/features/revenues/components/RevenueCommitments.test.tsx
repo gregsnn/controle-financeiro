@@ -31,7 +31,7 @@ describe('RevenueCommitments', () => {
       data: { revenues: [revenue({ paymentDay: 30 })] },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Marcar Salário como recebido' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Marcar como recebido: Salário' }));
 
     expect(store.getState().data.monthOverrides).toEqual([
       expect.objectContaining({ type: 'revenuePayment', itemId: 'rev_salario', paid: true }),

@@ -136,7 +136,7 @@ export function CardBillCard({
           paid={paid}
           paidLabel={t('bill.paid')}
           todoLabel={t('bill.markPaid')}
-          ariaLabel={t('bill.markPaidLabel', { name })}
+          name={name}
           onChange={onTogglePaid}
         />
       </div>

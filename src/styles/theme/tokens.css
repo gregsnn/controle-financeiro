@@ -5,6 +5,8 @@
  *
  * Contraste (claro): ink 17,2:1 · ink-2 8,5:1 · ink-3 5,7:1 (4,9 no canvas) ·
  * ok 5,8:1 · warn 6,2:1 · over 5,7:1. Barras (`*-fill`) ≥ 3:1 (elemento gráfico).
+ * Bordas de controles e cartões (`--line`, `--line-strong`) e o trilho da régua (`--track`)
+ * ≥ 3:1 (1.4.11); `--divider` é o filete decorativo, sem exigência de contraste.
  */
 :root,
 [data-theme='light'] {
@@ -14,8 +16,9 @@
   --ink: #151a2d;
   --ink-2: #454c63;
   --ink-3: #5e6680;
-  --line: #d5d9e3;
-  --line-strong: #8b93a9;
+  --line: #8a91a6;
+  --line-strong: #7f879d;
+  --divider: #d5d9e3;
   --brand: #24316e;
   --brand-soft: #e2e6f6;
   --on-brand: #ffffff;
@@ -28,7 +31,7 @@
   --over: #a82117;
   --over-bg: #fadeda;
   --over-fill: #c9372b;
-  --track: #dde1ea;
+  --track: #8a91a6;
   --focus: #24316e;
   --scrim: rgba(21, 26, 45, 0.46);
   --shadow-1: 0 1px 2px rgba(21, 26, 45, 0.08);
@@ -58,7 +61,8 @@
   --ink: #eef0f8;
   --ink-2: #bcc2d6;
   --ink-3: #9ca4bc;
-  --line: #2c324a;
+  --line: #5f6783;
+  --divider: #2c324a;
   --line-strong: #6b7390;
   --brand: #b3bff8;
   --brand-soft: #262d4d;
@@ -72,7 +76,7 @@
   --over: #ffa196;
   --over-bg: #3b1714;
   --over-fill: #e5584b;
-  --track: #2a3048;
+  --track: #5f6783;
   --focus: #b3bff8;
   --scrim: rgba(4, 6, 14, 0.62);
   --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);

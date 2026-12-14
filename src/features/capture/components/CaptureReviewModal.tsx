@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { executeCaptureDraft, type CaptureExecutorActions } from '../engine/executor';
 import { recordCaptureMetric } from '../engine/metrics';
 import { rememberCaptureDraft } from '../engine/preferences';
@@ -76,6 +76,9 @@ export function CaptureReviewModal({
   const [intent, setIntent] = useState<CaptureIntent>('unknown');
   const [fields, setFields] = useState<CaptureFields>({});
   const [error, setError] = useState('');
+  const [attempted, setAttempted] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const errorId = useId();
 
   useEffect(() => {
     if (!draft) return;
@@ -84,6 +87,7 @@ export function CaptureReviewModal({
     );
     setFields(draft.fields);
     setError('');
+    setAttempted(false);
   }, [draft]);
 
   const editedDraft = useMemo<CaptureDraft | null>(() => {
@@ -99,6 +103,26 @@ export function CaptureReviewModal({
     };
   }, [draft, fields, intent]);
   const preview = editedDraft ? buildCapturePreview(editedDraft) : null;
+  const missing = editedDraft?.missingFields ?? [];
+  const missingMessage = missing.length
+    ? t('review.missing', { fields: missing.map(missingLabel).join(', ') })
+    : '';
+  const required = new Set(requiredFields(intent, {}));
+  const showMissing = attempted && missing.length > 0;
+
+  /** Atributos de validação do campo: obrigatório, inválido (após tentar salvar) e a mensagem. */
+  const fieldProps = (key: string) => ({
+    'data-field': key,
+    'aria-required': required.has(key) || undefined,
+    'aria-invalid': showMissing && missing.includes(key) ? true : undefined,
+    'aria-describedby': showMissing && missing.includes(key) ? errorId : undefined,
+  });
+  const label = (text: string, key: string) => (
+    <span>
+      {text}
+      {required.has(key) ? <span className="req"> {t('review.required')}</span> : null}
+    </span>
+  );
 
   const updateField = (key: string, value: string | boolean) => {
     setFields((prev) => ({ ...prev, [key]: value }));
@@ -122,6 +146,16 @@ export function CaptureReviewModal({
 
   const save = async (afterSave: (draft: CaptureDraft) => void) => {
     if (!editedDraft) return;
+
+    if (editedDraft.missingFields.length > 0) {
+      setAttempted(true);
+      setError('');
+      const first = editedDraft.missingFields
+        .map((key) => formRef.current?.querySelector<HTMLElement>(`[data-field="${key}"]`))
+        .find(Boolean);
+      first?.focus();
+      return;
+    }
 
     let result;
     try {
@@ -153,7 +187,7 @@ export function CaptureReviewModal({
 
   return (
     <ModalShell open={Boolean(draft)} title={t('review.title')} onClose={closeAsCancelled}>
-      <form className="modal-form capture-review-form" onSubmit={submit}>
+      <form className="modal-form capture-review-form" onSubmit={submit} ref={formRef} noValidate>
         {preview ? (
           <div className="capture-review-preview">
             <strong>{preview.title}</strong>
@@ -176,8 +210,9 @@ export function CaptureReviewModal({
             </select>
           </label>
           <label className="field">
-            <span>{t('review.description')}</span>
+            {label(t('review.description'), 'description')}
             <input
+              {...fieldProps('description')}
               value={String(fields.description || '')}
               onChange={(event) => updateField('description', event.target.value)}
             />
@@ -186,8 +221,9 @@ export function CaptureReviewModal({
 
         <div className="form-grid tri">
           <label className="field">
-            <span>{t('review.amount')}</span>
+            {label(t('review.amount'), 'amount')}
             <input
+              {...fieldProps('amount')}
               type="number"
               min="0"
               step="0.01"
@@ -196,8 +232,9 @@ export function CaptureReviewModal({
             />
           </label>
           <label className="field">
-            <span>{t('review.day')}</span>
+            {label(t('review.day'), 'day')}
             <input
+              {...fieldProps('day')}
               type="number"
               min="1"
               max="31"
@@ -206,8 +243,9 @@ export function CaptureReviewModal({
             />
           </label>
           <label className="field">
-            <span>{t('review.installments')}</span>
+            {label(t('review.installments'), 'totalInstallments')}
             <input
+              {...fieldProps('totalInstallments')}
               type="number"
               min="1"
               value={String(fields.totalInstallments || '')}
@@ -244,8 +282,9 @@ export function CaptureReviewModal({
             </select>
           </label>
           <label className="field">
-            <span>{t('review.card')}</span>
+            {label(t('review.card'), 'card')}
             <select
+              {...fieldProps('card')}
               value={String(fields.card || '')}
               onChange={(event) => updateField('card', event.target.value)}
             >
@@ -258,8 +297,9 @@ export function CaptureReviewModal({
             </select>
           </label>
           <label className="field">
-            <span>{t('review.target')}</span>
+            {label(t('review.target'), 'target')}
             <select
+              {...fieldProps('target')}
               value={
                 fields.paymentTarget && fields.paymentTargetType
                   ? `${fields.paymentTargetType}:${fields.paymentTarget}`
@@ -286,14 +326,16 @@ export function CaptureReviewModal({
           <span>{t('review.recurring')}</span>
         </label>
 
-        {editedDraft?.missingFields.length ? (
-          <p className="capture-review-error">
-            {t('review.missing', {
-              fields: editedDraft.missingFields.map(missingLabel).join(', '),
-            })}
+        {showMissing ? (
+          <p className="capture-review-error" id={errorId} role="alert">
+            {missingMessage}
           </p>
         ) : null}
-        {error ? <p className="capture-review-error">{error}</p> : null}
+        {error ? (
+          <p className="capture-review-error" role="alert">
+            {error}
+          </p>
+        ) : null}
 
         <div className="factions">
           <button className="btn-save" type="submit">

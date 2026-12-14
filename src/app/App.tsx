@@ -21,7 +21,7 @@ import { LoadingScreen } from './components/LoadingScreen';
 import { Shell } from './components/Shell';
 import { useHashImport } from './hooks/useHashImport';
 import { t } from './i18n';
-import { useRoute, type RouteId } from './navigation';
+import { DESTINATIONS, useRoute, type RouteId } from './navigation';
 
 /**
  * Shell do app: carga, navegação por hash, captura (Ctrl/Cmd+K) e menu de backup.
@@ -37,6 +37,12 @@ export default function App() {
   const [confirmReset, setConfirmReset] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   useThemeSync();
+
+  // 2.4.2: o título da página acompanha a tela atual.
+  useEffect(() => {
+    const destination = DESTINATIONS.find((item) => item.id === route.id);
+    document.title = destination ? `${t(destination.labelKey)} · ${t('app.name')}` : t('app.name');
+  }, [route.id]);
 
   const notify = useCallback((text: string) => setToast({ id: toastId(), text }), []);
   const dismissToast = useCallback(() => setToast(null), []);

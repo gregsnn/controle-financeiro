@@ -133,4 +133,14 @@ describe('App ligado ao store', () => {
     expect(store.getState().data.revenues).toHaveLength(0);
     expect(await screen.findByText('Dados apagados.')).toBeInTheDocument();
   });
+
+  it('o título do documento acompanha a rota', async () => {
+    await renderWithStore(<App />, { now: TODAY, data });
+    expect(document.title).toBe('Hoje · Controle Financeiro');
+    act(() => {
+      window.location.hash = '#/cartoes';
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(document.title).toBe('Cartões · Controle Financeiro');
+  });
 });

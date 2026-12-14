@@ -192,7 +192,9 @@ export function savedText(draft: CaptureDraft, context: CaptureContext, fallback
   if (!['variableExpense', 'installment', 'fixedExpense'].includes(intent) || !fields.amount) {
     return fallback;
   }
-  const name = sentenceCase(String(fields.description || fallback));
+  const name = fields.description
+    ? sentenceCase(String(fields.description))
+    : t('impact.fallbackName');
   const card = fields.card ? cardNames(context)[String(fields.card)] : undefined;
   const method = String(fields.paymentMethod || '');
   const via =

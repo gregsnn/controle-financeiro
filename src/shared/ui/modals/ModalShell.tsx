@@ -6,6 +6,8 @@ interface ModalShellProps {
   /** Título só para leitores de tela (o conteúdo já se apresenta, ex.: "Salvo: …"). */
   hideTitle?: boolean;
   onClose: () => void;
+  /** Mensagem de status anunciada (região `role=status` persistente dentro do diálogo). */
+  status?: string;
   children: ReactNode;
 }
 
@@ -16,7 +18,14 @@ const FOCUSABLE =
  * Diálogo modal: sheet no celular, caixa central no desktop. Foca o primeiro campo,
  * fecha com Escape ou no fundo e devolve o foco a quem abriu.
  */
-export function ModalShell({ open, title, hideTitle = false, onClose, children }: ModalShellProps) {
+export function ModalShell({
+  open,
+  title,
+  hideTitle = false,
+  onClose,
+  status = '',
+  children,
+}: ModalShellProps) {
   const titleId = useId();
   const boxRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -31,11 +40,42 @@ export function ModalShell({ open, title, hideTitle = false, onClose, children }
       if (event.key === 'Escape') {
         event.stopPropagation();
         onCloseRef.current();
+        return;
+      }
+      if (event.key !== 'Tab' || !boxRef.current) return;
+      const focusable = Array.from(boxRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+        (element) => element.tabIndex >= 0 && !element.closest('[inert]')
+      );
+      if (focusable.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const firstElement = focusable[0];
+      const lastElement = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      const outside = !boxRef.current.contains(active);
+      if (event.shiftKey && (active === firstElement || outside)) {
+        event.preventDefault();
+        lastElement.focus();
+      } else if (!event.shiftKey && (active === lastElement || outside)) {
+        event.preventDefault();
+        firstElement.focus();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
+
+    // O resto do app fica inerte (sem foco, sem leitor de tela) enquanto o diálogo está aberto.
+    const layer = boxRef.current?.closest('.modal-bg');
+    const restore: Array<() => void> = [];
+    Array.from(layer?.parentElement?.children ?? []).forEach((sibling) => {
+      if (sibling === layer || sibling.hasAttribute('inert')) return;
+      sibling.setAttribute('inert', '');
+      restore.push(() => sibling.removeAttribute('inert'));
+    });
+
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
+      restore.forEach((undo) => undo());
       if (opener && document.contains(opener)) opener.focus();
     };
   }, [open]);
@@ -55,6 +95,9 @@ export function ModalShell({ open, title, hideTitle = false, onClose, children }
         <h2 className={hideTitle ? 'sr-only' : 'modal-title'} id={titleId}>
           {title}
         </h2>
+        <div className="sr-only" role="status" aria-live="polite">
+          {status}
+        </div>
         {children}
       </div>
     </div>

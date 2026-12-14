@@ -51,10 +51,7 @@ describe('CardsScreen', () => {
     const { store } = await renderWithStore(<CardsScreen />, {
       now: TODAY,
       data: {
-        cards: [
-          card(),
-          card({ id: 'card_sa', name: 'Santander', closingDay: null, dueDay: 10 }),
-        ],
+        cards: [card(), card({ id: 'card_sa', name: 'Santander', closingDay: null, dueDay: 10 })],
       },
     });
 
@@ -77,7 +74,7 @@ describe('CardsScreen', () => {
       data: { cards: [card()], installments: [installment()] },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Marcar a fatura do Nubank como paga' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Marcar fatura como paga: Nubank' }));
 
     const types = store.getState().data.monthOverrides.map((override) => override.type);
     expect(types).toEqual(expect.arrayContaining(['cardBillPayment', 'installmentPayment']));

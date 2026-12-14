@@ -40,7 +40,7 @@ describe('PaceHero', () => {
     const { container } = renderHero({});
     expect(screen.getByText('No ritmo').querySelector('svg')).not.toBeNull();
     expect(screen.getByText('Sobra até o fim do mês')).toBeInTheDocument();
-    expect(screen.getByLabelText('R$ 3.310,00')).toBeInTheDocument();
+    expect(screen.getByText('R$ 3.310,00', { selector: '.amount .sr-only' })).toBeInTheDocument();
     expect(screen.getByText(/Você pode gastar/)).toHaveTextContent(
       'Você pode gastar R$ 183,89 por dia até o dia 31.'
     );
@@ -142,5 +142,11 @@ describe('PaceHero', () => {
   it('receita ainda não recebida aparece como "a receber"', () => {
     renderHero({ toReceive: 1200 });
     expect(screen.getByText('R$ 1.200,00 ainda a receber.')).toBeInTheDocument();
+  });
+
+  it('o valor herói não usa aria-label em <p> (4.1.2)', () => {
+    const { container } = renderHero({});
+    expect(container.querySelector('p.amount')).not.toHaveAttribute('aria-label');
+    expect(container.querySelector('p.amount')).toHaveTextContent('R$ 3.310,00');
   });
 });

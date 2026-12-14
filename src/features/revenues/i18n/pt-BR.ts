@@ -5,7 +5,6 @@ export const revenuesPtBR = {
   'section.total': '{amount}, {received} recebidos',
   'row.received': 'Recebido',
   'row.markReceived': 'Marcar como recebido',
-  'row.markReceivedLabel': 'Marcar {name} como recebido',
   'row.edit': 'Editar',
   'row.close': 'Encerrar',
   'row.monthAmount': 'Valor em {month}',

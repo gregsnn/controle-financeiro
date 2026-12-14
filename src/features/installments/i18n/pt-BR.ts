@@ -6,7 +6,6 @@ export const installmentsPtBR = {
   'row.progress': 'Parcela {current} de {total}, {card}',
   'row.paid': 'Paga',
   'row.markPaid': 'Marcar como paga',
-  'row.markPaidLabel': 'Marcar a parcela de {name} como paga',
   'row.edit': 'Editar',
   'row.close': 'Encerrar',
   'modal.createTitle': 'Novo parcelamento',

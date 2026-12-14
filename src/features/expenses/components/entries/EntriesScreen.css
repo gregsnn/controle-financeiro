@@ -46,7 +46,7 @@
   justify-content: space-between;
   gap: var(--s-3);
   padding: 10px 0;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--divider);
   font-size: var(--t-14);
 }
 

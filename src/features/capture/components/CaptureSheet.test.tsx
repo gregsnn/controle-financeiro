@@ -105,9 +105,11 @@ describe('CaptureSheet', () => {
     expect(await screen.findByText(/^Salvo: Jantar, R\$\s500,00 no Pix$/)).toBeInTheDocument();
     const saved = store.getState().data.variableExpenses.find((item) => item.name !== 'Uber');
     expect(saved).toMatchObject({ amount: 500, date: '2026-12-14', monthKey: '2026-12' });
+    // A região de status do diálogo já existia vazia e recebe o resumo (WCAG 4.1.3).
     expect(screen.getByRole('status')).toHaveTextContent(
-      /Seu mês passou de No ritmo para Apertando\. Você está R\$\s100,00 acima do esperado para hoje\./
+      /^Salvo: Jantar, R\$\s500,00 no Pix\. .*Seu mês passou de No ritmo para Apertando\.$/
     );
+    expect(screen.getByText(/Você está R\$\s100,00 acima do esperado para hoje/)).toBeVisible();
 
     fireEvent.click(screen.getByRole('button', { name: 'Anotar outro' }));
     expect(screen.getByLabelText('O que você gastou')).toHaveValue('');

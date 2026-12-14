@@ -19,11 +19,37 @@ export function OverflowMenu({ onExport, onDownload, onImportFile, onReset }: Ov
 
   useEffect(() => {
     if (!open) return undefined;
-    rootRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    const items = () =>
+      Array.from(rootRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
+    items()[0]?.focus();
     const handleKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setOpen(false);
         buttonRef.current?.focus();
+        return;
+      }
+      if (!rootRef.current?.contains(document.activeElement)) return;
+      if (event.key === 'Tab') {
+        // Padrão menu button (APG): Tab fecha o menu e segue a ordem a partir do botão.
+        setOpen(false);
+        buttonRef.current?.focus();
+        return;
+      }
+      const list = items();
+      const index = list.indexOf(document.activeElement as HTMLElement);
+      const target =
+        event.key === 'ArrowDown'
+          ? list[(index + 1) % list.length]
+          : event.key === 'ArrowUp'
+            ? list[(index - 1 + list.length) % list.length]
+            : event.key === 'Home'
+              ? list[0]
+              : event.key === 'End'
+                ? list[list.length - 1]
+                : null;
+      if (target) {
+        event.preventDefault();
+        target.focus();
       }
     };
     const handlePointer = (event: PointerEvent) => {
@@ -41,6 +67,7 @@ export function OverflowMenu({ onExport, onDownload, onImportFile, onReset }: Ov
     <button
       type="button"
       role="menuitem"
+      tabIndex={-1}
       className={`menu-item${danger ? ' danger' : ''}`}
       onClick={() => {
         setOpen(false);
@@ -63,6 +90,12 @@ export function OverflowMenu({ onExport, onDownload, onImportFile, onReset }: Ov
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         onClick={() => setOpen((value) => !value)}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowDown' && !open) {
+            event.preventDefault();
+            setOpen(true);
+          }
+        }}
       >
         <Icon name="more" />
       </button>
