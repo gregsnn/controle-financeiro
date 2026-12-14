@@ -79,4 +79,48 @@ describe('CardsScreen', () => {
     const types = store.getState().data.monthOverrides.map((override) => override.type);
     expect(types).toEqual(expect.arrayContaining(['cardBillPayment', 'installmentPayment']));
   });
+  it('cadastro com fatura: o valor aparece no cartão e não trava a exclusão', async () => {
+    // Fecha dia 2: em 14/12 o ciclo aberto fecha em janeiro, não no mês visualizado.
+    await renderWithStore(<CardsScreen />, { now: TODAY, data: { cards: [] } });
+
+    fireEvent.click(screen.getAllByRole('button', { name: /Adicionar cartão/ })[0]);
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Nome do cartão'), {
+      target: { value: 'Nubank' },
+    });
+    fireEvent.change(within(dialog).getByLabelText('Fatura deste mês'), {
+      target: { value: '150000' },
+    });
+    fireEvent.change(within(dialog).getByLabelText('Dia de vencimento'), {
+      target: { value: '9' },
+    });
+    fireEvent.change(within(dialog).getByLabelText('Dia de fechamento'), {
+      target: { value: '2' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Adicionar' }));
+
+    const nubank = screen.getByRole('article', { name: 'Nubank' });
+    expect(within(nubank).getByText(/R\$ 1\.500,00/)).toBeInTheDocument();
+    expect(within(nubank).getByLabelText('Valor da fatura no banco (opcional)')).toHaveValue(
+      '1.500,00'
+    );
+    expect(within(nubank).getByRole('button', { name: 'Excluir cartão' })).toBeEnabled();
+    expect(within(nubank).queryByText(/Não dá para excluir/)).not.toBeInTheDocument();
+  });
+
+  it('valor da fatura no banco digitado no cartão fica no ciclo exibido', async () => {
+    const { store } = await renderWithStore(<CardsScreen />, {
+      now: TODAY,
+      data: { cards: [card({ closingDay: 2, dueDay: 9 })] },
+    });
+
+    const nubank = screen.getByRole('article', { name: 'Nubank' });
+    const input = within(nubank).getByLabelText('Valor da fatura no banco (opcional)');
+    fireEvent.change(input, { target: { value: '98765' } });
+    fireEvent.blur(input);
+
+    expect(within(nubank).getByText(/R\$ 987,65/)).toBeInTheDocument();
+    const [override] = store.getState().data.monthOverrides;
+    expect(override).toMatchObject({ type: 'cardBillAmount', monthKey: '2027-01', amount: 987.65 });
+  });
 });

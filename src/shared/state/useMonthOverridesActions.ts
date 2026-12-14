@@ -31,6 +31,8 @@ export function propagateCardBillPaid(
 
 export interface MonthOverrideActions {
   setMonthCardBill: (card: string, amount: number | null) => void;
+  /** Valor manual da fatura num mês explícito (o do fechamento do ciclo, na tela Cartões). */
+  setCardBillForMonth: (card: string, monthKey: string, amount: number | null) => void;
   setMonthFixedExpenseAmount: (fixedExpenseId: string, amount: number | null) => void;
   setMonthRevenueAmount: (revenueId: string, amount: number | null) => void;
   setMonthRevenueReceived: (revenueId: string, received: boolean) => void;
@@ -43,14 +45,14 @@ export interface MonthOverrideActions {
  */
 export function createMonthOverrideActions(store: FinanceStore): MonthOverrideActions {
   const { upsertMonthOverride, clearMonthOverride } = store.actions;
-  const mutations = () =>
-    createOverrideMutations(store.getState().viewMonth, {
-      upsertMonthOverride,
-      clearMonthOverride,
-    });
+  const mutationsFor = (monthKey: string) =>
+    createOverrideMutations(monthKey, { upsertMonthOverride, clearMonthOverride });
+  const mutations = () => mutationsFor(store.getState().viewMonth);
 
   return {
     setMonthCardBill: (card, amount) => mutations().setCardBill(card, amount),
+    setCardBillForMonth: (card, monthKey, amount) =>
+      mutationsFor(monthKey).setCardBill(card, amount),
     setMonthFixedExpenseAmount: (id, amount) => mutations().setFixedExpenseAmount(id, amount),
     setMonthRevenueAmount: (id, amount) => mutations().setRevenueAmount(id, amount),
     setMonthRevenueReceived: (id, received) => mutations().setRevenueReceived(id, received),

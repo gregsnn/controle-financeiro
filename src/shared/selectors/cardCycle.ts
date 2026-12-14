@@ -112,6 +112,22 @@ export function selectCycleForMonth(card: CardBillItem, monthKey: string): OpenC
   return selectOpenCycle(card, `${monthKey}-01`);
 }
 
+/**
+ * Ciclo que a tela mostra para o cartão: o aberto hoje, no mês corrente; nos outros
+ * meses, o que fecha dentro do mês visualizado.
+ */
+export function selectCardCycle(card: CardBillItem, viewMonth: string, today: string): OpenCycle {
+  return viewMonth === today.slice(0, 7)
+    ? selectOpenCycle(card, today)
+    : selectCycleForMonth(card, viewMonth);
+}
+
+/**
+ * Mês em que fica o valor manual da fatura do ciclo: o do fechamento. Pode não ser o
+ * mês visualizado (fechamento dia 2 visto em 14/12 grava em janeiro).
+ */
+export const cycleBillMonth = (cycle: OpenCycle) => cycle.end.slice(0, 7);
+
 const inRange = (date: string, cycle: OpenCycle) => date >= cycle.start && date <= cycle.end;
 
 /**
@@ -176,7 +192,7 @@ export function projectCardBill(
       !override.deletedAt &&
       override.type === OVERRIDE_TYPES.CARD_BILL_AMOUNT &&
       override.itemId === card.id &&
-      override.monthKey === cycle.end.slice(0, 7)
+      override.monthKey === cycleBillMonth(cycle)
   );
 
   return {

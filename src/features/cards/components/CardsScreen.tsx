@@ -1,13 +1,13 @@
 import { useMemo } from 'react';
 import { OVERRIDE_TYPES } from '../../../shared/domain/constants';
 import type { CardBillItem } from '../../../shared/domain/types';
+import { cycleBillMonth, selectCardCycle } from '../../../shared/selectors/cardCycle';
 import { buildBillPaymentMap } from '../../../shared/selectors/summarySelectors';
 import { useFinanceActions, useFinanceSelector } from '../../../shared/state/hooks';
 import {
   selectCardProjections,
   selectCards,
   selectFixedExpenses,
-  selectMonthCardBills,
   selectMonthInstallments,
   selectMonthOverrides,
   selectMonthVariableExpenses,
@@ -49,12 +49,11 @@ export function CardsScreen() {
   const today = useFinanceSelector(selectToday);
   const monthKey = useFinanceSelector(selectViewMonth);
   const monthOverrides = useFinanceSelector(selectMonthOverrides);
-  const monthCardBills = useFinanceSelector(selectMonthCardBills);
   const installments = useFinanceSelector(selectMonthInstallments);
   const variableExpenses = useFinanceSelector(selectMonthVariableExpenses);
   const fixedExpenses = useFinanceSelector(selectFixedExpenses);
   const { setCardBills } = useFinanceActions();
-  const { setMonthCardBill, toggleMonthPaid } = useMonthOverridesActions();
+  const { setCardBillForMonth, toggleMonthPaid } = useMonthOverridesActions();
   const paidMap = useMemo(
     () => buildBillPaymentMap(monthOverrides, monthKey),
     [monthOverrides, monthKey]
@@ -64,26 +63,31 @@ export function CardsScreen() {
     fixedExpenses,
     monthViewVariableExpenses: variableExpenses,
     monthViewInstallments: installments,
-    monthCardBills,
     currentKey: monthKey,
   });
   // A data de referência dos textos "fecha em N dias": hoje no mês corrente.
   const reference = monthKey === today.slice(0, 7) ? today : `${monthKey}-01`;
+  // O valor manual da fatura vive no mês do fechamento do ciclo que o cartão mostra.
+  const billMonthOf = (card: CardBillItem) =>
+    cycleBillMonth(selectCardCycle(card, monthKey, today));
 
   const crud = useEntityCrud<CardBillItem, CardFormState, CardFormPayload>({
     actions: {
       add: (payload) => {
         const card = createCard(payload);
         setCardBills([...storedCards, card]);
-        if (payload.initialBill !== null) setMonthCardBill(card.id, payload.initialBill);
+        if (payload.initialBill !== null) {
+          setCardBillForMonth(card.id, billMonthOf(card), payload.initialBill);
+        }
       },
       update: (id, payload) =>
         setCardBills(
           storedCards.map((card) => (card.id === id ? applyCardEdit(card, payload) : card))
         ),
       remove: (id) => {
+        const removed = storedCards.find((card) => card.id === id);
         setCardBills(storedCards.filter((card) => card.id !== id));
-        setMonthCardBill(id, null);
+        if (removed) setCardBillForMonth(id, billMonthOf(removed), null);
       },
     },
     emptyForm: emptyCardForm,
@@ -128,7 +132,9 @@ export function CardsScreen() {
                 toggleMonthPaid(OVERRIDE_TYPES.CARD_BILL_PAYMENT, projection.card.id, paid)
               }
               onSaveClosingDay={(day) => saveClosingDay(projection.card.id, day)}
-              onSetManual={(amount) => setMonthCardBill(projection.card.id, amount)}
+              onSetManual={(amount) =>
+                setCardBillForMonth(projection.card.id, cycleBillMonth(projection.cycle), amount)
+              }
               onEdit={() => crud.openEdit(projection.card)}
               onDelete={() => crud.openDelete(projection.card)}
             />
