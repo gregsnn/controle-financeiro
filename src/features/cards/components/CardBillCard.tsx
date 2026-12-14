@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  applyMoneyMask,
+  applyMoneyMaskPreservingCaret,
   formatMoneyInput,
   parseMoneyInput,
 } from '../../../shared/lib/format/moneyInput';
@@ -168,7 +168,7 @@ export function CardBillCard({
             inputMode="decimal"
             autoComplete="off"
             value={manualInput}
-            onChange={(event) => setManualInput(applyMoneyMask(event.target.value))}
+            onChange={(event) => setManualInput(applyMoneyMaskPreservingCaret(event.target))}
             onBlur={() => onSetManual(parseMoneyInput(manualInput, { allowZero: false }))}
           />
         </label>
