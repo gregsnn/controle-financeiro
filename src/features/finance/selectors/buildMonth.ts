@@ -1,4 +1,4 @@
-import { OVERRIDE_TYPES } from '../domain/constants.js';
+import { OVERRIDE_TYPES } from '../domain/constants';
 import type {
   FinanceState,
   FixedExpense,
@@ -11,8 +11,8 @@ import type {
   MonthViewVariableExpense,
   Revenue,
   VariableExpense,
-} from '../domain/types.js';
-import { isMonthInRange, monthKey } from '../lib/utils.js';
+} from '../domain/types';
+import { isMonthInRange, monthKey } from '../lib/utils';
 
 interface OverrideWithHidden extends MonthOverride {
   hidden?: boolean;

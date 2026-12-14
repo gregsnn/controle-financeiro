@@ -35,6 +35,7 @@ por linguagem natural.
 - Tesseract.js (OCR)
 - pdfjs-dist (PDF textual)
 - lucide-react (icones)
+- Vitest + Testing Library (testes)
 - ESLint + Prettier
 
 ## Estrutura do Projeto
@@ -47,6 +48,8 @@ src/
 ├── styles/                    # Tokens, temas, secoes, forms e navegacao
 └── features/finance/
     ├── FinanceApp.tsx         # Componente principal
+    ├── performance.test.ts    # Stress test transversal dos modulos
+    ├── types.d.ts             # Declaracao de modulos `*.css`
     ├── capture/               # Parser, intent, preview, executor, OCR e metricas
     ├── domain/
     │   ├── constants.ts       # Constantes e configurações
@@ -78,13 +81,24 @@ src/
     │   ├── buildMonth.ts      # Construção da view mensal
     │   ├── summarySelectors.ts# Dados para o resumo
     │   └── monthOverrideSelectors.ts
-    ├── tests/                 # Testes automatizados
     └── ui/                    # Constantes de UI
 ```
+
+## Convencoes
+
+- **Testes ficam ao lado do codigo testado**: `lib/utils.ts` e testado em
+  `lib/utils.test.ts`, `components/MonthNav.tsx` em
+  `components/MonthNav.test.tsx`. O Vitest encontra qualquer
+  `src/**/*.test.{ts,tsx}`.
+- **Imports relativos sem extensao**: use `import { monthKey } from './utils'`,
+  nunca `'./utils.js'` ou `'./utils.ts'`.
 
 ## Comandos
 
 ```bash
+# Instalar dependencias (necessario por conflito de peer do plugin React com Vite 8)
+npm install --legacy-peer-deps
+
 # Desenvolvimento
 npm run dev
 

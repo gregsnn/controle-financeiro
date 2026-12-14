@@ -1,10 +1,10 @@
-import { OVERRIDE_TYPES } from '../domain/constants.js';
+import { OVERRIDE_TYPES } from '../domain/constants';
 import {
   filterByMonthAndType,
   getMonthRevenueAmounts,
   toAmountRecord,
-} from '../domain/overrides/facade.js';
-import type { MonthOverride } from '../domain/types.js';
+} from '../domain/overrides/facade';
+import type { MonthOverride } from '../domain/types';
 
 export function selectMonthCardBillAmounts(
   monthOverrides: MonthOverride[],

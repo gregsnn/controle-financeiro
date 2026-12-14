@@ -1,7 +1,7 @@
-import { PAID_COLOR } from '../../domain/constants.js';
-import type { MonthView } from '../../domain/types.js';
-import { formatMoney } from '../utils.js';
-import { CHART_AXIS_COLOR, CHART_FONT, CHART_GRID_COLOR } from './chartTheme.js';
+import { PAID_COLOR } from '../../domain/constants';
+import type { MonthView } from '../../domain/types';
+import { formatMoney } from '../utils';
+import { CHART_AXIS_COLOR, CHART_FONT, CHART_GRID_COLOR } from './chartTheme';
 
 export function hasInstallmentBarData(monthView: MonthView): boolean {
   return buildInstallmentBarConfig(monthView) !== null;

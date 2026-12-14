@@ -1,17 +1,17 @@
 import { useCallback, useMemo } from 'react';
-import { DEFAULT_CARD_ID, OVERRIDE_TYPES } from '../domain/constants.js';
+import { DEFAULT_CARD_ID, OVERRIDE_TYPES } from '../domain/constants';
 import {
   createOverrideMutations,
   getMonthCardBills,
   getMonthRevenueAmounts,
   getMonthRevenuePayments,
-} from '../domain/overrides/facade.js';
-import type { MonthOverride, MonthView, OverrideType } from '../domain/types.js';
+} from '../domain/overrides/facade';
+import type { MonthOverride, MonthView, OverrideType } from '../domain/types';
 import {
   buildTrackedCardBills,
   getExpenseCard,
   mergeCardBillsWithTrackedExpenses,
-} from '../selectors/summarySelectors.js';
+} from '../selectors/summarySelectors';
 
 interface UseMonthOverridesActionsParams {
   monthOverrides: MonthOverride[];
