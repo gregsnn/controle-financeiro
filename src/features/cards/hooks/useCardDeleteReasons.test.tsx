@@ -9,7 +9,6 @@ describe('useCardDeleteReasons', () => {
         cardBills: [{ id: 'itau', name: 'Itau' }],
         fixedExpenses: [],
         monthViewInstallments: [],
-        monthCardBills: {},
         currentKey: '2026-05',
         monthViewVariableExpenses: [
           {

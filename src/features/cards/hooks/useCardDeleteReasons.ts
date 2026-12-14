@@ -7,16 +7,18 @@ interface UseCardDeleteReasonsParams {
   fixedExpenses: FixedExpense[];
   monthViewVariableExpenses: MonthView['variableExpenses'];
   monthViewInstallments: MonthView['installments'];
-  monthCardBills: Record<string, number>;
   currentKey: string;
 }
 
+/**
+ * O que impede excluir cada cartão: lançamentos que apontam para ele. O valor manual
+ * da fatura não entra: é dado do próprio cartão e a exclusão o apaga junto.
+ */
 export function useCardDeleteReasons({
   cardBills,
   fixedExpenses,
   monthViewVariableExpenses,
   monthViewInstallments,
-  monthCardBills,
   currentKey,
 }: UseCardDeleteReasonsParams): Record<string, string> {
   return useMemo(() => {
@@ -38,7 +40,6 @@ export function useCardDeleteReasons({
       ...monthViewVariableExpenses
         .filter((item) => item.paymentMethod === 'cartao' && !!item.card)
         .map((item) => item.card as string),
-      ...Object.keys(monthCardBills || {}),
     ]);
 
     allUsedCardIds.forEach((cardId) => {
@@ -69,9 +70,6 @@ export function useCardDeleteReasons({
       ) {
         labels.push('despesas variáveis');
       }
-      if (Object.prototype.hasOwnProperty.call(monthCardBills, cardId)) {
-        labels.push('fatura do mês');
-      }
 
       if (labels.length > 0) {
         reasons[cardId] = labels.join(', ');
@@ -79,12 +77,5 @@ export function useCardDeleteReasons({
     });
 
     return reasons;
-  }, [
-    cardBills,
-    fixedExpenses,
-    monthViewVariableExpenses,
-    monthViewInstallments,
-    monthCardBills,
-    currentKey,
-  ]);
+  }, [cardBills, fixedExpenses, monthViewVariableExpenses, monthViewInstallments, currentKey]);
 }
