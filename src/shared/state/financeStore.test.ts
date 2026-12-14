@@ -104,6 +104,26 @@ describe('financeStore', () => {
     expect(tombstone).toMatchObject({ id: 'v1', deletedAt: NOW().toISOString() });
   });
 
+  it('restore devolve a variável excluída (Desfazer) e limpa deletedAt', async () => {
+    const { store, repo } = await setup();
+    store.actions.add('variableExpenses', { id: 'v1', name: 'Café', amount: 5 });
+    const [created] = store.getState().data.variableExpenses;
+    store.actions.remove('variableExpenses', 'v1');
+    store.actions.restore('variableExpenses', created);
+    expect(store.getState().data.variableExpenses).toMatchObject([{ id: 'v1', deletedAt: null }]);
+    await store.actions.flush();
+    const [saved] = await repo.variableExpenses.list({ includeDeleted: true });
+    expect(saved).toMatchObject({ id: 'v1', deletedAt: null });
+  });
+
+  it('discard apaga logicamente qualquer entidade (desfazer captura de parcela)', async () => {
+    const { store } = await setup();
+    store.actions.discard('installments', 'i1');
+    expect(store.getState().data.installments).toEqual([]);
+    store.actions.discard('installments', 'nao_existe');
+    expect(store.getState().data.installments).toEqual([]);
+  });
+
   it('remover fixa/receita encerra no mês anterior ao visualizado (sem apagar histórico)', async () => {
     const { store } = await setup();
     store.actions.remove('fixedExpenses', 'f1');

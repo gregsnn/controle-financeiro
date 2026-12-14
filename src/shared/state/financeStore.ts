@@ -34,7 +34,7 @@ import {
   type Synced,
   type Theme,
 } from '../domain/types';
-import { toMonthKey } from '../lib/dates';
+import { toLocalDate, toMonthKey } from '../lib/dates';
 import { createFinanceId } from '../lib/ids';
 import type { FinanceRepository, FinanceSnapshot } from '../persistence/financeRepository';
 import { emptyFinanceData } from '../persistence/schema';
@@ -47,6 +47,8 @@ export interface StoreState {
   data: FinanceData;
   /** Mês visualizado (`YYYY-MM`). Não persiste: o app abre sempre no mês corrente. */
   viewMonth: string;
+  /** Data local de hoje (`YYYY-MM-DD`), base da margem e do ciclo dos cartões. */
+  today: string;
 }
 
 /** Entidades com CRUD direto pela UI. */
@@ -64,6 +66,10 @@ export interface FinanceActions {
    * Parcela: encerramento por `closedAt` e exclusão lógica dos overrides de pagamento.
    */
   remove(entity: CrudEntity, id: string): void;
+  /** Exclusão lógica de qualquer entidade de CRUD (desfazer um lançamento recém-criado). */
+  discard(entity: CrudEntity, id: string): void;
+  /** Devolve um item excluído (o "Desfazer" depois de excluir). */
+  restore<K extends CrudEntity>(entity: K, item: FinanceEntities[K]): void;
   upsertMonthOverride(params: UpsertOverrideParams): void;
   clearMonthOverride(identity: OverrideIdentity): void;
   /** Grava pelo repositório, espera terminar e só então troca o estado em memória. */
@@ -132,6 +138,7 @@ export function createFinanceStore(
     status: 'loading',
     data: emptyFinanceData(),
     viewMonth: toMonthKey(now()),
+    today: toLocalDate(now()),
   };
   let hydration: Promise<void> | null = null;
   const pendingActions: Array<() => void> = [];
@@ -220,7 +227,7 @@ export function createFinanceStore(
     },
 
     changeMonth(step) {
-      set({ viewMonth: changeMonth(state.viewMonth, step) });
+      set({ viewMonth: changeMonth(state.viewMonth, step), today: toLocalDate(now()) });
     },
 
     setTheme(theme) {
@@ -286,6 +293,16 @@ export function createFinanceStore(
           );
         }
       });
+    },
+
+    discard(entity, id) {
+      whenReady(() => {
+        if (findItem(entity, id)) commit(entity, [], [id]);
+      });
+    },
+
+    restore(entity, item) {
+      whenReady(() => commit(entity, [{ ...item, deletedAt: null }]));
     },
 
     upsertMonthOverride(params) {

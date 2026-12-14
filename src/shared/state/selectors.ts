@@ -4,6 +4,7 @@ import { enrichCardsWithColors } from '../lib/bankColors';
 import { parseMonthKey } from '../lib/dates';
 import { memoizeByRefs } from '../lib/memo';
 import { buildMonthView } from '../selectors/buildMonth';
+import { selectMonthMargin } from '../selectors/monthMargin';
 import {
   buildTrackedCardBills,
   mergeCardBillsWithTrackedExpenses,
@@ -122,3 +123,13 @@ const monthCardBills = memoizeByRefs(
 /** Faturas do mês: valor manual (override) ou soma dos lançamentos no cartão. */
 export const selectMonthCardBills = (state: StoreState) =>
   monthCardBills(state.data.monthOverrides, state.viewMonth, selectMonthView(state));
+
+export const selectToday = (state: StoreState) => state.today;
+
+const monthMargin = memoizeByRefs((view: MonthView, viewMonth: string, today: string) =>
+  selectMonthMargin({ monthView: view, monthKey: viewMonth, today })
+);
+
+/** Margem do mês visualizado (Hoje, impacto da captura e menu lateral). */
+export const selectViewMonthMargin = (state: StoreState) =>
+  monthMargin(selectMonthView(state), state.viewMonth, state.today);
