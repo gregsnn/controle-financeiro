@@ -28,20 +28,21 @@ src/
   types.d.ts      # declaracao ambiente para imports `*.css`
   styles.css
   styles/
-  app/            # shell: main.tsx, App.tsx, tabs.ts, i18n/, components/, hooks/
+  app/            # shell: main.tsx, App.tsx, navigation.ts (rotas #/hoje...), i18n/, components/, hooks/
   features/       # um modulo por funcionalidade: components/ hooks/ i18n/
-    capture/      # engine/ e mantido por outra frente; nao mover
-    expenses/
-    revenues/
-    installments/
-    cards/
-    summary/      # charts/ (Chart.js so via chartLoader)
+    capture/      # engine/ e mantido por outra frente; nao mover. CaptureSheet + CaptureImpact
+    today/        # tela Hoje (PaceHero, conta do mes, faturas) e charts/ (Chart.js so via chartLoader)
+    expenses/     # Lancamentos (variaveis por dia) e fixas de Compromissos
+    revenues/     # receitas de Compromissos
+    installments/ # parcelas de Compromissos
+    commitments/  # tela Compromissos: segmentos recebidos como slots do shell
+    cards/        # tela Cartoes: ciclo aberto, fatura "lancado ate agora", dia de fechamento
   shared/         # codigo usado por mais de uma feature
     domain/       # tipos, constantes, migracoes, reducers/ puros
     persistence/  # FinanceRepository, dexie/ (unico lugar que importa dexie), memory/, backup/
     state/        # financeStore, writeQueue, StoreProvider, hooks, selectors
-    selectors/    # buildMonth e derivados
-    ui/           # crud/ (useEntityCrud, CrudSection, EntityList...), inputs/, modals/
+    selectors/    # buildMonth, monthMargin (margem/ritmo), cardCycle (ciclo e fatura) e derivados
+    ui/           # crud/ (useEntityCrud, CommitmentList, PaidStatus...), pace/ (PaceChip, Ruler), icons/, modals/, Toast
     lib/          # dates, ids, memo, utils, format/ (Intl memoizado), i18n/ (createT, normalizeCardName)
 ```
 
@@ -71,44 +72,29 @@ de negocio duradoura em componentes.
 
 Principais grupos:
 
-- `app/components/`: abas, tela de loading, `ErrorBoundary` e botoes de backup.
-- `shared/ui/inputs/`: `Input`.
-- `shared/ui/modals/`: `ModalShell`, `ConfirmModal`, `RuleModal`.
-- `shared/ui/crud/EntityList.tsx`: tabela generica ordenavel usada pelas sections.
-- `shared/ui/crud/`: `useEntityCrud` e abstracoes compartilhadas pelas sections.
-- `features/*/`: uma pasta por section (receitas, despesas, parcelamentos, cartoes).
-- `features/capture/components/`: `QuickCaptureBar` e `CaptureReviewModal`.
-- `features/summary/`: dashboard/resumo e estados vazios de graficos.
-- `features/cards/CardBillsSection.tsx`: painel de faturas por cartao usado dentro da aba Cartoes.
+- `app/components/`: `Shell` (barra inferior no celular, menu lateral no desktop),
+  `MonthStepper`, `CaptureBar` ("Anotar gasto"), `OverflowMenu` (backup), loading e `ErrorBoundary`.
+- `shared/ui/modals/`: `ModalShell` (sheet no celular, caixa central no desktop), `ConfirmModal`, `RuleModal`.
+- `shared/ui/pace/`: `PaceChip` (cor + icone + texto) e `Ruler` (a regua do mes).
+- `shared/ui/crud/`: `useEntityCrud`, `CommitmentList`, `MonthAmountField`, `PaidStatus`.
+- `features/*/`: uma pasta por tela ou segmento (Hoje, Lancamentos, Compromissos, Cartoes).
+- `features/capture/components/`: `CaptureSheet` (frase livre, campos entendidos,
+  "Confira" nos duvidosos), `CaptureImpact` (margem antes x depois, Desfazer) e
+  `CaptureReviewModal` (correcao completa).
+- Tokens visuais so em `styles/theme/tokens.css` (teste `noHardcodedColors` falha
+  com cor fora dele, exceto cores de bancos em `shared/lib/bankColors.ts`).
 
-### 3.2 Sections
+### 3.2 Telas (Regua)
 
-As sections especificas ainda preservam as diferencas de dominio:
-
-- `RevenuesSection`: receitas recorrentes e override mensal de valor.
-- `ExpensesSection`: composicao de Despesas; exibe `Fixas` e `Variaveis`.
-- `FixedExpensesSection`: despesas fixas, override mensal de valor, pago/no pago e cartao.
-- `VariableExpensesSection`: despesas variaveis do mes, cadastro rapido em linha, preferencias locais e CRUD.
-- `InstallmentsSection`: parcelamentos, cartao, pago/no pago, progresso e filtros
-  de leitura dentro da aba Cartoes.
-
-O shell comum foi extraido para `shared/crud/CrudSection.tsx`, que cuida de:
-
-- `RuleSection`;
-- abertura de modal de criacao/edicao;
-- confirmacao de delete;
-- `RuleModal`;
-- `ConfirmModal`;
-- `useCrudFormFlow`.
-
-As sections continuam responsaveis por preparar dados derivados locais e renderizar
-suas rows. `ExpensesSection` e uma camada de composicao para a linguagem de
-produto de despesas, unindo fixas e variaveis. `InstallmentsSection` e a excecao
-visual principal: ela preserva os mesmos hooks, modais, payloads e acoes do CRUD,
-mas renderiza cards de progresso em vez da tabela generica porque parcelamentos
-se beneficiam de leitura temporal. A ordenacao padrao e `Recentes`, colocando o
-ultimo cadastro no topo; filtros intencionais permitem ver `Perto de quitar`,
-`Maior parcela`, `Maior total` e `Menor restante`.
+- `today/TodayScreen`: `PaceHero` (quatro estados: no ritmo, apertando, estourou,
+  sem receita; mes passado e futuro), conta do mes, faturas projetadas, proximos
+  vencimentos e grafico por categoria recolhido (Chart.js so ao abrir).
+- `expenses/EntriesScreen`: lancamentos agrupados por dia, linha expansivel com
+  acoes de 44 px, exclusao confirmada na linha e "Desfazer" (`store.actions.restore`).
+- `commitments/CommitmentsScreen`: segmentos Fixas, Parcelas e Receitas; cada
+  lista vem da sua feature como slot montado pelo `App` (features nao se importam).
+- `cards/CardsScreen`: ciclo aberto e fatura "lancado ate agora" (sem estimativa);
+  pede o dia de fechamento quando falta.
 
 ### 3.3 Capture
 
@@ -341,7 +327,8 @@ Use `OVERRIDE_TYPES` para evitar strings soltas.
 2. `App` assina so o status; cada aba assina as fatias que usa via seletores.
 3. `selectMonthView` (memoizado) deriva a visao do mes com `buildMonth`.
 4. `useMonthOverridesActions` une overrides, faturas e eventos mensais.
-5. `CapturePanel` gera `CaptureDraft`, abre revisao ou executa action segura.
+5. `CaptureSheet` gera `CaptureDraft`, executa (ou abre revisao) e mostra o impacto
+   comparando `selectViewMonthMargin` antes e depois.
 6. Acoes do store aplicam reducers puros e enfileiram `put` por entidade.
 7. A `writeQueue` persiste so o que mudou (coalescido por `entidade:id`).
 

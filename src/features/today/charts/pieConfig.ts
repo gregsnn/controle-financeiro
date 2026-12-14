@@ -7,6 +7,7 @@ import {
   buildDonutTooltipLabel,
 } from './chartSeries';
 import { formatMoney } from '../../../shared/lib/utils';
+import { t } from '../i18n';
 import {
   CHART_FONT,
   chartAxisColor,
@@ -36,13 +37,13 @@ export function buildPieChartConfig(monthView: MonthView, pieMode: PieMode) {
         labels,
         datasets: [
           {
-            label: 'Pago (rastreado)',
+            label: t('chart.paid'),
             data: paidValues,
             backgroundColor: chartPaidColor(),
             borderRadius: 5,
           },
           {
-            label: 'Pendente (rastreado)',
+            label: t('chart.pending'),
             data: toPayValues,
             backgroundColor: chartUnpaidColor(),
             borderRadius: 5,
@@ -63,7 +64,7 @@ export function buildPieChartConfig(monthView: MonthView, pieMode: PieMode) {
             callbacks: {
               label: (ctx: { raw: number; dataset: { label: string } }) =>
                 `${ctx.dataset.label}: ${formatMoney(ctx.raw)}`,
-              footer: () => 'Baseado em despesas fixas e parcelas.',
+              footer: () => t('chart.basis'),
             },
           },
         },

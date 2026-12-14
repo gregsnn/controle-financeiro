@@ -1,0 +1,209 @@
+/* Sheet de captura: campo livre, campos entendidos e impacto depois de salvar. */
+.capture-input {
+  display: flex;
+  align-items: center;
+  height: 56px;
+  margin-top: var(--s-3);
+  padding: 0 4px 0 14px;
+  border: 2px solid var(--brand);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.capture-input input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--t-20);
+  font-weight: 500;
+  caret-color: var(--brand);
+}
+
+.capture-input input::placeholder {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+
+.capture-input input:focus-visible {
+  outline: none;
+}
+
+.capture-input:has(input:focus-visible) {
+  outline: var(--focus-ring) solid var(--focus);
+  outline-offset: 2px;
+}
+
+.capture-input .capture-cam {
+  color: var(--brand);
+}
+
+.capture-hint {
+  margin: var(--s-4) 0 6px;
+  font-size: var(--t-14);
+  color: var(--ink-2);
+}
+
+.capture-msg {
+  display: flex;
+  gap: var(--s-2);
+  align-items: flex-start;
+  margin-top: var(--s-3);
+  font-size: var(--t-14);
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+
+.capture-msg.warn {
+  padding: var(--s-3);
+  border-radius: var(--r-md);
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.capture-msg svg.i {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.parsed {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+
+.parsed button {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 12px 6px 14px;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  font-size: var(--t-16);
+  color: var(--ink);
+}
+
+.parsed button:first-child {
+  border-top: 0;
+}
+
+.parsed .k {
+  flex: none;
+  width: 92px;
+  font-size: var(--t-14);
+  color: var(--ink-2);
+}
+
+.parsed .v {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+}
+
+.parsed .v small {
+  display: block;
+  font-size: var(--t-14);
+  font-weight: 400;
+  color: var(--ink-2);
+}
+
+.parsed .doubt {
+  background: var(--warn-bg);
+}
+
+.parsed .doubt .k,
+.parsed .doubt .v small {
+  color: var(--warn);
+}
+
+.parsed .flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--t-14);
+  font-weight: 600;
+  color: var(--warn);
+}
+
+.parsed .flag svg.i {
+  width: 16px;
+  height: 16px;
+}
+
+.parsed .chev {
+  color: var(--ink-3);
+}
+
+.capture-repeat {
+  margin-top: var(--s-2);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.capture-acts {
+  display: flex;
+  gap: var(--s-2);
+  margin-top: var(--s-4);
+}
+
+/* Impacto */
+.impact-saved {
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+  font-size: var(--t-14);
+  color: var(--ink-2);
+}
+
+.impact-saved svg.i {
+  flex: none;
+  color: var(--ok);
+  stroke-width: 2.4;
+}
+
+.impact-big {
+  margin-top: 14px;
+  font-size: var(--t-28);
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.impact-big.over {
+  color: var(--over);
+}
+
+.impact-per {
+  margin-top: 2px;
+  font-size: var(--t-20);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.impact-delta {
+  margin-top: 6px;
+  font-size: var(--t-14);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.impact .notice,
+.impact-chip {
+  margin-top: 14px;
+}
+
+.impact-undo {
+  flex: 1;
+}
+
+.impact-another {
+  flex: 2;
+}

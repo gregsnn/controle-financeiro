@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CapturePanel } from '../features/capture';
+import { CaptureSheet, captureBarLabels } from '../features/capture';
 import { CardsScreen } from '../features/cards';
 import { CommitmentsScreen } from '../features/commitments';
 import { EntriesScreen, FixedCommitments } from '../features/expenses';
@@ -14,7 +14,7 @@ import {
 import { downloadJSON, generateExportLink } from '../shared/persistence/backup/exportData';
 import { useFinanceSelector, useFinanceStore, useThemeSync } from '../shared/state/hooks';
 import { selectStatus } from '../shared/state/selectors';
-import { ConfirmModal, ModalShell } from '../shared/ui/modals';
+import { ConfirmModal } from '../shared/ui/modals';
 import { Toast, toastId, type ToastMessage } from '../shared/ui/Toast';
 import { CaptureBar } from './components/CaptureBar';
 import { LoadingScreen } from './components/LoadingScreen';
@@ -32,6 +32,7 @@ export default function App() {
   const status = useFinanceSelector(selectStatus);
   const { route, navigate } = useRoute();
   const [captureOpen, setCaptureOpen] = useState(false);
+  const [photoRequest, setPhotoRequest] = useState(0);
   const [pendingImport, setPendingImport] = useState<FinanceData | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -131,27 +132,23 @@ export default function App() {
         menu={menu}
         captureBar={(variant) => (
           <CaptureBar
-            label="Anotar gasto"
-            example={variant === 'desk' ? 'mercado 230 nubank 3x' : 'mercado 230 nubank'}
-            photoLabel="Fotografar cupom"
-            shortcut={variant === 'desk' ? 'Ctrl K' : undefined}
+            {...captureBarLabels(variant)}
             onOpen={() => setCaptureOpen(true)}
-            onPhoto={() => setCaptureOpen(true)}
+            onPhoto={() => {
+              setCaptureOpen(true);
+              setPhotoRequest((value) => value + 1);
+            }}
           />
         )}
       >
         {screen}
       </Shell>
 
-      <ModalShell open={captureOpen} title="Anotar gasto" onClose={() => setCaptureOpen(false)}>
-        <CapturePanel
-          isOpen={captureOpen}
-          onOpen={() => setCaptureOpen(true)}
-          onClose={() => setCaptureOpen(false)}
-          activeTab={route.id}
-          onNavigate={() => undefined}
-        />
-      </ModalShell>
+      <CaptureSheet
+        open={captureOpen}
+        photoRequest={photoRequest}
+        onClose={() => setCaptureOpen(false)}
+      />
 
       <ConfirmModal
         open={pendingImport !== null}

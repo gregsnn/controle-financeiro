@@ -3,6 +3,8 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 interface ModalShellProps {
   open: boolean;
   title: string;
+  /** Título só para leitores de tela (o conteúdo já se apresenta, ex.: "Salvo: …"). */
+  hideTitle?: boolean;
   onClose: () => void;
   children: ReactNode;
 }
@@ -14,7 +16,7 @@ const FOCUSABLE =
  * Diálogo modal: sheet no celular, caixa central no desktop. Foca o primeiro campo,
  * fecha com Escape ou no fundo e devolve o foco a quem abriu.
  */
-export function ModalShell({ open, title, onClose, children }: ModalShellProps) {
+export function ModalShell({ open, title, hideTitle = false, onClose, children }: ModalShellProps) {
   const titleId = useId();
   const boxRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -50,7 +52,7 @@ export function ModalShell({ open, title, onClose, children }: ModalShellProps) 
         aria-labelledby={titleId}
         ref={boxRef}
       >
-        <h2 className="modal-title" id={titleId}>
+        <h2 className={hideTitle ? 'sr-only' : 'modal-title'} id={titleId}>
           {title}
         </h2>
         {children}

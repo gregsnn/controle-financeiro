@@ -1,5 +1,6 @@
 import type { MonthView } from '../../../shared/domain/types';
 import { formatMoney } from '../../../shared/lib/utils';
+import { t } from '../i18n';
 import { CHART_FONT, chartAxisColor, chartGridColor, chartPaidColor } from './chartTheme';
 
 export function hasInstallmentBarData(monthView: MonthView): boolean {
@@ -20,7 +21,7 @@ export function buildInstallmentBarConfig(monthView: MonthView) {
       labels,
       datasets: [
         {
-          label: 'Parcela deste mês',
+          label: t('chart.installmentMonth'),
           data: monthValues,
           backgroundColor: chartPaidColor(),
           borderRadius: 4,

@@ -99,6 +99,28 @@ describe('App ligado ao store', () => {
     expect(screen.getByText('Previsão')).toBeInTheDocument();
   });
 
+  it('a barra "Anotar gasto" e o Ctrl+K abrem a captura; salvar atualiza o Hoje', async () => {
+    await renderWithStore(<App />, { data, now: TODAY });
+    const bar = await screen.findByRole('button', { name: /Anotar gasto/ });
+    bar.focus();
+    fireEvent.click(bar);
+    expect(screen.getByRole('dialog', { name: 'Anotar gasto' })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(bar).toHaveFocus();
+
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    const input = screen.getByLabelText('O que você gastou');
+    expect(input).toHaveFocus();
+    fireEvent.change(input, { target: { value: 'padaria 20 pix' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    });
+    expect(screen.getByText(/^Salvo: Padaria, R\$\s20,00 no Pix$/)).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(bar).toHaveFocus();
+  });
+
   it('apagar todos os dados pede confirmação na interface', async () => {
     const { store } = await renderWithStore(<App />, { data, now: TODAY });
     fireEvent.click(await screen.findByRole('button', { name: 'Mais opções' }));

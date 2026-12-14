@@ -4,7 +4,10 @@ import { recordCaptureMetric } from '../engine/metrics';
 import { rememberCaptureDraft } from '../engine/preferences';
 import type { CaptureContext, CaptureDraft, CaptureFields, CaptureIntent } from '../engine/types';
 import { buildCapturePreview } from '../engine/previewBuilder';
+import { PAYMENT_METHOD_LABELS, isPaymentMethod } from '../../../shared/domain/constants';
+import { sentenceCase } from '../../../shared/lib/format/labels';
 import { ModalShell } from '../../../shared/ui/modals';
+import { t, type CaptureMessageKey } from '../i18n';
 
 interface CaptureReviewModalProps {
   draft: CaptureDraft | null;
@@ -15,14 +18,24 @@ interface CaptureReviewModalProps {
   onSavedAndAddAnother: (draft: CaptureDraft) => void;
 }
 
-const INTENT_OPTIONS: Array<{ value: CaptureIntent; label: string }> = [
-  { value: 'variableExpense', label: 'Despesa variável' },
-  { value: 'fixedExpense', label: 'Despesa fixa' },
-  { value: 'installment', label: 'Parcelamento' },
-  { value: 'revenue', label: 'Receita' },
-  { value: 'cardBill', label: 'Fatura de cartão' },
-  { value: 'markAsPaid', label: 'Marcar como pago' },
+const INTENT_OPTIONS: CaptureIntent[] = [
+  'variableExpense',
+  'fixedExpense',
+  'installment',
+  'revenue',
+  'cardBill',
+  'markAsPaid',
 ];
+
+const missingLabel = (field: string) => t(`missing.${field}` as CaptureMessageKey);
+
+function saveError(reason?: string) {
+  if (reason === 'unknown-intent') return t('review.unknownIntent');
+  if (reason?.startsWith('missing:')) {
+    return t('review.missing', { fields: reason.slice(8).split(',').map(missingLabel).join(', ') });
+  }
+  return t('review.saveFailed');
+}
 
 function requiredFields(intent: CaptureIntent, fields: CaptureFields) {
   const missing: string[] = [];
@@ -82,7 +95,7 @@ export function CaptureReviewModal({
       intent,
       fields: normalizedFields,
       missingFields,
-      warnings: missingFields.length ? ['Revise os campos obrigatórios antes de salvar.'] : [],
+      warnings: missingFields.length ? [t('review.missingWarning')] : [],
     };
   }, [draft, fields, intent]);
   const preview = editedDraft ? buildCapturePreview(editedDraft) : null;
@@ -110,23 +123,27 @@ export function CaptureReviewModal({
   const save = async (afterSave: (draft: CaptureDraft) => void) => {
     if (!editedDraft) return;
 
-    const result = await executeCaptureDraft(
-      editedDraft,
-      { currentMonthKey: captureContext.currentMonthKey, cards: captureContext.cards },
-      executorActions
-    );
+    let result;
+    try {
+      result = await executeCaptureDraft(
+        editedDraft,
+        { currentMonthKey: captureContext.currentMonthKey, cards: captureContext.cards },
+        executorActions
+      );
+    } catch (failure) {
+      console.error('Erro ao salvar captura:', failure);
+      setError(t('review.saveFailed'));
+      return;
+    }
 
     if (!result.executed) {
-      setError(result.reason || 'Não foi possível salvar.');
+      setError(saveError(result.reason));
       return;
     }
 
     rememberCaptureDraft(editedDraft);
     recordCaptureMetric('saved', editedDraft.intent);
     afterSave(editedDraft);
-    window.setTimeout(() => {
-      document.querySelector<HTMLInputElement>('.quick-capture-field input')?.focus();
-    }, 0);
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -135,7 +152,7 @@ export function CaptureReviewModal({
   };
 
   return (
-    <ModalShell open={Boolean(draft)} title="Revisar captura" onClose={closeAsCancelled}>
+    <ModalShell open={Boolean(draft)} title={t('review.title')} onClose={closeAsCancelled}>
       <form className="modal-form capture-review-form" onSubmit={submit}>
         {preview ? (
           <div className="capture-review-preview">
@@ -146,20 +163,20 @@ export function CaptureReviewModal({
 
         <div className="form-grid">
           <label className="field">
-            <span>Destino</span>
+            <span>{t('review.type')}</span>
             <select
               value={intent}
               onChange={(event) => setIntent(event.target.value as CaptureIntent)}
             >
               {INTENT_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
+                <option key={option} value={option}>
+                  {t(`intent.${option}`)}
                 </option>
               ))}
             </select>
           </label>
           <label className="field">
-            <span>Descrição</span>
+            <span>{t('review.description')}</span>
             <input
               value={String(fields.description || '')}
               onChange={(event) => updateField('description', event.target.value)}
@@ -169,7 +186,7 @@ export function CaptureReviewModal({
 
         <div className="form-grid tri">
           <label className="field">
-            <span>Valor</span>
+            <span>{t('review.amount')}</span>
             <input
               type="number"
               min="0"
@@ -179,7 +196,7 @@ export function CaptureReviewModal({
             />
           </label>
           <label className="field">
-            <span>Dia</span>
+            <span>{t('review.day')}</span>
             <input
               type="number"
               min="1"
@@ -189,7 +206,7 @@ export function CaptureReviewModal({
             />
           </label>
           <label className="field">
-            <span>Parcelas</span>
+            <span>{t('review.installments')}</span>
             <input
               type="number"
               min="1"
@@ -201,38 +218,38 @@ export function CaptureReviewModal({
 
         <div className="form-grid tri">
           <label className="field">
-            <span>Categoria</span>
+            <span>{t('review.category')}</span>
             <select
               value={String(fields.category || 'outro')}
               onChange={(event) => updateField('category', event.target.value)}
             >
               {Object.entries(captureContext.categories).map(([value, label]) => (
                 <option key={value} value={value}>
-                  {label}
+                  {sentenceCase(label)}
                 </option>
               ))}
             </select>
           </label>
           <label className="field">
-            <span>Pagamento</span>
+            <span>{t('review.payment')}</span>
             <select
               value={String(fields.paymentMethod || 'pix')}
               onChange={(event) => updateField('paymentMethod', event.target.value)}
             >
               {captureContext.paymentMethods.map((method) => (
                 <option key={method} value={method}>
-                  {method.toUpperCase()}
+                  {isPaymentMethod(method) ? PAYMENT_METHOD_LABELS[method] : method}
                 </option>
               ))}
             </select>
           </label>
           <label className="field">
-            <span>Cartão</span>
+            <span>{t('review.card')}</span>
             <select
               value={String(fields.card || '')}
               onChange={(event) => updateField('card', event.target.value)}
             >
-              <option value="">Selecionar</option>
+              <option value="">{t('review.select')}</option>
               {captureContext.cards.map((card) => (
                 <option key={card.id} value={card.id}>
                   {card.name}
@@ -241,7 +258,7 @@ export function CaptureReviewModal({
             </select>
           </label>
           <label className="field">
-            <span>Alvo pago</span>
+            <span>{t('review.target')}</span>
             <select
               value={
                 fields.paymentTarget && fields.paymentTargetType
@@ -250,7 +267,7 @@ export function CaptureReviewModal({
               }
               onChange={(event) => updatePaymentTarget(event.target.value)}
             >
-              <option value="">Selecionar</option>
+              <option value="">{t('review.select')}</option>
               {(captureContext.paymentTargets || []).map((target) => (
                 <option key={`${target.type}:${target.id}`} value={`${target.type}:${target.id}`}>
                   {target.label}
@@ -266,29 +283,31 @@ export function CaptureReviewModal({
             checked={fields.recurring === true}
             onChange={(event) => updateField('recurring', event.target.checked)}
           />
-          <span>Recorrente</span>
+          <span>{t('review.recurring')}</span>
         </label>
 
         {editedDraft?.missingFields.length ? (
           <p className="capture-review-error">
-            Campos obrigatórios: {editedDraft.missingFields.join(', ')}
+            {t('review.missing', {
+              fields: editedDraft.missingFields.map(missingLabel).join(', '),
+            })}
           </p>
         ) : null}
         {error ? <p className="capture-review-error">{error}</p> : null}
 
         <div className="factions">
           <button className="btn-save" type="submit">
-            Salvar
+            {t('review.save')}
           </button>
           <button
             className="btn-secondary"
             type="button"
             onClick={() => void save(onSavedAndAddAnother)}
           >
-            Salvar e adicionar outro
+            {t('review.saveAnother')}
           </button>
           <button className="btn-cancel" type="button" onClick={closeAsCancelled}>
-            Cancelar
+            {t('review.cancel')}
           </button>
         </div>
       </form>

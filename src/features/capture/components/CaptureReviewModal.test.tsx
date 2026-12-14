@@ -37,7 +37,7 @@ describe('CaptureReviewModal', () => {
     );
 
     expect(screen.queryByText('Campos obrigatórios: intent')).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Destino'), {
+    fireEvent.change(screen.getByLabelText('Tipo'), {
       target: { value: 'variableExpense' },
     });
     fireEvent.change(screen.getByLabelText('Descrição'), {
@@ -97,7 +97,7 @@ describe('CaptureReviewModal', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Salvar e adicionar outro' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar e anotar outro' }));
 
     await waitFor(() => expect(executorActions.addVariableExpense).toHaveBeenCalledTimes(1));
     expect(onSavedAndAddAnother).toHaveBeenCalledTimes(1);

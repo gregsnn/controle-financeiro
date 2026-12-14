@@ -52,4 +52,8 @@ export const todayPtBR = {
   'chart.hint': 'Fixas e variáveis do mês, por categoria.',
   'chart.empty': 'Sem gastos com categoria neste mês.',
   'chart.label': 'Gráfico de gastos por categoria',
+  'chart.paid': 'Pago (rastreado)',
+  'chart.pending': 'Pendente (rastreado)',
+  'chart.basis': 'Baseado em despesas fixas e parcelas.',
+  'chart.installmentMonth': 'Parcela deste mês',
 } as const;

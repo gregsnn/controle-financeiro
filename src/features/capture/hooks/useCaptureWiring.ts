@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { ALLOWED_PAYMENT_METHODS, OVERRIDE_TYPES } from '../../../shared/domain/constants';
 import { normalizeCardName } from '../../../shared/lib/i18n';
 import { useEntityActions, useFinanceSelector } from '../../../shared/state/hooks';
@@ -7,45 +7,21 @@ import {
   selectMonthFixedExpenses,
   selectMonthInstallments,
   selectMonthRevenues,
+  selectToday,
   selectViewMonth,
 } from '../../../shared/state/selectors';
 import { useMonthOverridesActions } from '../../../shared/state/useMonthOverridesActions';
 import { CATEGORIES } from '../../../shared/ui/constants';
-import type { CaptureDraft } from '../engine/types';
-import { CaptureReviewModal } from './CaptureReviewModal';
-import { QuickCaptureBar } from './QuickCaptureBar';
+import type { CaptureExecutorActions } from '../engine/executor';
+import type { CaptureContext } from '../engine/types';
 
-export type CaptureDestination = 'gastos' | 'parcelas' | 'receitas';
-
-const DESTINATION_LABELS: Record<CaptureDestination, string> = {
-  gastos: 'Despesas',
-  parcelas: 'Cartões',
-  receitas: 'Receitas',
-};
-
-export function captureDestination(draft: CaptureDraft): CaptureDestination {
-  if (draft.intent === 'revenue') return 'receitas';
-  if (['installment', 'cardBill', 'markAsPaid'].includes(draft.intent)) return 'parcelas';
-  return 'gastos';
-}
-
-interface CapturePanelProps {
-  isOpen: boolean;
-  onOpen: () => void;
-  onClose: () => void;
-  activeTab: string;
-  onNavigate: (tab: CaptureDestination) => void;
-}
-
-/** Captura rápida ligada ao store: barra, revisão e atalho para a aba de destino. */
-export function CapturePanel({
-  isOpen,
-  onOpen,
-  onClose,
-  activeTab,
-  onNavigate,
-}: CapturePanelProps) {
+/** Liga o motor de captura ao store: contexto do mês visto e ações de gravação. */
+export function useCaptureWiring(): {
+  captureContext: CaptureContext;
+  executorActions: CaptureExecutorActions;
+} {
   const currentMonthKey = useFinanceSelector(selectViewMonth);
+  const today = useFinanceSelector(selectToday);
   const cards = useFinanceSelector(selectCards);
   const fixedExpenses = useFinanceSelector(selectMonthFixedExpenses);
   const installments = useFinanceSelector(selectMonthInstallments);
@@ -55,13 +31,11 @@ export function CapturePanel({
   const installment = useEntityActions('installments');
   const revenue = useEntityActions('revenues');
   const { setMonthCardBill, setMonthRevenueReceived, toggleMonthPaid } = useMonthOverridesActions();
-  const [reviewDraft, setReviewDraft] = useState<CaptureDraft | null>(null);
-  const [lastSaved, setLastSaved] = useState<CaptureDraft | null>(null);
-  const [resetSignal, setResetSignal] = useState(0);
 
-  const captureContext = useMemo(
+  const captureContext = useMemo<CaptureContext>(
     () => ({
       currentMonthKey,
+      today,
       cards,
       categories: CATEGORIES,
       paymentMethods: [...ALLOWED_PAYMENT_METHODS],
@@ -84,10 +58,10 @@ export function CapturePanel({
         ...revenues.map((item) => ({ id: item.id, label: item.name, type: 'revenue' as const })),
       ],
     }),
-    [currentMonthKey, cards, fixedExpenses, installments, revenues]
+    [currentMonthKey, today, cards, fixedExpenses, installments, revenues]
   );
 
-  const executorActions = useMemo(
+  const executorActions = useMemo<CaptureExecutorActions>(
     () => ({
       addVariableExpense: variable.add,
       addFixedExpense: fixed.add,
@@ -113,49 +87,5 @@ export function CapturePanel({
     ]
   );
 
-  const destination = lastSaved ? captureDestination(lastSaved) : null;
-  const afterSave = (draft: CaptureDraft) => {
-    setReviewDraft(null);
-    setLastSaved(draft);
-    setResetSignal((value) => value + 1);
-  };
-
-  return (
-    <>
-      {isOpen ? (
-        <QuickCaptureBar
-          captureContext={captureContext}
-          executorActions={executorActions}
-          onReview={setReviewDraft}
-          onSaved={setLastSaved}
-          resetSignal={resetSignal}
-          onClose={onClose}
-          autoFocus
-        />
-      ) : null}
-      <CaptureReviewModal
-        draft={reviewDraft}
-        captureContext={captureContext}
-        executorActions={executorActions}
-        onClose={() => setReviewDraft(null)}
-        onSaved={afterSave}
-        onSavedAndAddAnother={(draft) => {
-          afterSave(draft);
-          onOpen();
-        }}
-      />
-      {destination && destination !== activeTab ? (
-        <button
-          className="quick-capture-destination-link"
-          type="button"
-          onClick={() => {
-            onNavigate(destination);
-            setLastSaved(null);
-          }}
-        >
-          Abrir em {DESTINATION_LABELS[destination]}
-        </button>
-      ) : null}
-    </>
-  );
+  return { captureContext, executorActions };
 }
