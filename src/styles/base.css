@@ -868,7 +868,7 @@ svg.i {
 
 @media (min-width: 1024px) {
   .commitments {
-    max-width: 980px;
+    max-width: var(--page-max);
     margin: 0 auto;
   }
 }

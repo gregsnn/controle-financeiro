@@ -58,6 +58,9 @@ export function TodayScreen({ onAddRevenue, onOpenCards, onOpenCommitments }: To
       <div className="today-side">
         <BillsPreview onOpenCards={onOpenCards} />
         <OpenAccount margin={margin} gaps={gaps} />
+      </div>
+      {/* No computador fica sob o Mapa do mês, para as duas colunas terem a mesma altura. */}
+      <div className="today-extra">
         <UpcomingList margin={margin} onOpenCommitments={onOpenCommitments} />
         <CategoryBreakdown />
       </div>

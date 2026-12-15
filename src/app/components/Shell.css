@@ -303,6 +303,16 @@
   display: grid;
   grid-template-columns: 252px minmax(0, 1fr);
   --dock-h: 0px;
+  /* Em monitores mais largos que 1920 (ultrawide), o app inteiro fica centralizado
+     do tamanho de 1920, com o menu colado no conteúdo. */
+  max-width: var(--app-max);
+  margin: 0 auto;
+}
+
+@media (min-width: 1921px) {
+  .shell.is-desktop {
+    box-shadow: -1px 0 0 var(--divider);
+  }
 }
 
 .side {

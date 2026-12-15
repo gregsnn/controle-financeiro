@@ -236,6 +236,9 @@
   /* Seis tamanhos, três pesos (400, 500, 600). */
   --t-12: 12px;
   --t-13: 13px;
+  /* Larguras no computador: o app é desenhado para 1920×1080. */
+  --app-max: 1920px;
+  --page-max: 1320px;
   --t-14: 14px;
   --t-16: 16px;
   --t-20: 20px;
