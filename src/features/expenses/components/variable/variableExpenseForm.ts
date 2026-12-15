@@ -153,7 +153,12 @@ export function buildVariableExpensePayload(
 /** Rótulo do pagamento na lista: nome do cartão ou meio conhecido (desconhecido → Boleto). */
 export function variablePaymentLabel(item: VariableExpense, cardLabelMap: Record<string, string>) {
   if (item.paymentMethod === 'cartao') return cardLabelMap[item.card || ''] || 'Cartão';
-  if (item.paymentMethod === 'pix' || item.paymentMethod === 'debito') {
+  if (
+    item.paymentMethod === 'pix' ||
+    item.paymentMethod === 'debito' ||
+    item.paymentMethod === 'dinheiro' ||
+    item.paymentMethod === 'vale'
+  ) {
     return PAYMENT_METHOD_LABELS[item.paymentMethod];
   }
   return PAYMENT_METHOD_LABELS.boleto;

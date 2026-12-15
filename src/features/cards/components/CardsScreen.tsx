@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CardBillItem } from '../../../shared/domain/types';
 import {
   cycleBillMonth,
@@ -69,7 +69,14 @@ interface PendingPayment {
  * Cartões: a fatura de cada um no ciclo aberto, com fechamento e vencimento. `focusCardId`
  * abre já a fatura daquele cartão (clique em Hoje, TELAS-12).
  */
-export function CardsScreen({ focusCardId }: { focusCardId?: string }) {
+export function CardsScreen({
+  focusCardId,
+  newCardName,
+}: {
+  focusCardId?: string;
+  /** Abre o cadastro com este nome (cartão citado no Anotar e não cadastrado, DADOS-10). */
+  newCardName?: string;
+}) {
   const cards = useFinanceSelector(selectCards);
   // Gravação parte dos cartões como estão salvos: a cor do banco derivada é só de exibição.
   const storedCards = useFinanceSelector(selectStoredCards);
@@ -177,6 +184,17 @@ export function CardsScreen({ focusCardId }: { focusCardId?: string }) {
     setEditingId(card.id);
     crud.openEdit(card);
   };
+  // Vindo do Anotar ("mercado 230 nubank" sem o Nubank): o cadastro já abre com o nome.
+  const openedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!newCardName || openedFor.current === newCardName) return;
+    openedFor.current = newCardName;
+    setEditingId(null);
+    crud.openCreate();
+    crud.setForm((form) => ({ ...form, name: newCardName }));
+    // Só ao chegar com o nome; o formulário não reabre a cada render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newCardName]);
 
   const saveClosingDay = (cardId: string, closingDay: number) => {
     const previous = storedCards.find((card) => card.id === cardId);

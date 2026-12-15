@@ -32,6 +32,17 @@ const markModalActivity = () => {
   lastModalActivity = Date.now();
 };
 
+/**
+ * Pilha dos diálogos abertos (TELAS-18): só o de cima responde ao Esc e prende o Tab,
+ * e atalhos globais (Ctrl+K) não abrem outro diálogo por cima de um formulário.
+ */
+const openModals: symbol[] = [];
+
+/** Há algum diálogo aberto? O Ctrl+K do app não abre o Anotar por cima dele. */
+export function isAnyModalOpen() {
+  return openModals.length > 0;
+}
+
 const FOCUSABLE =
   'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
 
@@ -66,7 +77,11 @@ export function ModalShell({
       candidates.find((element) => !element.matches('[data-destructive], .btn-del')) ??
       candidates[0];
     first?.focus();
+    const token = Symbol('modal');
+    openModals.push(token);
     const handleKeyDown = (event: KeyboardEvent) => {
+      // Só o diálogo de cima: um Esc fecha um diálogo, não todos os empilhados.
+      if (openModals[openModals.length - 1] !== token) return;
       if (event.key === 'Escape') {
         event.stopPropagation();
         onCloseRef.current();
@@ -105,6 +120,8 @@ export function ModalShell({
 
     return () => {
       markModalActivity();
+      const index = openModals.lastIndexOf(token);
+      if (index >= 0) openModals.splice(index, 1);
       window.removeEventListener('keydown', handleKeyDown);
       restore.forEach((undo) => undo());
       if (opener && document.contains(opener)) opener.focus();

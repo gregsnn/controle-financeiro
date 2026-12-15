@@ -39,6 +39,8 @@ export interface CapturePaymentTarget {
   open?: boolean;
   /** Fatura ainda aberta: dia em que fecha. */
   closesDay?: number;
+  /** Fixa no cartão: nome do cartão (o aviso de gasto repetido diz "no Nubank"). */
+  cardName?: string;
 }
 
 export interface CaptureDraft {

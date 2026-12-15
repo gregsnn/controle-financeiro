@@ -101,7 +101,7 @@ describe('capture preview and executor', () => {
     );
     expect(mockedActions.addInstallment).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        name: 'Iphone 16 pro',
+        name: 'iPhone 16 pro',
         totalInstallments: 18,
         installmentValue: 400,
         card: 'santander',

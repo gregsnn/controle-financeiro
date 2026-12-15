@@ -215,6 +215,22 @@
   font-weight: 600;
 }
 
+.capture-review-note {
+  font-size: var(--t-14);
+  color: var(--ink-2);
+}
+
+.capture-review-note.warn {
+  color: var(--warn);
+}
+
+.capture-review-unknown {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
 .capture-review-error {
   color: var(--over);
   font-size: var(--t-14);

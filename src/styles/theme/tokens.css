@@ -93,6 +93,10 @@
   --pay-debito-bg: #e1e5fb;
   --pay-boleto: #4a3f2a;
   --pay-boleto-bg: #ece6da;
+  --pay-dinheiro: #2f5d14;
+  --pay-dinheiro-bg: #e2f2d4;
+  --pay-vale: #8a3a00;
+  --pay-vale-bg: #fde3cf;
 
   /* Vencimentos e selos. */
   --due-late: #b42318;
@@ -200,6 +204,10 @@
   --pay-debito-bg: #1f2752;
   --pay-boleto: #d8cbb0;
   --pay-boleto-bg: #2e2a22;
+  --pay-dinheiro: #a9dc86;
+  --pay-dinheiro-bg: #1d3310;
+  --pay-vale: #f6b685;
+  --pay-vale-bg: #3d2210;
 
   --due-late: #ff9c8f;
   --due-late-bg: #4a1a16;

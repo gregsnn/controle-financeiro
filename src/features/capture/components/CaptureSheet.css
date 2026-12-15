@@ -156,6 +156,16 @@
   color: var(--pay-boleto);
 }
 
+.pchip.pay-dinheiro {
+  background: var(--pay-dinheiro-bg);
+  color: var(--pay-dinheiro);
+}
+
+.pchip.pay-vale {
+  background: var(--pay-vale-bg);
+  color: var(--pay-vale);
+}
+
 .pchip.k-mercado,
 .pchip.k-seguro {
   background: var(--cat-mercado-bg);
@@ -227,11 +237,42 @@
   outline-offset: 2px;
 }
 
-.capture-repeat {
+.capture-note.info {
+  color: var(--ink-2);
+}
+
+.capture-addcard {
   margin-top: var(--s-2);
+}
+
+/* Repetir um gasto recente: chips com nome, valor e pagamento (DADOS-09). */
+.capture-repeat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  margin-top: var(--s-3);
   max-width: 100%;
+}
+
+.capture-repeat-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  font-size: var(--t-13);
+  color: var(--ink-2);
+}
+
+.capture-repeat-item {
+  min-height: var(--touch);
+  max-width: 100%;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-full);
+  background: var(--surface);
+  font-size: var(--t-13);
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .capture-acts {

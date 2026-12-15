@@ -169,6 +169,70 @@ export const VARIABLE_EXAMPLES: CaptureExample[] = [
     tags: ['date'],
   }),
   e('oficina 480 em dinheiro', V, 'dinheiro', {
-    expected: { amount: 480, category: 'transporte' },
+    expected: { amount: 480, paymentMethod: 'dinheiro', category: 'transporte' },
+  }),
+  // Etapa 3 (DADOS-05/06/10/11): frases comuns que perdiam o valor ou sujavam o nome.
+  // Hoje é segunda, 14/12/2026: "sexta" é 11/12, "sábado" 12/12, "domingo" 13/12.
+  e('uber 15 crédito', V, 'crédito sem dizer o cartão (pede o cartão)', {
+    expected: { amount: 15, paymentMethod: 'cartao', category: 'transporte' },
+    requiresReview: true,
+  }),
+  e('mercado 54 amanhã', V, 'amanhã depois do valor', {
+    expected: { amount: 54, date: '2026-12-15' },
+    tags: ['date'],
+  }),
+  e('amanhã mercado 54', V, 'amanhã antes do nome', {
+    expected: { amount: 54, date: '2026-12-15' },
+    tags: ['date'],
+  }),
+  e('padaria 12 sexta', V, 'dia da semana depois do valor', {
+    expected: { amount: 12, date: '2026-12-11', category: 'casa' },
+    tags: ['date'],
+  }),
+  e('cafe 5 sábado', V, 'sábado com acento', {
+    expected: { amount: 5, date: '2026-12-12', category: 'alimentacao' },
+    tags: ['date'],
+  }),
+  e('sexta uber 20', V, 'dia da semana antes do nome', {
+    expected: { amount: 20, date: '2026-12-11', category: 'transporte' },
+    tags: ['date'],
+  }),
+  e('pizza 60 domingo itau', V, 'domingo e cartão', {
+    expected: { amount: 60, date: '2026-12-13', card: 'itau', category: 'alimentacao' },
+    tags: ['date'],
+  }),
+  e('lanche 9 sexta-feira', V, 'sexta-feira com hífen', {
+    expected: { amount: 9, date: '2026-12-11', category: 'alimentacao' },
+    tags: ['date'],
+  }),
+  e('uber 15 nu', V, 'apelido do Nubank', {
+    expected: { amount: 15, card: 'nubank', category: 'transporte' },
+  }),
+  e('uber 18 roxinho', V, 'outro apelido do Nubank', {
+    expected: { amount: 18, card: 'nubank', category: 'transporte' },
+  }),
+  e('mercado 100 espécie', V, 'espécie é dinheiro', {
+    expected: { amount: 100, paymentMethod: 'dinheiro', category: 'casa' },
+  }),
+  e('mercado 100 dinheiro', V, 'dinheiro depois do valor', {
+    expected: { amount: 100, paymentMethod: 'dinheiro', category: 'casa' },
+  }),
+  e('almoço 32 va', V, 'vale-alimentação', {
+    expected: { amount: 32, paymentMethod: 'vale', category: 'alimentacao' },
+  }),
+  e('mercado 41 5/12/2026', V, 'data com ano de 4 dígitos', {
+    expected: { amount: 41, date: '2026-12-05', category: 'casa' },
+    tags: ['date'],
+  }),
+  e('mercado 40 05/12/26', V, 'data com ano de 2 dígitos', {
+    expected: { amount: 40, date: '2026-12-05', category: 'casa' },
+    tags: ['date'],
+  }),
+  e('gastei 50 no ifood', V, 'verbo e preposição', {
+    expected: { amount: 50, category: 'alimentacao' },
+  }),
+  e('uber 22 xyz', V, 'palavra desconhecida depois do valor não apaga o valor', {
+    expected: { amount: 22, category: 'transporte' },
+    requiresReview: true,
   }),
 ];

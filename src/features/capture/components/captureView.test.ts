@@ -23,7 +23,7 @@ describe('captureView', () => {
     expect(draft.fields.description).toBe('ps5 slim');
   });
 
-  it('respeita a data escrita e não data fixas nem meses que não são o de hoje', () => {
+  it('respeita a data escrita e não data fixas; com outro mês aberto usa hoje (DADOS-08)', () => {
     expect(parse('mercado 50 ontem').fields.date).toBe('2026-12-13');
     const fixedDraft = {
       ...parseCaptureInput('aluguel 1650', captureMatrixContext).draft,
@@ -38,7 +38,8 @@ describe('captureView', () => {
         currentMonthKey: '2027-01',
       }
     );
-    expect(otherMonth.fields.date).toBeUndefined();
+    expect(otherMonth.fields.date).toBe('2026-12-14');
+    expect(otherMonth.fields.dateDefault).toBe(true);
   });
 
   // Nubank vence dia 12 e não tem fechamento: o motor infere o dia 6, então a compra
@@ -54,7 +55,7 @@ describe('captureView', () => {
     );
   });
 
-  it('campo obrigatório ausente aparece como "Falta preencher"', () => {
+  it('campo obrigatório ausente diz qual falta ("Falta o cartão")', () => {
     const draft = {
       ...parse('tv 1200'),
       intent: 'installment' as const,
@@ -62,7 +63,7 @@ describe('captureView', () => {
       missingFields: ['card'],
     };
     const missing = buildParsedRows(draft, captureMatrixContext).filter(
-      (row) => row.value === 'Falta preencher'
+      (row) => row.value === 'Falta o cartão'
     );
     expect(missing.length).toBeGreaterThan(0);
     expect(missing.every((row) => row.doubt)).toBe(true);

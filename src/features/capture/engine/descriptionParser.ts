@@ -1,5 +1,8 @@
 import type { CardBillItem } from '../../../shared/domain/types';
+import { ALL_BANK_NICKNAMES, KNOWN_BANKS, cardWords } from './bankWords';
+import { weekdayAt } from './dateParser';
 import { PAYMENT_FILLER_WORDS, PAYMENT_STATUS_WORDS } from './paymentLanguage';
+import { PAYMENT_ALIASES } from './paymentParser';
 import { normalizeCaptureText, tokenizeCaptureText } from './tokenizer';
 
 const IGNORED_WORDS = new Set([
@@ -65,9 +68,27 @@ const IGNORED_WORDS = new Set([
   'hoje',
   'ontem',
   'anteontem',
+  'amanha',
+  'feira',
+  'passada',
+  'passado',
   'reais',
   'real',
   'mil',
+  // "gastei 50 no ifood" → "iFood" (DADOS-11).
+  'gastei',
+  'gastamos',
+  'gastou',
+  'paguei',
+  'pelo',
+  'pela',
+  'num',
+  'numa',
+  'pra',
+  'para',
+  ...Object.keys(PAYMENT_ALIASES).map((word) => word.replace(/[^\w]/g, '')),
+  ...ALL_BANK_NICKNAMES,
+  ...Object.keys(KNOWN_BANKS),
   ...PAYMENT_FILLER_WORDS,
   ...PAYMENT_STATUS_WORDS,
 ]);
@@ -80,7 +101,9 @@ function isNumericToken(value: string) {
     // "12.345,67" e "1.500,00": milhar com ponto (senão sobrava "1234567" na descrição).
     /^\d{1,3}(?:\.\d{3})+(?:,\d+)?x?$/.test(cleaned) ||
     /^\d+(?:[.,]\d+)?x?$/.test(cleaned) ||
-    /^\d+\/\d+$/.test(cleaned)
+    /^\d+\/\d+$/.test(cleaned) ||
+    // Data com ano ("5/12/2026", "05/12/26") sai inteira da descrição (DADOS-06).
+    /^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test(cleaned)
   );
 }
 
@@ -100,10 +123,26 @@ function isModelNumberToken(tokens: ReturnType<typeof tokenizeCaptureText>, inde
   );
 }
 
+/** Marcas com a grafia delas ("ifood" → "iFood"); o resto fica como foi escrito. */
+const BRAND_CASE: Record<string, string> = {
+  ifood: 'iFood',
+  iphone: 'iPhone',
+  ipad: 'iPad',
+  imac: 'iMac',
+  ipva: 'IPVA',
+  iptu: 'IPTU',
+  hbo: 'HBO',
+};
+
+function brandCase(word: string): string {
+  return BRAND_CASE[normalizeCaptureText(word)] ?? word;
+}
+
 export function parseDescription(input: string, cards: CardBillItem[]): string | null {
-  const cardTerms = new Set(
-    cards.flatMap((card) => [normalizeCaptureText(card.id), normalizeCaptureText(card.name)])
-  );
+  const cardTerms = new Set([
+    ...cards.flatMap((card) => [normalizeCaptureText(card.id), normalizeCaptureText(card.name)]),
+    ...cardWords(cards),
+  ]);
   const tokens = tokenizeCaptureText(input);
   const descriptionTokens: string[] = [];
 
@@ -113,11 +152,12 @@ export function parseDescription(input: string, cards: CardBillItem[]): string |
     const previous = tokens[index - 1]?.normalized;
     if (previous === 'dia' || previous === 'vence') continue;
     if (IGNORED_WORDS.has(normalized)) continue;
+    if (weekdayAt(tokens, index) !== null) continue;
     if (isNumericToken(token.normalized) && !isModelNumberToken(tokens, index)) continue;
     if (cardTerms.has(normalized)) continue;
     descriptionTokens.push(token.raw.replace(/[^\p{L}\p{N}\s-]/gu, ''));
   }
 
-  const description = descriptionTokens.join(' ').trim();
+  const description = descriptionTokens.map(brandCase).join(' ').trim();
   return description || null;
 }

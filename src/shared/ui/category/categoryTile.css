@@ -84,6 +84,16 @@
   color: var(--pay-boleto);
 }
 
+.tag.dinheiro {
+  background: var(--pay-dinheiro-bg);
+  color: var(--pay-dinheiro);
+}
+
+.tag.vale {
+  background: var(--pay-vale-bg);
+  color: var(--pay-vale);
+}
+
 .tag.receita {
   background: var(--receita-soft);
   color: var(--receita-soft-ink);

@@ -321,7 +321,10 @@ svg.i {
   line-height: 1.4;
 }
 
-.tx .tag:not(.pix):not(.debito):not(.boleto):not(.late):not(.soon):not(.brand):not(.bank) {
+.tx
+  .tag:not(.pix):not(.debito):not(.boleto):not(.dinheiro):not(.vale):not(.late):not(.soon):not(
+    .brand
+  ):not(.bank) {
   color: var(--ink);
 }
 

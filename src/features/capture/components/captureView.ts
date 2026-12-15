@@ -1,4 +1,3 @@
-import { PAYMENT_METHOD_LABELS, isPaymentMethod } from '../../../shared/domain/constants';
 import { formatBRL } from '../../../shared/lib/format/currency';
 import {
   formatDayMonth,
@@ -67,6 +66,10 @@ export interface ParsedRow {
   cardId?: string;
   /** Dúvida leve: a categoria veio do nome; o chip não ganha o alerta. */
   soft?: boolean;
+  /** Forma de pagamento (pinta o chip: Pix, Débito, Dinheiro...). */
+  method?: string;
+  /** Só informa (data fora do mês visto): o chip mostra o motivo sem pedir conferência. */
+  info?: boolean;
 }
 
 const DATED_INTENTS = new Set(['variableExpense', 'installment']);
@@ -88,18 +91,19 @@ export function withCleanDescription(draft: CaptureDraft): CaptureDraft {
 }
 
 /**
- * Sem data na frase, o gasto é de hoje (quando o mês visto é o de hoje). O motor
- * usaria o dia 1; aqui a captura assume o que a pessoa vê no sheet ("Hoje, 14 de …").
+ * Sem data na frase, o gasto é de hoje. O motor usaria o dia 1 do mês visto; aqui a captura
+ * assume o que a pessoa vê no sheet ("Hoje, 14 de …"). Vale também com outro mês aberto
+ * (DADOS-08): quem só foi consultar novembro e anota "uber 10" gastou hoje; o chip do dia
+ * mostra a data e avisa que fica fora do mês visto. Para outro dia, basta escrever a data.
  */
 export function withDefaultDate(draft: CaptureDraft, context: CaptureContext): CaptureDraft {
   const today = context.today;
   if (!today || draft.fields.date || !DATED_INTENTS.has(draft.intent)) return draft;
   // Data inválida na frase: pedir o dia, não trocar por hoje em silêncio.
   if (draft.fields.dateInvalid) return draft;
-  if (today.slice(0, 7) !== context.currentMonthKey) return draft;
   return {
     ...draft,
-    fields: { ...draft.fields, date: today, day: draft.fields.day ?? Number(today.slice(8, 10)) },
+    fields: { ...draft.fields, date: today, day: Number(today.slice(8, 10)), dateDefault: true },
   };
 }
 
@@ -144,12 +148,23 @@ export function installmentInfo(draft: CaptureDraft, context: CaptureContext): I
   };
 }
 
+function methodOf(draft: CaptureDraft) {
+  if (draft.fields.card) return 'cartao';
+  return String(draft.fields.paymentMethod || defaultPaymentMethod(draft.intent, draft.fields));
+}
+
 function paymentOf(draft: CaptureDraft, context: CaptureContext) {
   const card = draft.fields.card ? String(draft.fields.card) : '';
-  const method = String(
-    draft.fields.paymentMethod || defaultPaymentMethod(draft.intent, draft.fields)
+  return paymentLabel({ paymentMethod: methodOf(draft), card }, cardNames(context));
+}
+
+/** Gasto sem valor e sem outro sinal: a tela é "Anotar gasto", então é gasto (USO-05). */
+export function looksLikeExpense(draft: CaptureDraft) {
+  return (
+    draft.intent === 'unknown' &&
+    draft.missingFields.length === 1 &&
+    draft.missingFields[0] === 'amount'
   );
-  return paymentLabel({ paymentMethod: card ? 'cartao' : method, card }, cardNames(context));
 }
 
 function dayValue(date: string, today?: string) {
@@ -184,19 +199,21 @@ export function buildParsedRows(draft: CaptureDraft, context: CaptureContext): P
     label: string,
     value: string | null,
     reason?: string,
-    meta: Pick<ParsedRow, 'category' | 'cardId' | 'soft'> = {}
+    meta: Pick<ParsedRow, 'category' | 'cardId' | 'soft' | 'method' | 'info'> = {}
   ) =>
     rows.push({
       key,
       label,
-      value: value ?? t('value.missing'),
+      // O chip vazio diz qual campo falta ("Falta o valor"), não só "Falta preencher".
+      value: value ?? missingValue(key),
       reason,
-      doubt: value === null || reason !== undefined,
+      doubt: value === null || (reason !== undefined && !meta.info),
       ...meta,
     });
+  const expense = looksLikeExpense(draft);
 
   // Gasto e parcelamento se explicam pelos outros campos (como no protótipo).
-  if (intent !== 'variableExpense' && intent !== 'installment') {
+  if (intent !== 'variableExpense' && intent !== 'installment' && !expense) {
     row(
       'intent',
       t('field.intent'),
@@ -222,7 +239,18 @@ export function buildParsedRows(draft: CaptureDraft, context: CaptureContext): P
   const installment = intent === 'installment' ? installmentInfo(draft, context) : null;
   if (intent !== 'markAsPaid') {
     const amount = installment && fields.amount ? installment.total : Number(fields.amount || 0);
-    row('amount', t('field.amount'), amount > 0 ? formatBRL(amount) : null);
+    row(
+      'amount',
+      t('field.amount'),
+      amount > 0 ? formatBRL(amount) : null,
+      amount > 0
+        ? fields.amountDoubt
+          ? t('reason.amountDoubt')
+          : undefined
+        : fields.amountZero
+          ? t('reason.zeroAmount')
+          : t('reason.noAmount')
+    );
   }
 
   if (intent === 'markAsPaid') {
@@ -239,14 +267,23 @@ export function buildParsedRows(draft: CaptureDraft, context: CaptureContext): P
         : undefined,
       target?.type === 'cardBill' ? { cardId: target.id } : {}
     );
-  } else if (intent !== 'revenue') {
+  } else if (intent !== 'revenue' && !(expense && !fields.paymentMethod)) {
     const needsCard = missing.has('card');
+    const unknownCard = fields.unknownCard ? String(fields.unknownCard) : '';
     row(
       'payment',
       fields.card || needsCard ? t('field.card') : t('field.payment'),
-      needsCard ? null : paymentOf(draft, context),
-      undefined,
-      fields.card && !needsCard ? { cardId: String(fields.card) } : {}
+      unknownCard
+        ? t('value.unknownCard', { name: unknownCard })
+        : needsCard
+          ? null
+          : paymentOf(draft, context),
+      unknownCard
+        ? t('reason.unknownCard', { name: unknownCard })
+        : needsCard && fields.paymentMethod === 'cartao'
+          ? t('reason.chooseCard')
+          : undefined,
+      fields.card && !needsCard ? { cardId: String(fields.card) } : { method: methodOf(draft) }
     );
   }
 
@@ -283,12 +320,52 @@ export function buildParsedRows(draft: CaptureDraft, context: CaptureContext): P
       fields.day ? t('value.monthly', { day: Number(fields.day) }) : null
     );
   } else if (DATED_INTENTS.has(intent) && fields.dateInvalid && !fields.date) {
-    row('day', t('field.day'), null, t('reason.invalidDate'));
+    row('day', t('field.day'), null, invalidDateText(fields.dateInvalidText));
   } else if (DATED_INTENTS.has(intent) && fields.date) {
-    row('day', t('field.day'), dayValue(String(fields.date), context.today));
+    const date = String(fields.date);
+    const outside = date.slice(0, 7) !== context.currentMonthKey;
+    row(
+      'day',
+      t('field.day'),
+      dayValue(date, context.today),
+      outside
+        ? t(fields.dateDefault ? 'reason.todayOutside' : 'reason.dateOutside', {
+            month: formatMonthName(context.currentMonthKey),
+            target: formatMonthName(date.slice(0, 7)),
+          })
+        : undefined,
+      outside ? { info: true } : {}
+    );
   }
 
   return rows.filter((item) => item.value !== '');
+}
+
+/** " no Pix", " em dinheiro", " no vale" (o cartão vai pelo nome; boleto não aparece). */
+const VIA_KEYS: Record<string, CaptureMessageKey> = {
+  pix: 'impact.viaPix',
+  debito: 'impact.viaDebito',
+  dinheiro: 'impact.viaDinheiro',
+  vale: 'impact.viaVale',
+};
+
+const MISSING_VALUE_KEYS: Record<string, CaptureMessageKey> = {
+  amount: 'value.missingAmount',
+  payment: 'value.missingCard',
+  intent: 'value.missingIntent',
+  day: 'value.missingDay',
+  target: 'value.missingTarget',
+  description: 'value.missingDescription',
+  installments: 'value.missingInstallments',
+};
+
+function missingValue(key: string) {
+  return t(MISSING_VALUE_KEYS[key] ?? 'value.missing');
+}
+
+/** "31/02 não existe. Escolha outro dia." (USO-14) */
+export function invalidDateText(written: unknown) {
+  return written ? t('reason.invalidDateText', { date: String(written) }) : t('reason.invalidDate');
 }
 
 /** "Mercado, R$ 230,00 em 3x no Nubank" / "Jantar, R$ 180,00 no Pix". */
@@ -333,8 +410,8 @@ export function savedText(draft: CaptureDraft, context: CaptureContext, fallback
     : t('impact.fallbackName');
   const card = fields.card ? cardNames(context)[String(fields.card)] : undefined;
   const method = String(fields.paymentMethod || '');
-  const via =
-    card ?? (method === 'pix' && isPaymentMethod(method) ? PAYMENT_METHOD_LABELS.pix : '');
+  const viaMethod = VIA_KEYS[method];
+  const via = card ?? (viaMethod ? null : '');
   const base =
     intent === 'installment'
       ? (() => {
@@ -346,7 +423,8 @@ export function savedText(draft: CaptureDraft, context: CaptureContext, fallback
           });
         })()
       : t('impact.savedSimple', { name, amount: formatBRL(Number(fields.amount)) });
-  return via ? `${base}${t('impact.via', { method: via })}` : base;
+  if (via) return `${base}${t('impact.via', { method: via })}`;
+  return viaMethod ? `${base}${t(viaMethod)}` : base;
 }
 
 /** O item que "paguei …" vai marcar: o alvo nomeado ou, só com o cartão, a fatura dele. */
@@ -390,4 +468,74 @@ export function paidText(target: CapturePaymentTarget): string {
   return t(target.type === 'revenue' ? 'impact.markedReceived' : 'impact.markedPaid', {
     what: targetText(target),
   });
+}
+
+/** Gasto recente oferecido para repetir (DADOS-09 / USO-17). */
+export interface RecentExpense {
+  key: string;
+  /** "Pizza · R$ 30,00 · Nubank": nome do cartão, nunca o código interno. */
+  label: string;
+  /** Frase que o Anotar entende de novo ("Pizza 30,00 Nubank"). */
+  text: string;
+}
+
+interface RecentSource {
+  id: string;
+  name: string;
+  amount: number;
+  date: string;
+  paymentMethod: string;
+  card?: string | null;
+  updatedAt?: string;
+  deletedAt?: string | null;
+}
+
+/** Palavra que o Anotar lê como a forma de pagamento. */
+const METHOD_WORDS: Record<string, string> = {
+  pix: 'pix',
+  debito: 'débito',
+  boleto: 'boleto',
+  dinheiro: 'dinheiro',
+  vale: 'vale',
+};
+
+/**
+ * Os últimos gastos diferentes (nome, valor e pagamento), do mais recente para o mais antigo.
+ * A frase usa o nome do cartão e a forma de pagamento escrita, para voltar igual.
+ */
+export function recentExpenses(
+  items: readonly RecentSource[],
+  cards: CaptureContext['cards'],
+  limit = 3
+): RecentExpense[] {
+  const names = cardNames({ cards } as CaptureContext);
+  const sorted = items
+    .filter((item) => !item.deletedAt && item.name.trim() && Number(item.amount) > 0)
+    .slice()
+    .sort(
+      (a, b) =>
+        String(b.updatedAt ?? '').localeCompare(String(a.updatedAt ?? '')) ||
+        b.date.localeCompare(a.date)
+    );
+  const seen = new Set<string>();
+  const result: RecentExpense[] = [];
+  for (const item of sorted) {
+    const card = item.paymentMethod === 'cartao' && item.card ? names[item.card] : undefined;
+    // Cartão que não existe mais: a frase não voltaria igual.
+    if (item.paymentMethod === 'cartao' && !card) continue;
+    const name = capitalizeFirst(item.name.trim());
+    const amount = Number(item.amount);
+    const key = `${name.toLowerCase()}|${amount}|${item.paymentMethod}|${card ?? ''}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const paymentShown = card ?? paymentLabel({ paymentMethod: item.paymentMethod }, names);
+    const word = card ?? METHOD_WORDS[item.paymentMethod] ?? '';
+    result.push({
+      key,
+      label: `${name} · ${formatBRL(amount)} · ${paymentShown}`,
+      text: [name, amount.toFixed(2).replace('.', ','), word].filter(Boolean).join(' '),
+    });
+    if (result.length >= limit) break;
+  }
+  return result;
 }

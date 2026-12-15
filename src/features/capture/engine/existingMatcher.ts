@@ -43,12 +43,22 @@ export function findExistingCommitment(
   draft: CaptureDraft,
   context: CaptureContext
 ): CapturePaymentTarget | null {
-  if (draft.intent !== 'revenue' && draft.intent !== 'fixedExpense') return null;
+  // Gasto com o nome de uma conta fixa ("netflix 39,90" com a fixa Netflix): avisa em vez
+  // de contar duas vezes (USO-27). Aqui o nome inteiro da fixa precisa estar na frase.
+  const variable = draft.intent === 'variableExpense';
+  if (draft.intent !== 'revenue' && draft.intent !== 'fixedExpense' && !variable) return null;
   const words = significantTokens(String(draft.fields.description || draft.rawText));
   if (words.length === 0) return null;
-  const candidates = (context.paymentTargets ?? []).filter(
-    (target) => target.type === draft.intent
-  );
+  const type = variable ? 'fixedExpense' : draft.intent;
+  const candidates = (context.paymentTargets ?? []).filter((target) => target.type === type);
+  if (variable) {
+    return (
+      candidates.find((target) => {
+        const label = significantTokens(target.label);
+        return label.length > 0 && contains(words, label);
+      }) ?? null
+    );
+  }
   const scored = candidates
     .map((target) => {
       const label = significantTokens(target.label);

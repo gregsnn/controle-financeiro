@@ -302,6 +302,88 @@ function extractReceiptDate(text: string) {
   return `${day}/${month}/${year.length === 2 ? `20${year}` : year}`;
 }
 
+const plain = (value: string) =>
+  value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+/** Códigos `tPag` da NF-e/NFC-e → forma de pagamento do app. */
+const NFE_PAYMENT_CODES: Record<string, string> = {
+  '01': 'dinheiro',
+  '03': 'cartao',
+  '04': 'debito',
+  '10': 'vale',
+  '11': 'vale',
+  '15': 'boleto',
+  '17': 'pix',
+};
+
+const TEXT_PAYMENTS: Array<[RegExp, string]> = [
+  [/cartao\s*(?:de\s*)?credito|\bcredito\b/, 'cartao'],
+  [/cartao\s*(?:de\s*)?debito|\bdebito\b/, 'debito'],
+  [/\bpix\b/, 'pix'],
+  [/\bdinheiro\b|\bespecie\b/, 'dinheiro'],
+  [/vale\s*(?:-\s*)?(?:refeicao|alimentacao)|\bvr\b|\bva\b/, 'vale'],
+];
+
+function paymentInText(text: string): string | null {
+  return TEXT_PAYMENTS.find(([pattern]) => pattern.test(text))?.[1] ?? null;
+}
+
+/**
+ * Forma de pagamento do cupom (DADOS-07): "FORMA PAGAMENTO: CARTAO DE CREDITO" é cartão,
+ * não Pix. Procura primeiro nas linhas de pagamento; no XML, no código `tPag`.
+ */
+export function extractReceiptPayment(source: ReceiptCaptureSource): string | null {
+  if (isNfeXml(source)) {
+    const code = extractXmlTag(source.text, 'tPag');
+    return code ? (NFE_PAYMENT_CODES[code.trim().padStart(2, '0')] ?? null) : null;
+  }
+  const lines = plain(source.text).split(/\r?\n/);
+  const isPaymentLine = (line: string) =>
+    /pagamento|forma\s*(?:de\s*)?p|pago\s+com|meio\s+de|\bpgto\b/.test(line);
+  for (let index = 0; index < lines.length; index += 1) {
+    if (!isPaymentLine(lines[index])) continue;
+    // A forma vem na mesma linha ou na de baixo ("FORMA DE PAGAMENTO" / "CREDITO 46,40").
+    const found = paymentInText(lines[index]) ?? paymentInText(lines[index + 1] ?? '');
+    if (found) return found;
+  }
+  // "FORMA DE PAGAMENTO" numa linha e "CARTAO DE CREDITO 46,40" na seguinte.
+  const strong = lines.find((line) =>
+    /cartao\s*(?:de\s*)?(?:credito|debito)|\bpix\b|\bdinheiro\b/.test(line)
+  );
+  return strong ? paymentInText(strong) : null;
+}
+
+/**
+ * Pagamento do cupom no rascunho: no crédito, o único cartão cadastrado ou "escolha o cartão";
+ * sem forma reconhecida, nada de presumir Pix: a conferência pede a forma (DADOS-07).
+ */
+function withReceiptPayment(
+  fields: CaptureDraft['fields'],
+  payment: string | null,
+  context: CaptureContext
+): CaptureDraft['fields'] {
+  const next = { ...fields };
+  delete next.unknownCard;
+  if (!payment) {
+    delete next.paymentMethod;
+    delete next.card;
+    next.askPayment = true;
+    return next;
+  }
+  next.paymentMethod = payment;
+  if (payment !== 'cartao') {
+    delete next.card;
+    return next;
+  }
+  const known = context.cards.some((card) => card.id === next.card);
+  if (!known) delete next.card;
+  if (!next.card && context.cards.length === 1) next.card = context.cards[0].id;
+  return next;
+}
+
 function draftFromReceipt(source: ReceiptCaptureSource, context: CaptureContext): CaptureDraft[] {
   const danfe = isDanfe(source.text);
   const nfeXml = isNfeXml(source);
@@ -353,11 +435,19 @@ function draftFromReceipt(source: ReceiptCaptureSource, context: CaptureContext)
     .filter(Boolean)
     .join(' ');
 
+  const fields = withReceiptPayment(draft.fields, extractReceiptPayment(source), context);
+  const missingFields = [
+    ...draft.missingFields.filter((field) => field !== 'card'),
+    ...(fields.paymentMethod === 'cartao' && !fields.card ? ['card'] : []),
+    ...(fields.askPayment ? ['paymentMethod'] : []),
+  ];
+
   return [
     {
       ...draft,
+      missingFields,
       fields: {
-        ...draft.fields,
+        ...fields,
         description,
         amount: total,
         ...(day ? { day } : {}),

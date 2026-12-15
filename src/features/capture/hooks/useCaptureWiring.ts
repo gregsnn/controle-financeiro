@@ -73,13 +73,20 @@ export function useCaptureWiring(): {
               : {}),
           };
         }),
-        ...fixedExpenses.map((item) => ({
-          id: item.id,
-          label: item.name,
-          type: 'fixedExpense' as const,
-          amount: Number(item.amount || 0),
-          done: item.paid,
-        })),
+        ...fixedExpenses.map((item) => {
+          const card =
+            item.paymentMethod === 'cartao' && item.card
+              ? cards.find((entry) => entry.id === item.card)
+              : undefined;
+          return {
+            id: item.id,
+            label: item.name,
+            type: 'fixedExpense' as const,
+            amount: Number(item.amount || 0),
+            done: item.paid,
+            ...(card ? { cardName: normalizeCardName(card.name) } : {}),
+          };
+        }),
         ...installments.map((item) => ({
           id: item.id,
           label: item.name,

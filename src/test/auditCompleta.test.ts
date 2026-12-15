@@ -23,12 +23,22 @@ import { parseCaptureInput } from '../features/capture/engine/parser';
 import { rememberCaptureDraft } from '../features/capture/engine/preferences';
 import type { CaptureContext } from '../features/capture/engine/types';
 import { deriveDraft } from '../features/capture/components/captureSession';
-import { toExistingDraft } from '../features/capture/components/captureView';
-import { ALLOWED_PAYMENT_METHODS } from '../shared/domain/constants';
+import {
+  buildParsedRows,
+  recentExpenses,
+  toExistingDraft,
+} from '../features/capture/components/captureView';
+import { CaptureReviewModal } from '../features/capture/components/CaptureReviewModal';
+import { CaptureSheet } from '../features/capture/components/CaptureSheet';
+import { parseReceiptCaptureSource } from '../features/capture/engine/ocr/receiptParser';
+import { getExpenseCard } from '../shared/selectors/summarySelectors';
+import { isAnyModalOpen, ModalShell } from '../shared/ui/modals';
+import App from '../app/App';
+import { ALLOWED_PAYMENT_METHODS, PAYMENT_METHOD_LABELS } from '../shared/domain/constants';
 import { validateBackup, NOT_A_BACKUP } from '../shared/persistence/backup/backupValidation';
 import { buildExportData } from '../shared/persistence/backup/exportData';
 import { emptyFinanceData } from '../shared/persistence/schema';
-import { CATEGORIES } from '../shared/ui/constants';
+import { CATEGORIES, VARIABLE_CATEGORIES } from '../shared/ui/constants';
 import { card, fixed, installment, revenue, TODAY, variable } from './fixtures';
 import { renderWithStore } from './renderWithStore';
 import type { Card } from '../shared/domain/types';
@@ -994,5 +1004,330 @@ describe('TELAS-12 / DADOS-42: Hoje → Cartões abre a fatura clicada; nenhum c
       .filter((article) => article.querySelector('details')?.open)
       .map((article) => article.getAttribute('aria-labelledby'));
     expect(open).toEqual(['card-card_san']);
+  });
+});
+
+/* ───────────── Etapa 3 · Anotar gasto à prova de frases comuns ───────────── */
+
+const sampleCards: Card[] = [
+  card(),
+  card({ id: 'card_san', name: 'Santander', closingDay: 3, dueDay: 10 }),
+  card({ id: 'card_inter', name: 'Inter', closingDay: null, dueDay: null }),
+];
+/** Como no app: hoje = terça 15/12/2026, cartões do exemplo (ids "card_…"). */
+const sampleContext: CaptureContext = {
+  ...context,
+  categories: { ...CATEGORIES, ...VARIABLE_CATEGORIES },
+  cards: sampleCards,
+  paymentTargets: [],
+};
+const sheetDraft = (text: string, ctx: CaptureContext = sampleContext) => {
+  const draft = deriveDraft(text, ctx);
+  if (!draft) throw new Error(`sem rascunho: ${text}`);
+  return draft;
+};
+
+describe('DADOS-05 / USO-06: o valor não some com palavras comuns', () => {
+  it('crédito, amanhã, dias da semana, apelidos e espécie depois do valor', () => {
+    const cases: Array<[string, Record<string, unknown>]> = [
+      ['uber 15 crédito', { amount: 15, description: 'uber', paymentMethod: 'cartao' }],
+      ['mercado 54 amanhã', { amount: 54, description: 'mercado', date: '2026-12-16' }],
+      ['padaria 12 sexta', { amount: 12, description: 'padaria', date: '2026-12-11' }],
+      ['café 5 sábado', { amount: 5, description: 'café', date: '2026-12-12' }],
+      ['uber 15 san', { amount: 15, description: 'uber', card: 'card_san' }],
+      ['mercado 100 espécie', { amount: 100, description: 'mercado', paymentMethod: 'dinheiro' }],
+      ['sexta uber 20', { amount: 20, description: 'uber', date: '2026-12-11' }],
+      ['amanhã mercado 54', { amount: 54, description: 'mercado', date: '2026-12-16' }],
+      ['uber 15 nu', { amount: 15, description: 'uber', card: 'card_nu' }],
+    ];
+    for (const [text, expected] of cases) {
+      expect(sheetDraft(text).fields, text).toMatchObject(expected);
+    }
+  });
+
+  it('a terça de hoje é hoje; "uber 15 crédito" com vários cartões pede o cartão', () => {
+    expect(sheetDraft('ônibus 5 terça').fields.date).toBe('2026-12-15');
+    const credit = sheetDraft('uber 15 crédito');
+    expect(credit.missingFields).toContain('card');
+    const single = sheetDraft('uber 15 crédito', { ...sampleContext, cards: [card()] });
+    expect(single.fields).toMatchObject({ card: 'card_nu', paymentMethod: 'cartao' });
+    expect(single.missingFields).toEqual([]);
+  });
+
+  it('número entre palavras desconhecidas fica como valor, mas pede conferência', () => {
+    const draft = sheetDraft('uber 15 xyz');
+    expect(draft.fields.amount).toBe(15);
+    expect(draft.warnings.length).toBeGreaterThan(0);
+  });
+});
+
+describe('DADOS-06: data com ano sai da descrição', () => {
+  it('"5/12/2026" e "05/12/26" gravam "Mercado" no dia 5', async () => {
+    for (const text of ['mercado 41 5/12/2026', 'mercado 40 05/12/26']) {
+      const { calls, actions } = recordingActions();
+      await executeCaptureDraft(
+        sheetDraft(text),
+        { currentMonthKey: '2026-12', cards: sampleCards },
+        actions
+      );
+      expect(calls[0][1]).toMatchObject({ name: 'Mercado', date: '2026-12-05' });
+    }
+  });
+});
+
+describe('DADOS-07: cupom pago no crédito vem como cartão', () => {
+  const receipt = (text: string, ctx: CaptureContext = sampleContext) =>
+    parseReceiptCaptureSource(
+      text.startsWith('<')
+        ? { text, fileName: 'nota.xml', mimeType: 'application/xml', confidence: null }
+        : { text, fileName: 'cupom.txt', mimeType: 'text/plain', confidence: null },
+      ctx
+    ).drafts[0];
+  const cupom = [
+    'PADARIA PAO QUENTE LTDA',
+    'CNPJ 00.000.000/0001-00',
+    '12/12/2026 08:31',
+    'PAO FRANCES 1KG 18,90',
+    'CAFE 500G 27,50',
+    'TOTAL R$ 46,40',
+    'FORMA PAGAMENTO: CARTAO DE CREDITO',
+  ].join('\n');
+
+  it('com vários cartões, é cartão e pede para escolher', () => {
+    const draft = receipt(cupom);
+    expect(draft.fields).toMatchObject({ amount: 46.4, paymentMethod: 'cartao' });
+    expect(draft.fields.card).toBeUndefined();
+    expect(draft.missingFields).toContain('card');
+  });
+
+  it('com um cartão só, usa ele', () => {
+    const draft = receipt(cupom, { ...sampleContext, cards: [card()] });
+    expect(draft.fields).toMatchObject({ paymentMethod: 'cartao', card: 'card_nu' });
+    expect(draft.missingFields).not.toContain('card');
+  });
+
+  it('XML com tPag 03 é cartão; sem forma reconhecida não presume Pix', () => {
+    const xml = receipt(
+      '<nfeProc><NFe><infNFe><emit><xNome>MERCADO BOM</xNome></emit><ide><dhEmi>2026-12-12T10:00:00-03:00</dhEmi></ide><det nItem="1"><prod><xProd>ARROZ</xProd></prod></det><total><ICMSTot><vNF>46.40</vNF></ICMSTot></total><pag><detPag><tPag>03</tPag><vPag>46.40</vPag></detPag></pag></infNFe></NFe></nfeProc>'
+    );
+    expect(xml.fields.paymentMethod).toBe('cartao');
+    const none = receipt(['PADARIA', 'TOTAL R$ 12,00'].join('\n'));
+    expect(none.fields.paymentMethod).toBeUndefined();
+    expect(none.missingFields).toContain('paymentMethod');
+  });
+});
+
+describe('DADOS-08: com outro mês aberto, o Anotar usa hoje e mostra a data', () => {
+  it('novembro aberto: "uber 10 pix" vai para hoje, com o chip do dia avisando', () => {
+    const november = { ...sampleContext, currentMonthKey: '2026-11' };
+    const draft = sheetDraft('uber 10 pix', november);
+    expect(draft.fields.date).toBe('2026-12-15');
+    const day = buildParsedRows(draft, november).find((row) => row.key === 'day');
+    expect(day?.value).toMatch(/^Hoje/);
+    expect(day?.reason).toMatch(/fora de novembro/);
+    // Data escrita continua mandando ("dia 10" é do mês visto).
+    expect(sheetDraft('uber 10 pix dia 10', november).fields.date).toBe('2026-11-10');
+  });
+});
+
+describe('DADOS-09 / USO-17: repetir mostra o nome do cartão e os gastos recentes', () => {
+  it('rótulo com o cartão pelo nome e até 3 gastos diferentes, do mais recente', () => {
+    const items = [
+      variable({ id: 'a', name: 'Pizza', amount: 30, updatedAt: '2026-12-15T10:00:00Z' }),
+      variable({
+        id: 'b',
+        name: 'Uber',
+        amount: 23,
+        paymentMethod: 'pix',
+        card: null,
+        updatedAt: '2026-12-15T09:00:00Z',
+      }),
+      variable({ id: 'c', name: 'Pizza', amount: 30, updatedAt: '2026-12-14T09:00:00Z' }),
+      variable({ id: 'd', name: 'Café', amount: 8.5, paymentMethod: 'dinheiro', card: null }),
+    ];
+    const recent = recentExpenses(items, sampleCards);
+    expect(recent.map((item) => item.label.replace(/\s/g, ' '))).toEqual([
+      'Pizza · R$ 30,00 · Nubank',
+      'Uber · R$ 23,00 · Pix',
+      'Café · R$ 8,50 · Dinheiro',
+    ]);
+    expect(recent.map((item) => item.label).join(' ')).not.toMatch(/card_/);
+    // A frase volta para o mesmo cartão.
+    expect(sheetDraft(recent[0].text).fields).toMatchObject({ card: 'card_nu', amount: 30 });
+  });
+});
+
+describe('DADOS-10: dinheiro, vale e cartão não cadastrado', () => {
+  it('"dinheiro" e "vr" viram formas de pagamento, não Pix nem nome', async () => {
+    for (const [text, method, name] of [
+      ['mercado 100 dinheiro', 'dinheiro', 'Mercado'],
+      ['almoço 32 vr', 'vale', 'Almoço'],
+    ]) {
+      const { calls, actions } = recordingActions();
+      await executeCaptureDraft(
+        sheetDraft(text),
+        { currentMonthKey: '2026-12', cards: sampleCards },
+        actions
+      );
+      expect(calls[0][1]).toMatchObject({ name, paymentMethod: method, card: null, paid: true });
+    }
+    expect(PAYMENT_METHOD_LABELS.dinheiro).toBe('Dinheiro');
+  });
+
+  it('sem o Nubank cadastrado, "mercado 230 nubank" avisa e não salva no Pix', () => {
+    const empty = { ...sampleContext, cards: [] };
+    const draft = sheetDraft('mercado 230 nubank', empty);
+    expect(draft.fields).toMatchObject({ description: 'mercado', unknownCard: 'Nubank' });
+    expect(draft.missingFields).toContain('card');
+    const payment = buildParsedRows(draft, empty).find((row) => row.key === 'payment');
+    expect(payment?.value).toBe('Nubank? (não cadastrado)');
+  });
+
+  it('backup antigo continua igual; gasto em dinheiro não entra em fatura', () => {
+    const old = variable({ paymentMethod: 'pix', card: null });
+    expect(getExpenseCard(old)).toBeNull();
+    expect(getExpenseCard(variable({ paymentMethod: 'dinheiro', card: null }))).toBeNull();
+    expect(getExpenseCard(variable({ paymentMethod: 'vale', card: null }))).toBeNull();
+    // Backup com a forma nova volta igual.
+    const data = {
+      ...emptyFinanceData(),
+      variableExpenses: [variable({ id: 'v_cash', paymentMethod: 'dinheiro', card: null })],
+    };
+    const result = validateBackup(buildExportData(data));
+    expect(result.ok && result.data.variableExpenses[0]).toMatchObject({
+      paymentMethod: 'dinheiro',
+      card: null,
+    });
+  });
+});
+
+describe('DADOS-11 / USO-27: "gastei 50 no ifood" vira "iFood"; fixa com o mesmo nome avisa', () => {
+  it('sem verbo nem preposição, com a grafia da marca', async () => {
+    const { calls, actions } = recordingActions();
+    await executeCaptureDraft(
+      sheetDraft('gastei 50 no ifood'),
+      { currentMonthKey: '2026-12', cards: sampleCards },
+      actions
+    );
+    expect(calls[0][1]).toMatchObject({ name: 'iFood', amount: 50 });
+  });
+
+  it('"netflix 39,90" com a fixa Netflix: marca a fixa em vez de duplicar', () => {
+    const ctx = {
+      ...sampleContext,
+      paymentTargets: [
+        {
+          id: 'fix_netflix',
+          label: 'Netflix',
+          type: 'fixedExpense' as const,
+          amount: 39.9,
+          cardName: 'Nubank',
+        },
+      ],
+    };
+    const draft = sheetDraft('netflix 39,90', ctx);
+    expect(draft.intent).toBe('variableExpense');
+    const existing = findExistingCommitment(draft, ctx);
+    expect(existing?.id).toBe('fix_netflix');
+    expect(toExistingDraft(draft, existing!, 'mark').fields.paymentTarget).toBe('fix_netflix');
+    // "mercado 50" não casa com uma fixa "Mercado mensal".
+    const other = {
+      ...ctx,
+      paymentTargets: [{ id: 'f2', label: 'Mercado mensal', type: 'fixedExpense' as const }],
+    };
+    expect(findExistingCommitment(sheetDraft('mercado 50', other), other)).toBeNull();
+  });
+});
+
+describe('USO-05: sem valor, o aviso diz "Falta o valor" e o chip diz qual campo falta', () => {
+  it('"mercado" é gasto sem valor; "mercado 0" explica o zero', () => {
+    const draft = sheetDraft('mercado');
+    const rows = buildParsedRows(draft, sampleContext);
+    expect(rows.find((row) => row.key === 'intent')).toBeUndefined();
+    const amount = rows.find((row) => row.key === 'amount');
+    expect(amount?.value).toBe('Falta o valor');
+    expect(rows.map((row) => row.value)).not.toContain('Falta preencher');
+    const zero = buildParsedRows(sheetDraft('mercado 0'), sampleContext).find(
+      (row) => row.key === 'amount'
+    );
+    expect(zero?.reason).toBe('O valor precisa ser maior que zero.');
+  });
+
+  it('Enter sem valor mostra "Falta o valor"', async () => {
+    await renderWithStore(createElement(CaptureSheet, { open: true, onClose: () => {} }), {
+      now: TODAY,
+      data: { cards: [card()] },
+    });
+    fireEvent.change(screen.getByLabelText('O que você gastou'), {
+      target: { value: 'mercado 0' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Salvar/ }));
+    expect(screen.getByRole('alert')).toHaveTextContent('O valor precisa ser maior que zero.');
+  });
+});
+
+describe('USO-14: Conferir lançamento mostra só os campos do tipo', () => {
+  const open = (text: string) =>
+    render(
+      createElement(CaptureReviewModal, {
+        draft: sheetDraft(text),
+        captureContext: sampleContext,
+        executorActions: recordingActions().actions,
+        onClose: () => {},
+        onSaved: () => {},
+        onSavedAndAddAnother: () => {},
+      })
+    );
+
+  it('gasto no Pix: cabeçalho "Gasto", sem parcelas, cartão nem "o que foi pago"', () => {
+    open('uber 30 pix');
+    expect(screen.getByText(/^Gasto · Uber · R\$\s30,00$/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Parcelas/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Cartão/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^O que foi pago/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Repete todo mês')).not.toBeInTheDocument();
+    const categories = within(screen.getByLabelText('Categoria')).getAllByRole('option');
+    expect(categories[0]).toHaveTextContent('Mercado');
+  });
+
+  it('data inválida: explica que 31/02 não existe', () => {
+    open('uber 30 dia 31/02');
+    expect(screen.getByText('31/02 não existe. Escolha outro dia.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('31/02 não existe. Escolha outro dia.');
+  });
+});
+
+describe('TELAS-18: Ctrl+K não abre por cima de outro diálogo; Esc fecha só o de cima', () => {
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  it('Esc fecha só o diálogo de cima', () => {
+    const below = vi.fn();
+    const above = vi.fn();
+    render(
+      createElement(
+        'div',
+        null,
+        createElement(ModalShell, { open: true, title: 'Embaixo', onClose: below, children: 'a' }),
+        createElement(ModalShell, { open: true, title: 'Em cima', onClose: above, children: 'b' })
+      )
+    );
+    expect(isAnyModalOpen()).toBe(true);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(above).toHaveBeenCalledTimes(1);
+    expect(below).not.toHaveBeenCalled();
+  });
+
+  it('com "Adicionar fixa" aberto, Ctrl+K não abre o Anotar e o que foi digitado fica', async () => {
+    window.history.replaceState(null, '', '/#/compromissos');
+    await renderWithStore(createElement(App), { now: TODAY, data: { cards: [card()] } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Adicionar fixa' }));
+    const form = screen.getByRole('dialog');
+    const name = within(form).getAllByRole('textbox')[0];
+    fireEvent.change(name, { target: { value: 'Plano de saude' } });
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    expect(screen.queryByRole('dialog', { name: 'Anotar gasto' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(name).toHaveValue('Plano de saude');
   });
 });

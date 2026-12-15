@@ -17,7 +17,7 @@ import {
 import { downloadJSON, generateExportLink } from '../shared/persistence/backup/exportData';
 import { useFinanceSelector, useFinanceStore, useThemeSync } from '../shared/state/hooks';
 import { selectStatus } from '../shared/state/selectors';
-import { ConfirmModal } from '../shared/ui/modals';
+import { ConfirmModal, isAnyModalOpen } from '../shared/ui/modals';
 import { showToast, ToastHost } from '../shared/ui/Toast';
 import { CaptureBar } from './components/CaptureBar';
 import { LoadingScreen } from './components/LoadingScreen';
@@ -42,6 +42,11 @@ export default function App() {
   useEffect(() => {
     if (pendingNew) replace('compromissos');
   }, [pendingNew, replace]);
+  // `#/cartoes?novo=Nubank` (cartão citado no Anotar e não cadastrado) abre o cadastro uma vez.
+  const pendingCard = status === 'ready' && route.id === 'cartoes' ? route.params.novo : undefined;
+  useEffect(() => {
+    if (pendingCard) replace('cartoes');
+  }, [pendingCard, replace]);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [photoRequest, setPhotoRequest] = useState(0);
   const [pendingImport, setPendingImport] = useState<ValidBackup | null>(null);
@@ -66,6 +71,9 @@ export default function App() {
     const handleKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
+        // Com outro diálogo aberto (um formulário pela metade), o Anotar não abre por cima
+        // dele: um Esc fecharia os dois e o que foi digitado se perderia (TELAS-18).
+        if (isAnyModalOpen()) return;
         setCaptureOpen(true);
       }
     };
@@ -137,7 +145,7 @@ export default function App() {
           />
         );
       case 'cartoes':
-        return <CardsScreen focusCardId={route.params.cartao} />;
+        return <CardsScreen focusCardId={route.params.cartao} newCardName={route.params.novo} />;
       default:
         return (
           <TodayScreen
@@ -173,6 +181,10 @@ export default function App() {
         open={captureOpen}
         photoRequest={photoRequest}
         onClose={() => setCaptureOpen(false)}
+        onAddCard={(name) => {
+          setCaptureOpen(false);
+          goTo('cartoes', { novo: name });
+        }}
       />
 
       <ConfirmModal

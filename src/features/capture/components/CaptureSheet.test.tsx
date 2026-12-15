@@ -125,13 +125,16 @@ describe('CaptureSheet', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Salvar/ }));
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      "Não achei o valor. Escreva algo como 'mercado 230'."
+      "Falta o valor. Escreva algo como 'mercado 230'."
     );
     expect(store.getState().data.variableExpenses).toHaveLength(0);
   });
 
   it('frase ambígua vai para a conferência completa em vez de salvar', async () => {
-    const { store } = await renderSheet();
+    // Com um cartão só, "cartão" é ele; com dois, a pessoa escolhe.
+    const { store } = await renderSheet({
+      cards: [card(), card({ id: 'card_sa', name: 'Santander' })],
+    });
 
     type('cartao 200');
     fireEvent.click(screen.getByRole('button', { name: /salvar/i }));
@@ -153,14 +156,14 @@ describe('CaptureSheet', () => {
     );
   });
 
-  it('oferece repetir o último gasto quando o campo está vazio', async () => {
+  it('oferece repetir os gastos recentes quando o campo está vazio', async () => {
     await renderSheet();
 
     type('padaria 20 pix');
     fireEvent.click(screen.getByRole('button', { name: /^Salvar/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Anotar outro' }));
 
-    fireEvent.click(screen.getByRole('button', { name: /Repetir o último/ }));
-    expect(screen.getByLabelText('O que você gastou')).toHaveValue('padaria 20,00 pix');
+    fireEvent.click(screen.getByRole('button', { name: /Repetir Padaria/ }));
+    expect(screen.getByLabelText('O que você gastou')).toHaveValue('Padaria 20,00 pix');
   });
 });

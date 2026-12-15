@@ -77,8 +77,8 @@ describe('CaptureReviewModal', () => {
       />
     );
 
-    fireEvent.change(screen.getByLabelText('Cartão'), {
-      target: { value: 'nubank' },
+    fireEvent.change(screen.getByLabelText(/^O que foi pago/), {
+      target: { value: 'cardBill:nubank' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
 

@@ -1,11 +1,15 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useFinanceSelector, useFinanceStore } from '../../../shared/state/hooks';
-import { selectToday, selectViewMonthMargin } from '../../../shared/state/selectors';
+import {
+  selectToday,
+  selectVariableExpenses,
+  selectViewMonthMargin,
+} from '../../../shared/state/selectors';
 import { ModalShell } from '../../../shared/ui/modals';
 import { executeCaptureDraft } from '../engine/executor';
 import { recordCaptureMetric } from '../engine/metrics';
 import { parseReceiptCaptureSource, readReceiptFile } from '../engine/ocr/receiptParser';
-import { loadCapturePreferences, rememberCaptureDraft } from '../engine/preferences';
+import { rememberCaptureDraft } from '../engine/preferences';
 import { findExistingCommitment } from '../engine/existingMatcher';
 import { buildCapturePreview } from '../engine/previewBuilder';
 import type { CaptureDraft } from '../engine/types';
@@ -26,6 +30,7 @@ import {
 import {
   buildParsedRows,
   existingAmountDiffers,
+  recentExpenses,
   toExistingDraft,
   type ExistingChoice,
 } from './captureView';
@@ -36,13 +41,15 @@ interface CaptureSheetProps {
   onClose: () => void;
   /** Muda a cada toque na câmera da barra: abre o seletor de foto do cupom. */
   photoRequest?: number;
+  /** Cartão citado e não cadastrado: fecha o sheet e abre o cadastro com o nome (DADOS-10). */
+  onAddCard?: (name: string) => void;
 }
 
 /**
  * Sheet "Anotar gasto": frase livre, campos entendidos (os duvidosos em amarelo),
  * salvar e, em seguida, o impacto no mês com Desfazer.
  */
-export function CaptureSheet({ open, onClose, photoRequest = 0 }: CaptureSheetProps) {
+export function CaptureSheet({ open, onClose, photoRequest = 0, onAddCard }: CaptureSheetProps) {
   const store = useFinanceStore();
   const { captureContext, executorActions } = useCaptureWiring();
   const inputId = useId();
@@ -54,9 +61,12 @@ export function CaptureSheet({ open, onClose, photoRequest = 0 }: CaptureSheetPr
   const [info, setInfo] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
   const [reviewDraft, setReviewDraft] = useState<CaptureDraft | null>(null);
+  const [reviewField, setReviewField] = useState<string | undefined>(undefined);
   const [impact, setImpact] = useState<ImpactState | null>(null);
-  const [repeatText, setRepeatText] = useState(
-    () => loadCapturePreferences().lastVariableExpenseText
+  const variableExpenses = useFinanceSelector(selectVariableExpenses);
+  const recent = useMemo(
+    () => recentExpenses(variableExpenses, captureContext.cards),
+    [variableExpenses, captureContext.cards]
   );
 
   const [existingChoice, setExistingChoice] = useState<ExistingChoice>('mark');
@@ -80,6 +90,7 @@ export function CaptureSheet({ open, onClose, photoRequest = 0 }: CaptureSheetPr
             ? Number(baseDraft.fields.amount)
             : null,
           monthKey: captureContext.currentMonthKey,
+          of: baseDraft.intent,
         }
       : null;
   const preview = draft ? buildCapturePreview(draft) : null;
@@ -103,16 +114,16 @@ export function CaptureSheet({ open, onClose, photoRequest = 0 }: CaptureSheetPr
   const snapshot = () => takeSnapshot(store.getState());
 
   const showImpact = (saved: CaptureDraft, before: CaptureSnapshot) => {
-    setRepeatText(loadCapturePreferences().lastVariableExpenseText);
     setImpact(buildImpact(store.getState(), saved, before, captureContext));
     setText('');
     setError(null);
     setInfo(null);
   };
 
-  const openReview = (target: CaptureDraft) => {
+  const openReview = (target: CaptureDraft, field?: string) => {
     recordCaptureMetric('reviewed', target.intent);
     reviewSnapshot.current = snapshot();
+    setReviewField(field);
     setReviewDraft(target);
   };
 
@@ -121,7 +132,15 @@ export function CaptureSheet({ open, onClose, photoRequest = 0 }: CaptureSheetPr
     if (!draft) return;
     setInfo(null);
     if (!draft.fields.amount && draft.intent !== 'markAsPaid') {
-      setError(t(draft.fields.amountNegative ? 'error.negativeAmount' : 'error.noAmount'));
+      setError(
+        t(
+          draft.fields.amountNegative
+            ? 'error.negativeAmount'
+            : draft.fields.amountZero
+              ? 'error.zeroAmount'
+              : 'error.noAmount'
+        )
+      );
       return;
     }
     if (!canSave) {
@@ -247,7 +266,16 @@ export function CaptureSheet({ open, onClose, photoRequest = 0 }: CaptureSheetPr
             rows={rows}
             cards={captureContext.cards}
             canSave={canSave}
-            repeatText={repeatText}
+            recent={recent}
+            unknownCard={draft?.fields.unknownCard ? String(draft.fields.unknownCard) : null}
+            onAddCard={
+              onAddCard
+                ? (name) => {
+                    close();
+                    onAddCard(name);
+                  }
+                : undefined
+            }
             live={live ? <CaptureLive before={live.before} after={live.after} /> : null}
             existing={existingNotice}
             onExistingChoice={setExistingChoice}
@@ -270,6 +298,16 @@ export function CaptureSheet({ open, onClose, photoRequest = 0 }: CaptureSheetPr
 
       <CaptureReviewModal
         draft={reviewDraft}
+        focusField={reviewField}
+        onAddCard={
+          onAddCard
+            ? (name) => {
+                setReviewDraft(null);
+                close();
+                onAddCard(name);
+              }
+            : undefined
+        }
         captureContext={captureContext}
         executorActions={executorActions}
         onClose={() => {
