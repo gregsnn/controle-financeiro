@@ -159,46 +159,53 @@ export function CommitmentsScreen({
         }
       />
 
-      <section
-        className="csum-one"
-        aria-label={t('summary.label', { month: formatMonthName(monthKey) })}
-      >
-        {tiles.map((tile) => (
-          <div key={tile.id} className={`csum-tile ${tile.tone}`}>
-            <span>{tile.label}</span>
-            <b className="num">{formatBRL(tile.value)}</b>
-          </div>
-        ))}
-      </section>
-      {countText ? <p className="csum-count num">{countText}</p> : null}
-
-      <div className="pills commit-tabs" role="tablist" aria-label={t('filter.label')}>
-        {SEGMENTS.map((item) => (
-          <button
-            key={item.id}
-            ref={(node) => {
-              tabRefs.current[item.id] = node;
-            }}
-            id={tabId(item.id)}
-            type="button"
-            role="tab"
-            aria-selected={segment === item.id}
-            aria-controls="commit-panel"
-            tabIndex={segment === item.id ? 0 : -1}
-            className={`tab-${item.id}`}
-            onClick={() => setSegment(item.id)}
-            onKeyDown={onTabKey}
+      {counts.tudo === 0 ? (
+        // USO-29: nada cadastrado: sem quadros de R$ 0,00 nem filtros com 0.
+        <CommitmentBoard sources={sources} focusId={focusId} onOpenBill={onOpenBill} />
+      ) : (
+        <>
+          <section
+            className="csum-one"
+            aria-label={t('summary.label', { month: formatMonthName(monthKey) })}
           >
-            <span className="pill-dot" aria-hidden="true" />
-            {item.label}
-            <span className="pill-count">{counts[item.id]}</span>
-          </button>
-        ))}
-      </div>
+            {tiles.map((tile) => (
+              <div key={tile.id} className={`csum-tile ${tile.tone}`}>
+                <span>{tile.label}</span>
+                <b className="num">{formatBRL(tile.value)}</b>
+              </div>
+            ))}
+          </section>
+          {countText ? <p className="csum-count num">{countText}</p> : null}
 
-      <div id="commit-panel" role="tabpanel" aria-labelledby={tabId(segment)}>
-        <CommitmentBoard sources={visible} focusId={focusId} onOpenBill={onOpenBill} />
-      </div>
+          <div className="pills commit-tabs" role="tablist" aria-label={t('filter.label')}>
+            {SEGMENTS.map((item) => (
+              <button
+                key={item.id}
+                ref={(node) => {
+                  tabRefs.current[item.id] = node;
+                }}
+                id={tabId(item.id)}
+                type="button"
+                role="tab"
+                aria-selected={segment === item.id}
+                aria-controls="commit-panel"
+                tabIndex={segment === item.id ? 0 : -1}
+                className={`tab-${item.id}`}
+                onClick={() => setSegment(item.id)}
+                onKeyDown={onTabKey}
+              >
+                <span className="pill-dot" aria-hidden="true" />
+                {item.label}
+                <span className="pill-count">{counts[item.id]}</span>
+              </button>
+            ))}
+          </div>
+
+          <div id="commit-panel" role="tabpanel" aria-labelledby={tabId(segment)}>
+            <CommitmentBoard sources={visible} focusId={focusId} onOpenBill={onOpenBill} />
+          </div>
+        </>
+      )}
 
       {sources.map((source) => (
         <Fragment key={source.kind}>{source.modals}</Fragment>

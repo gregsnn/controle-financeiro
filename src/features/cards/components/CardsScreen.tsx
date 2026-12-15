@@ -74,10 +74,13 @@ interface PendingPayment {
 export function CardsScreen({
   focusCardId,
   newCardName,
+  startCreate = false,
 }: {
   focusCardId?: string;
   /** Abre o cadastro com este nome (cartão citado no Anotar e não cadastrado, DADOS-10). */
   newCardName?: string;
+  /** Abre o cadastro vazio (roteiro "Comece por aqui" de Hoje, USO-25). */
+  startCreate?: boolean;
 }) {
   const cards = useFinanceSelector(selectCards);
   // Gravação parte dos cartões como estão salvos: a cor do banco derivada é só de exibição.
@@ -203,6 +206,14 @@ export function CardsScreen({
     // Só ao chegar com o nome; o formulário não reabre a cada render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [newCardName]);
+
+  useEffect(() => {
+    if (!startCreate || newCardName) return;
+    setEditingId(null);
+    crud.openCreate();
+    // Só ao chegar pelo roteiro.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startCreate]);
 
   const saveClosingDay = (cardId: string, closingDay: number) => {
     const previous = storedCards.find((card) => card.id === cardId);

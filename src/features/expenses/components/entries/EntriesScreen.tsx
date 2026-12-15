@@ -418,9 +418,12 @@ export function EntriesScreen({ onOpenCapture, onOpenCommitment }: EntriesScreen
         className="entries-head"
         title={t('entries.title')}
         subtitle={
-          sorted.length === 1
-            ? t('entries.summaryOne', { amount: formatBRL(total), month })
-            : t('entries.summary', { count: sorted.length, amount: formatBRL(total), month })
+          // USO-29: sem gasto, o resumo "0 gastos: R$ 0,00" não informa nada.
+          sorted.length === 0
+            ? undefined
+            : sorted.length === 1
+              ? t('entries.summaryOne', { amount: formatBRL(total), month })
+              : t('entries.summary', { count: sorted.length, amount: formatBRL(total), month })
         }
         action={
           // TELAS-09 / TELAS-21: o botão de criar desta tela é o próprio Anotar gasto. No

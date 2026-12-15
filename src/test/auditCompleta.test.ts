@@ -1955,7 +1955,8 @@ describe('TELAS-11: "Adicionar receita" de Hoje abre por cima de Hoje e volta pa
   it('salvar mostra o Hoje já calculado, sem ir para Contas do mês', async () => {
     window.location.hash = '#/hoje';
     await renderWithStore(createElement(App), { now: DEC_15, data: { fixedExpenses: [fixed()] } });
-    fireEvent.click(await screen.findByRole('button', { name: 'Adicionar receita' }));
+    // O herói vem primeiro; o roteiro "Comece por aqui" (USO-25) repete o botão.
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Adicionar receita' }))[0]);
     const dialog = screen.getByRole('dialog', { name: 'Nova receita' });
     fireEvent.change(within(dialog).getByLabelText('Nome'), { target: { value: 'Salário' } });
     fireEvent.change(within(dialog).getByLabelText('Valor'), { target: { value: '5000' } });
@@ -2520,5 +2521,56 @@ describe('Etapa 7 · Conforto do dia a dia', () => {
       expect(dialog).toHaveTextContent('Ctrl K');
       window.history.replaceState(null, '', '/');
     });
+  });
+
+  it('USO-25: app vazio com "Comece por aqui": 4 passos, cada um com botão e marcado quando feito', async () => {
+    window.localStorage.removeItem('cf.startGuideHidden');
+    window.location.hash = '#/hoje';
+    await renderWithStore(createElement(App), { now: DEC_15, data: { revenues: [revenue()] } });
+    const guide = screen.getByRole('region', { name: 'Comece por aqui' });
+    expect(guide).toHaveTextContent('1 de 4 feitos');
+    const steps = within(guide).getAllByRole('listitem');
+    expect(steps.map((step) => step.querySelector('b')?.textContent)).toEqual([
+      'Quanto entra no mês',
+      'Contas fixas',
+      'Cartões de crédito',
+      'Anote um gasto',
+    ]);
+    expect(steps[0]).toHaveTextContent('Feito');
+    expect(within(steps[0]).queryByRole('button')).toBeNull();
+    fireEvent.click(within(steps[1]).getByRole('button', { name: 'Adicionar conta fixa' }));
+    expect(await screen.findByRole('dialog', { name: 'Nova conta fixa' })).toBeInTheDocument();
+    expect(window.location.hash).toBe('#/compromissos');
+    // Sem cartão, a conta fixa diz como pagar no cartão.
+    expect(screen.getByText(/Cadastre o cartão em Cartões/)).toBeInTheDocument();
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('USO-29: telas vazias sem zeros que não informam', async () => {
+    window.location.hash = '#/hoje';
+    await renderWithStore(createElement(App), { now: DEC_15, data: {} });
+    expect(screen.queryByText('O que já sabemos')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Por categoria' })).toBeNull();
+    expect(screen.queryByText(/− R\$\s0,00/)).toBeNull();
+    await act(async () => {
+      window.location.hash = '#/lancamentos';
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(await screen.findByText(/Nenhum gasto em dezembro/)).toBeInTheDocument();
+    expect(screen.queryByText(/0 gastos/)).toBeNull();
+    await act(async () => {
+      window.location.hash = '#/contas';
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(await screen.findByText(/Nada cadastrado ainda/)).toBeInTheDocument();
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(screen.queryByText('Falta pagar')).toBeNull();
+    await act(async () => {
+      window.location.hash = '#/cartoes';
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(await screen.findByRole('button', { name: 'Adicionar cartão' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cartão' })).toBeNull();
+    window.history.replaceState(null, '', '/');
   });
 });

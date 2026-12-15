@@ -5,12 +5,13 @@ import { useRevenueCommitments } from '../../features/revenues';
 
 interface CommitmentsRouteProps {
   focusId?: string;
-  createRevenue?: boolean;
+  /** `receita` ou `fixa`: abre o cadastro (Hoje → "Adicionar receita"/"conta fixa"). */
+  create?: string;
   onOpenBill: (cardId: string) => void;
 }
 
 /** Contas do mês: junta fixas, parcelas e receitas (cada uma da sua feature) numa grade só. */
-export function CommitmentsRoute({ focusId, createRevenue, onOpenBill }: CommitmentsRouteProps) {
+export function CommitmentsRoute({ focusId, create, onOpenBill }: CommitmentsRouteProps) {
   const fixed = useFixedCommitments();
   const installments = useInstallmentCommitments();
   const revenues = useRevenueCommitments();
@@ -18,7 +19,7 @@ export function CommitmentsRoute({ focusId, createRevenue, onOpenBill }: Commitm
     <CommitmentsScreen
       sources={[fixed, installments, revenues]}
       focusId={focusId}
-      createKind={createRevenue ? 'receitas' : undefined}
+      createKind={create === 'receita' ? 'receitas' : create === 'fixa' ? 'fixas' : undefined}
       onOpenBill={onOpenBill}
     />
   );

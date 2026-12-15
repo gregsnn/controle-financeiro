@@ -18,6 +18,7 @@ import { AttentionList } from './AttentionList';
 import { MonthMap } from './MonthMap';
 import { OpenAccount } from './OpenAccount';
 import { PaceHero } from './PaceHero';
+import { StartGuide } from './StartGuide';
 import { projectLeftover } from './projection';
 import './TodayScreen.css';
 
@@ -29,6 +30,9 @@ interface TodayScreenProps {
   onOpenCommitments: (itemId?: string) => void;
   /** Abre o "Anotar gasto" (para anotar os gastos de antes do app, DADOS-33). */
   onOpenCapture?: () => void;
+  /** Roteiro do app vazio (USO-25): abre "Adicionar conta fixa" e "Adicionar cartão". */
+  onAddFixed?: () => void;
+  onAddCard?: () => void;
 }
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -68,6 +72,8 @@ export function TodayScreen({
   onOpenCards,
   onOpenCommitments,
   onOpenCapture,
+  onAddFixed,
+  onAddCard,
 }: TodayScreenProps) {
   const margin = useFinanceSelector(selectViewMonthMargin);
   const monthKey = useFinanceSelector(selectViewMonth);
@@ -124,7 +130,20 @@ export function TodayScreen({
         projection={projection}
       />
     ) : null;
-  const account = (
+  const guide = (
+    <StartGuide
+      key="guide"
+      onAddRevenue={onAddRevenue}
+      onAddFixed={onAddFixed}
+      onAddCard={onAddCard}
+      onOpenCapture={onOpenCapture}
+    />
+  );
+  // USO-29: com o mês todo em zero, a conta do mês ("Contas fixas − R$ 0,00") e "Por
+  // categoria" vazio não informam nada.
+  const nothing =
+    margin.R === 0 && margin.F === 0 && margin.P === 0 && margin.V === 0 && margin.G === 0;
+  const account = nothing ? null : (
     <OpenAccount
       key="account"
       margin={margin}
@@ -133,14 +152,15 @@ export function TodayScreen({
       onOpenCards={() => onOpenCards()}
     />
   );
-  const cats = (
-    <CategorySummary
-      key="cats"
-      totals={categories}
-      subtitle={t('categories.subtitle')}
-      limit={CATEGORY_LIMIT}
-    />
-  );
+  const cats =
+    categories.length === 0 ? null : (
+      <CategorySummary
+        key="cats"
+        totals={categories}
+        subtitle={t('categories.subtitle')}
+        limit={CATEGORY_LIMIT}
+      />
+    );
 
   return (
     <div className="today">
@@ -154,6 +174,7 @@ export function TodayScreen({
         <div className="today-cols">
           <div className="today-col">
             {hero}
+            {guide}
             {map}
             {cats}
           </div>
@@ -165,6 +186,7 @@ export function TodayScreen({
       ) : (
         <div className="today-col">
           {hero}
+          {guide}
           {attention}
           {map}
           {account}

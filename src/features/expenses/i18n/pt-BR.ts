@@ -39,6 +39,8 @@ export const expensesPtBR = {
   'fixed.markPaid': 'Marcar como pago',
   'fixed.paymentMethod': 'Forma de pagamento',
   'fixed.card': 'Cartão',
+  'fixed.noCardHint':
+    'Paga no cartão de crédito (como Netflix)? Cadastre o cartão em Cartões; depois ele aparece aqui.',
   'fixed.monthAmount': 'Valor em {month}',
   'fixed.restoreAmount': 'Voltar ao valor de sempre',
   'fixed.edit': 'Editar',

@@ -45,7 +45,10 @@ export default function App() {
     if (pendingNew) replace('compromissos');
   }, [pendingNew, replace]);
   // `#/cartoes?novo=Nubank` (cartão citado no Anotar e não cadastrado) abre o cadastro uma vez.
-  const pendingCard = status === 'ready' && route.id === 'cartoes' ? route.params.novo : undefined;
+  const pendingCard =
+    status === 'ready' && route.id === 'cartoes'
+      ? (route.params.novo ?? route.params.criar)
+      : undefined;
   useEffect(() => {
     if (pendingCard) replace('cartoes');
   }, [pendingCard, replace]);
@@ -191,12 +194,18 @@ export default function App() {
           <CommitmentsRoute
             key={route.params.item ?? ''}
             focusId={route.params.item}
-            createRevenue={route.params.novo === 'receita'}
+            create={route.params.novo}
             onOpenBill={(cardId) => goTo('cartoes', { cartao: cardId })}
           />
         );
       case 'cartoes':
-        return <CardsScreen focusCardId={route.params.cartao} newCardName={route.params.novo} />;
+        return (
+          <CardsScreen
+            focusCardId={route.params.cartao}
+            newCardName={route.params.novo}
+            startCreate={route.params.criar === '1'}
+          />
+        );
       default:
         return (
           <TodayScreen
@@ -204,6 +213,8 @@ export default function App() {
             onOpenCapture={() => setCaptureOpen(true)}
             onOpenCards={(cardId) => goTo('cartoes', cardId ? { cartao: cardId } : {})}
             onOpenCommitments={(itemId) => goTo('compromissos', itemId ? { item: itemId } : {})}
+            onAddFixed={() => goTo('compromissos', { novo: 'fixa' })}
+            onAddCard={() => goTo('cartoes', { criar: '1' })}
           />
         );
     }

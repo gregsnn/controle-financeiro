@@ -242,7 +242,9 @@ export function CommitmentBoard({ sources, focusId, onOpenBill }: CommitmentBoar
           item={selected ? { key: `${selected.kind}-${selected.id}`, title: selected.name } : null}
           onClose={() => setSelectedId(null)}
           tone={selected?.tone}
-          placeholder={<p className="detail-placeholder">{t('board.pick')}</p>}
+          placeholder={
+            entries.length === 0 ? null : <p className="detail-placeholder">{t('board.pick')}</p>
+          }
         >
           {selected?.detail}
         </DetailPanel>

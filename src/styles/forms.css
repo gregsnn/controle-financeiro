@@ -418,3 +418,9 @@
   line-height: 1.35;
   color: var(--warn);
 }
+
+/* Dica que ocupa a linha inteira da grade (ex.: "Paga no cartão?", USO-25). */
+.form-grid > .form-span {
+  grid-column: 1 / -1;
+  order: 1;
+}

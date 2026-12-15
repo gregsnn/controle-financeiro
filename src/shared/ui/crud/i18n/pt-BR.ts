@@ -12,7 +12,8 @@ export const boardPtBR = {
   'board.doneHide': 'esconder',
   'board.pick':
     'Escolha uma conta na lista para ver os detalhes, mudar o valor do mês, editar ou encerrar.',
-  'board.empty': 'Nada cadastrado aqui ainda.',
+  'board.empty':
+    'Nada cadastrado ainda. Use Nova conta para cadastrar receitas, contas fixas e parcelamentos.',
   'board.late': 'atrasada',
   'month.save': 'Salvar valor',
   'month.saved': '{name}: {amount} {when}.',

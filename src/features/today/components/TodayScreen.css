@@ -659,3 +659,110 @@
     color: var(--ok);
   }
 }
+
+/* USO-25: "Comece por aqui" no app vazio. */
+.start-guide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: 16px;
+  border-radius: 20px;
+  background: var(--surface);
+}
+
+.start-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.start-head h3 {
+  font-size: var(--t-16);
+  font-weight: 600;
+}
+
+.start-count,
+.start-sub {
+  font-size: var(--t-13);
+  color: var(--ink-2);
+}
+
+.start-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.start-steps li {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: 10px 0;
+  border-top: 1px solid var(--divider);
+}
+
+.start-num {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.start-steps li.done .start-num {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.start-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  font-size: var(--t-14);
+}
+
+.start-text b {
+  font-weight: 600;
+}
+
+.start-text span {
+  color: var(--ink-2);
+  font-size: var(--t-13);
+}
+
+.start-steps li.done .start-text span {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.start-btn {
+  flex: none;
+  min-height: var(--touch);
+}
+
+.start-hide {
+  align-self: flex-start;
+  min-height: var(--touch);
+}
+
+@media (max-width: 599px) {
+  /* No celular, o botão vai abaixo do texto, para o nome do passo caber numa linha. */
+  .start-steps li {
+    flex-wrap: wrap;
+  }
+
+  .start-text {
+    flex-basis: calc(100% - 32px - var(--s-3));
+  }
+
+  .start-btn {
+    margin-left: calc(32px + var(--s-3));
+  }
+}

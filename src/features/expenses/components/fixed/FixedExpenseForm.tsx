@@ -131,6 +131,9 @@ export function FixedExpenseForm({ form, setForm, cards, scopeChoice }: FixedExp
             ))}
           </select>
         </label>
+        {cards.length === 0 ? (
+          <p className="field-hint form-span">{t('fixed.noCardHint')}</p>
+        ) : null}
         {form.paymentMethod === 'cartao' ? (
           <label className="field">
             <span>{t('fixed.card')}</span>
