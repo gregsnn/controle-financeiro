@@ -1,15 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CaptureSheet, captureBarLabels, suggestExpenseCategory } from '../features/capture';
 import { CardsScreen } from '../features/cards';
-import { CommitmentsScreen } from '../features/commitments';
-import {
-  EntriesScreen,
-  ExpenseCreateModal,
-  FixedCommitments,
-  type ExpenseFormPrefill,
-} from '../features/expenses';
-import { InstallmentCommitments } from '../features/installments';
-import { RevenueCommitments, RevenueCreateModal } from '../features/revenues';
+import { EntriesScreen, ExpenseCreateModal, type ExpenseFormPrefill } from '../features/expenses';
+import { RevenueCreateModal } from '../features/revenues';
 import { TodayScreen } from '../features/today';
 import type { FinanceData } from '../shared/domain/types';
 import {
@@ -25,6 +18,7 @@ import { selectStatus } from '../shared/state/selectors';
 import { ConfirmModal, isAnyModalOpen } from '../shared/ui/modals';
 import { showToast, ToastHost } from '../shared/ui/Toast';
 import { CaptureBar } from './components/CaptureBar';
+import { CommitmentsRoute } from './components/CommitmentsRoute';
 import { LoadingScreen } from './components/LoadingScreen';
 import { Shell } from './components/Shell';
 import { useHashImport } from './hooks/useHashImport';
@@ -144,11 +138,11 @@ export default function App() {
         return <EntriesScreen onOpenCapture={() => setCaptureOpen(true)} />;
       case 'compromissos':
         return (
-          <CommitmentsScreen
-            initialSegment={route.params.novo === 'receita' ? 'receitas' : undefined}
-            fixed={<FixedCommitments focusId={route.params.item} />}
-            installments={<InstallmentCommitments />}
-            revenues={<RevenueCommitments autoCreate={route.params.novo === 'receita'} />}
+          <CommitmentsRoute
+            key={route.params.item ?? ''}
+            focusId={route.params.item}
+            createRevenue={route.params.novo === 'receita'}
+            onOpenBill={(cardId) => goTo('cartoes', { cartao: cardId })}
           />
         );
       case 'cartoes':

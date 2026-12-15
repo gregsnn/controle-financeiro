@@ -1349,7 +1349,8 @@ describe('TELAS-18: Ctrl+K não abre por cima de outro diálogo; Esc fecha só o
   it('com "Adicionar conta fixa" aberto, Ctrl+K não abre o Anotar e o que foi digitado fica', async () => {
     window.history.replaceState(null, '', '/#/compromissos');
     await renderWithStore(createElement(App), { now: TODAY, data: { cards: [card()] } });
-    fireEvent.click(await screen.findByRole('button', { name: 'Adicionar conta fixa' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Nova conta' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Conta fixa/ }));
     const form = screen.getByRole('dialog');
     const name = within(form).getAllByRole('textbox')[0];
     fireEvent.change(name, { target: { value: 'Plano de saude' } });
@@ -2029,9 +2030,7 @@ describe('TELAS-09 / USO-07 / DADOS-39: Anotar é a única porta; o formulário 
     );
     const dialog = screen.getByRole('dialog', { name: 'Novo gasto' });
     expect(within(dialog).queryByLabelText('Situação')).not.toBeInTheDocument();
-    expect((within(dialog).getByLabelText('Pagamento') as HTMLSelectElement).value).toBe(
-      'pix'
-    );
+    expect((within(dialog).getByLabelText('Pagamento') as HTMLSelectElement).value).toBe('pix');
     fireEvent.change(within(dialog).getByLabelText('Descrição'), { target: { value: 'Farmácia' } });
     expect((within(dialog).getByLabelText('Categoria') as HTMLSelectElement).value).toBe('saude');
     fireEvent.change(within(dialog).getByLabelText('Valor'), { target: { value: '45,90' } });
@@ -2062,6 +2061,168 @@ describe('TELAS-09 / USO-07 / DADOS-39: Anotar é a única porta; o formulário 
     ).toBe(false);
     expect(buildVariableExpensePayload({ ...base, paymentMethod: 'pix' }, '2026-12')?.paid).toBe(
       true
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------------------
+// Etapa 5 · Contas do mês
+// ---------------------------------------------------------------------------------------
+
+/** 15/12: Salário (recebido? não), Freela dia 20, Luz no boleto, Netflix e Notebook no Nubank. */
+const contasData = (extra: Partial<FinanceData> = {}): Partial<FinanceData> => ({
+  cards: [nubankCard()],
+  revenues: [
+    revenue(),
+    revenue({ id: 'rev_freela', name: 'Freela', baseAmount: 1200, paymentDay: 20 }),
+  ],
+  fixedExpenses: [
+    fixed({ id: 'fix_luz', name: 'Luz', amount: 180, dueDay: 18, category: 'casa' }),
+    fixed({
+      id: 'fix_netflix',
+      name: 'Netflix',
+      amount: 39.9,
+      dueDay: 8,
+      paymentMethod: 'cartao',
+      card: 'card_nu',
+    }),
+  ],
+  installments: [installment()],
+  ...extra,
+});
+
+const openContas = async (data: Partial<FinanceData> = contasData()) => {
+  window.history.replaceState(null, '', '/#/compromissos');
+  const result = await renderWithStore(createElement(App), { now: DEC_15, data });
+  await screen.findByRole('heading', { name: 'Contas do mês', level: 2 });
+  return result;
+};
+
+const withDesktop = async (run: () => Promise<void>) => {
+  const original = window.matchMedia;
+  window.matchMedia = ((query: string) => ({
+    matches: true,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  })) as unknown as typeof window.matchMedia;
+  try {
+    await run();
+  } finally {
+    window.matchMedia = original;
+  }
+};
+
+describe('Etapa 5 · Contas do mês', () => {
+  it('TELAS-21: a aba se chama "Contas do mês" e o cabeçalho tem "Nova conta", que pergunta o tipo', async () => {
+    await openContas();
+    fireEvent.click(screen.getByRole('button', { name: 'Nova conta' }));
+    const chooser = screen.getByRole('dialog', { name: 'Nova conta' });
+    fireEvent.click(within(chooser).getByRole('button', { name: /^Receita/ }));
+    expect(screen.getByRole('dialog', { name: 'Nova receita' })).toBeInTheDocument();
+  });
+
+  it('TELAS-03: abrir uma conta não muda a ordem dos grupos; o detalhe fica à direita', async () => {
+    await withDesktop(async () => {
+      await openContas();
+      const groups = () =>
+        screen.getAllByRole('region').map((region) => region.getAttribute('aria-label'));
+      const before = groups();
+      fireEvent.click(screen.getByRole('button', { name: /^Luz/ }));
+      expect(groups().filter((name) => !name?.startsWith('Resumo'))).toEqual(
+        before.filter((name) => !name?.startsWith('Resumo'))
+      );
+      const detail = screen.getByRole('complementary', { name: 'Luz' });
+      expect(detail.closest('.cboard-side')).not.toBeNull();
+    });
+  });
+
+  it('TELAS-07: fixa e parcela no cartão ficam em "No cartão", sem círculo, com "ver fatura"', async () => {
+    await openContas();
+    const onCard = screen.getByRole('region', { name: 'No cartão, 2' });
+    expect(within(onCard).getByText('Netflix')).toBeInTheDocument();
+    expect(within(onCard).getByText('Notebook')).toBeInTheDocument();
+    expect(within(onCard).queryByRole('button', { name: /Marcar como pag/ })).toBeNull();
+    fireEvent.click(within(onCard).getByRole('button', { name: 'Ver a fatura do Nubank' }));
+    expect(window.location.hash).toContain('#/cartoes');
+    expect(window.location.hash).toContain('cartao=card_nu');
+  });
+
+  it('TELAS-23: resumo único com entra, sai, falta pagar e falta receber', async () => {
+    await openContas();
+    const summary = screen.getByRole('region', { name: 'Resumo de dezembro' });
+    const tile = (label: string) => within(summary).getByText(label).parentElement;
+    expect(tile('Entra')).toHaveTextContent('R$ 8.700,00');
+    // Luz 180 + Netflix 39,90 + Notebook 350.
+    expect(tile('Sai')).toHaveTextContent('R$ 569,90');
+    expect(tile('Falta pagar')).toHaveTextContent('R$ 180,00');
+    expect(tile('Falta receber')).toHaveTextContent('R$ 8.700,00');
+    // As do cartão ficam fora da contagem de pagas.
+    expect(
+      screen.getByText('0 de 1 contas pagas à parte · 2 na fatura do cartão')
+    ).toBeInTheDocument();
+  });
+
+  it('TELAS-24: o que já foi pago sai de "A pagar" e fica em "Pagas e recebidas", recolhido', async () => {
+    await openContas();
+    fireEvent.click(screen.getByRole('button', { name: 'Marcar como pago: Luz' }));
+    const done = screen.getByRole('region', { name: 'Pagas e recebidas, 1' });
+    expect(within(done).queryByText('Luz')).toBeNull();
+    fireEvent.click(within(done).getByRole('button', { name: 'mostrar 1' }));
+    expect(within(done).getByText('Luz')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'A pagar e a receber, 2' })).toBeInTheDocument();
+  });
+
+  it('TELAS-08: o filtro anda com as setas e cada tipo mostra só o seu', async () => {
+    await openContas();
+    const all = screen.getByRole('tab', { name: /Tudo/ });
+    all.focus();
+    fireEvent.keyDown(all, { key: 'ArrowRight' });
+    const fixas = screen.getByRole('tab', { name: /Fixas/ });
+    expect(fixas).toHaveAttribute('aria-selected', 'true');
+    expect(document.activeElement).toBe(fixas);
+    expect(screen.queryByText('Notebook')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Adicionar conta fixa' })).toBeInTheDocument();
+    fireEvent.keyDown(fixas, { key: 'ArrowLeft' });
+    fireEvent.keyDown(screen.getByRole('tab', { name: /Tudo/ }), { key: 'ArrowLeft' });
+    expect(screen.getByRole('tab', { name: /Receitas/ })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('USO-13 / DADOS-38: corrigir o valor da receita no detalhe, com Enter e "só este mês"', async () => {
+    const { store } = await openContas();
+    fireEvent.click(screen.getByRole('button', { name: /^Freela/ }));
+    const sheet = screen.getByRole('dialog', { name: 'Freela' });
+    const input = within(sheet).getByLabelText('Valor em dezembro');
+    fireEvent.change(input, { target: { value: '1.350,00' } });
+    fireEvent.click(within(sheet).getByRole('radio', { name: 'Só em dezembro' }));
+    fireEvent.submit(input.closest('form') as HTMLFormElement);
+    expect(store.getState().data.monthOverrides).toEqual([
+      expect.objectContaining({
+        type: 'revenueAmount',
+        itemId: 'rev_freela',
+        monthKey: '2026-12',
+        amount: 1350,
+      }),
+    ]);
+    expect(
+      store.getState().data.revenues.find((item) => item.id === 'rev_freela')?.baseAmount
+    ).toBe(1200);
+  });
+
+  it('USO-13: "de dezembro em diante" não reescreve os meses passados', async () => {
+    const { store } = await openContas();
+    fireEvent.click(screen.getByRole('button', { name: /^Luz/ }));
+    const sheet = screen.getByRole('dialog', { name: 'Luz' });
+    const input = within(sheet).getByLabelText('Valor em dezembro');
+    fireEvent.change(input, { target: { value: '200,00' } });
+    expect(within(sheet).getByRole('radio', { name: 'De dezembro em diante' })).toBeChecked();
+    fireEvent.submit(input.closest('form') as HTMLFormElement);
+    const luz = store.getState().data.fixedExpenses.filter((item) => item.name === 'Luz');
+    expect(luz).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: 'fix_luz', amount: 180, endMonth: '2026-11' }),
+        expect.objectContaining({ amount: 200, startMonth: '2026-12' }),
+      ])
     );
   });
 });

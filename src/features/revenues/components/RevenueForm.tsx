@@ -40,7 +40,7 @@ interface RevenueFormProps {
   scopeChoice?: ScopeChoice | null;
 }
 
-const SCOPE_LABELS: ScopeLabels = {
+export const REVENUE_SCOPE_LABELS: ScopeLabels = {
   label: t('form.scopeLabel'),
   month: (month) => t('form.scopeMonth', { month }),
   forward: (month) => t('form.scopeForward', { month }),
@@ -162,7 +162,7 @@ export function RevenueForm({ form, setForm, scopeChoice }: RevenueFormProps) {
         <ScopeField
           choice={scopeChoice}
           scope={form.scope ?? 'forward'}
-          labels={SCOPE_LABELS}
+          labels={REVENUE_SCOPE_LABELS}
           tone="receita"
           onChange={(scope) => setForm((prev) => ({ ...prev, scope }))}
         />

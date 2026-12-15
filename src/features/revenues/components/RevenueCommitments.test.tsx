@@ -34,18 +34,12 @@ describe('RevenueCommitments', () => {
       data: { revenues: [revenue({ paymentDay: 30 })] },
     });
 
-    expect(screen.getByRole('region', { name: 'A receber, 1' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'A pagar e a receber, 1' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Marcar como recebido: Salário' }));
-    expect(screen.getByRole('region', { name: 'Recebidas, 1' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Pagas e recebidas, 1' })).toBeInTheDocument();
 
     expect(store.getState().data.monthOverrides).toEqual([
       expect.objectContaining({ type: 'revenuePayment', itemId: 'rev_salario', paid: true }),
     ]);
-  });
-
-  it('abre o formulário de criação quando vem de "Adicionar receita"', async () => {
-    await renderWithStore(<RevenueCommitments autoCreate />, { now: TODAY });
-
-    expect(screen.getByRole('dialog', { name: 'Nova receita' })).toBeInTheDocument();
   });
 });

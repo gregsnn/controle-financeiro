@@ -29,7 +29,7 @@ export type FixedExpenseFormState = {
 /** Pergunta "só este mês / daqui em diante", quando a edição mexeria em meses passados. */
 export type FixedScopeChoice = ScopeChoice;
 
-const SCOPE_LABELS: ScopeLabels = {
+export const FIXED_SCOPE_LABELS: ScopeLabels = {
   label: t('fixed.scopeLabel'),
   month: (month) => t('fixed.scopeMonth', { month }),
   forward: (month) => t('fixed.scopeForward', { month }),
@@ -168,7 +168,7 @@ export function FixedExpenseForm({ form, setForm, cards, scopeChoice }: FixedExp
         <ScopeField
           choice={scopeChoice}
           scope={form.scope ?? 'forward'}
-          labels={SCOPE_LABELS}
+          labels={FIXED_SCOPE_LABELS}
           onChange={(scope) => setForm((prev) => ({ ...prev, scope }))}
         />
       ) : null}
