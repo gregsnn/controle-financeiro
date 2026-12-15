@@ -42,9 +42,38 @@
   font-size: var(--t-14);
 }
 
-.cat-rows li > span:not(.cat-tile, .cat-share) {
+.cat-rows li > span:not(.cat-tile, .cat-share),
+.cat-pick > span:not(.cat-tile, .cat-share) {
   flex: 1;
   min-width: 0;
+}
+
+/* USO-11: em Lançamentos, a categoria é um botão que filtra a lista. */
+.cat-rows li:has(> .cat-pick) {
+  padding: 2px 0;
+}
+
+.cat-pick {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--touch);
+  padding: 4px 8px;
+  margin: 0 -8px;
+  border-radius: 12px;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+}
+
+.cat-pick:hover {
+  background: var(--surface-2);
+}
+
+.cat-pick.on {
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 2px var(--brand-text);
 }
 
 .cat-share {

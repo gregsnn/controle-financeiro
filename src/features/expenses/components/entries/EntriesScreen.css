@@ -216,3 +216,72 @@
 .entries-side .detail {
   position: static;
 }
+
+/* USO-11: busca e filtros por cartão e categoria. */
+.entry-tools {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.entry-search,
+.entry-selects select {
+  min-height: var(--touch);
+  padding: 0 var(--s-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--t-16);
+}
+
+.entry-search {
+  width: 100%;
+}
+
+.entry-search::placeholder {
+  color: var(--ink-2);
+}
+
+.entry-selects {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.entry-selects label {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.entry-selects select {
+  width: 100%;
+}
+
+.entry-filtered {
+  font-size: var(--t-14);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.entry-clear {
+  min-height: var(--touch);
+}
+
+/* DADOS-36: parcelas do mês, com o selo "1/3". */
+.day-card.parcels .day-head h3 {
+  flex: 1 1 auto;
+}
+
+.parcel-note {
+  flex: 1 0 100%;
+  font-size: var(--t-13);
+  color: var(--ink-2);
+}
+
+.tag.parcel {
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--surface-2);
+}

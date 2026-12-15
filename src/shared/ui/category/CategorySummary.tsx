@@ -42,6 +42,9 @@ interface CategorySummaryProps {
   subtitle: string;
   /** Quantas categorias aparecem antes do "ver todas" (sem limite: todas). */
   limit?: number;
+  /** Com `onSelect`, tocar numa categoria filtra (USO-11); tocar de novo limpa. */
+  onSelect?: (key: string | null) => void;
+  selected?: string | null;
 }
 
 /**
@@ -49,12 +52,28 @@ interface CategorySummaryProps {
  * cor de cada categoria e, como legenda, a lista com nome, desenho e valor. Com `limit`,
  * mostra as maiores e "ver todas".
  */
-export function CategorySummary({ totals, subtitle, limit }: CategorySummaryProps) {
+export function CategorySummary({
+  totals,
+  subtitle,
+  limit,
+  onSelect,
+  selected = null,
+}: CategorySummaryProps) {
   const [all, setAll] = useState(false);
   const id = useId();
   const sum = totals.reduce((acc, entry) => acc + entry.total, 0);
   const cut = limit !== undefined && totals.length > limit && !all;
   const shown = cut ? totals.slice(0, limit) : totals;
+  const row = (entry: CategoryTotal) => (
+    <>
+      <CategoryTile category={entry.key} size={32} />
+      <span>{entry.label}</span>
+      <span className="cat-share num">
+        {t('categories.share', { percent: Math.round((entry.total / sum) * 100) })}
+      </span>
+      <b className="num">{formatBRL(entry.total)}</b>
+    </>
+  );
   const described = totals.map((entry) => `${entry.label} ${formatBRL(entry.total)}`).join(', ');
 
   return (
@@ -83,12 +102,22 @@ export function CategorySummary({ totals, subtitle, limit }: CategorySummaryProp
           <ul className="cat-rows" id={`${id}-list`}>
             {shown.map((entry) => (
               <li key={entry.key}>
-                <CategoryTile category={entry.key} size={32} />
-                <span>{entry.label}</span>
-                <span className="cat-share num">
-                  {t('categories.share', { percent: Math.round((entry.total / sum) * 100) })}
-                </span>
-                <b className="num">{formatBRL(entry.total)}</b>
+                {onSelect ? (
+                  <button
+                    type="button"
+                    className={`cat-pick${selected === entry.key ? ' on' : ''}`}
+                    aria-pressed={selected === entry.key}
+                    aria-label={t('categories.pick', {
+                      name: entry.label,
+                      amount: formatBRL(entry.total),
+                    })}
+                    onClick={() => onSelect(selected === entry.key ? null : entry.key)}
+                  >
+                    {row(entry)}
+                  </button>
+                ) : (
+                  row(entry)
+                )}
               </li>
             ))}
           </ul>

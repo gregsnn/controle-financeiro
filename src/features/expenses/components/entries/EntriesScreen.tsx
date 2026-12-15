@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import type { VariableExpense } from '../../../../shared/domain/types';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { MonthViewInstallment, VariableExpense } from '../../../../shared/domain/types';
 import { monthDiff, parseMonthKey, toLocalDate } from '../../../../shared/lib/dates';
 import { formatBRL } from '../../../../shared/lib/format/currency';
 import {
@@ -17,6 +17,7 @@ import { getExpenseCard } from '../../../../shared/selectors/summarySelectors';
 import { useFinanceActions, useFinanceSelector } from '../../../../shared/state/hooks';
 import {
   selectCards,
+  selectMonthInstallments,
   selectMonthVariableExpenses,
   selectToday,
   selectViewMonth,
@@ -32,7 +33,7 @@ import {
   moneyCheck,
 } from '../../../../shared/ui/crud/formValidation';
 import { useEntityCrud } from '../../../../shared/ui/crud/useEntityCrud';
-import { CategoryTile } from '../../../../shared/ui/category/CategoryTile';
+import { CategoryTile, categoryKey } from '../../../../shared/ui/category/CategoryTile';
 import { PayTag } from '../../../../shared/ui/category/Tags';
 import { useIsDesktop } from '../../../../shared/ui/hooks/useMediaQuery';
 import { ExpandableRow } from '../../../../shared/ui/list/ExpandableRow';
@@ -50,7 +51,7 @@ import {
   type VariableExpensePayload,
 } from '../variable/variableExpenseForm';
 import { CategorySummary, categoryTotals } from '../../../../shared/ui/category/CategorySummary';
-import { EntryDetail } from './EntryDetail';
+import { EntryDetail, ParcelDetail } from './EntryDetail';
 import './EntriesScreen.css';
 
 const MODAL_LABELS = {
@@ -74,6 +75,16 @@ function dayTitle(date: string, today: string): string {
 
 type Filter = 'tudo' | 'acima' | 'cartoes' | 'pix';
 const FILTERS: Filter[] = ['tudo', 'acima', 'cartoes', 'pix'];
+/** Texto sem acento e em minúsculas, para a busca achar "agua" em "Água". */
+const plain = (value: string) =>
+  value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+const isTyping = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
 /** Mesma régua do Mapa do mês (DADOS-21): dentro, quase no limite e acima. */
 type DayLevel = 'ok' | 'near' | 'over' | 'none';
 
@@ -82,8 +93,15 @@ type DayLevel = 'ok' | 'near' | 'over' | 'none';
  * gasto abre o detalhe (TELAS-08): painel à direita no computador, folha de baixo no celular.
  * Registrar é sempre pelo Anotar gasto (TELAS-09).
  */
-export function EntriesScreen({ onOpenCapture }: { onOpenCapture?: () => void } = {}) {
+export interface EntriesScreenProps {
+  onOpenCapture?: () => void;
+  /** Abre um item em Contas do mês (a parcela do mês, DADOS-36). */
+  onOpenCommitment?: (itemId: string) => void;
+}
+
+export function EntriesScreen({ onOpenCapture, onOpenCommitment }: EntriesScreenProps) {
   const items = useFinanceSelector(selectMonthVariableExpenses);
+  const monthParcels = useFinanceSelector(selectMonthInstallments);
   const cards = useFinanceSelector(selectCards);
   const monthKey = useFinanceSelector(selectViewMonth);
   const today = useFinanceSelector(selectToday);
@@ -93,6 +111,23 @@ export function EntriesScreen({ onOpenCapture }: { onOpenCapture?: () => void } 
   const [openId, setOpenId] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('tudo');
+  // USO-11: busca pelo nome e filtros por cartão e por categoria, somados ao filtro acima.
+  const [query, setQuery] = useState('');
+  const [cardFilter, setCardFilter] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!isDesktop) return undefined;
+    // No computador, "/" leva à busca (fora de campos de texto e de diálogos).
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (isTyping(event.target) || document.querySelector('[role="dialog"]')) return;
+      event.preventDefault();
+      searchRef.current?.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isDesktop]);
 
   const cardNames = useMemo(
     () => Object.fromEntries(cards.map((card) => [card.id, normalizeCardName(card.name)])),
@@ -159,19 +194,52 @@ export function EntriesScreen({ onOpenCapture }: { onOpenCapture?: () => void } 
       return { date, dayItems, dayTotal, plan, level };
     });
   }, [sorted, today, margin]);
+  const needle = plain(query);
+  const matches = (item: { name: string; notes?: string; category: string }, card: string) =>
+    (!needle || plain(`${item.name} ${item.notes ?? ''}`).includes(needle)) &&
+    (!cardFilter || card === cardFilter) &&
+    (!categoryFilter || categoryKey(item.category) === categoryFilter);
+  const filtering = filter !== 'tudo' || Boolean(needle || cardFilter || categoryFilter);
   const groups = days
     .filter((day) => filter !== 'acima' || day.level === 'over')
     .map((day) => ({
       ...day,
-      shown: day.dayItems.filter((item) =>
-        filter === 'cartoes'
-          ? Boolean(getExpenseCard(item))
-          : filter === 'pix'
-            ? item.paymentMethod === 'pix'
-            : true
+      shown: day.dayItems.filter(
+        (item) =>
+          matches(item, getExpenseCard(item) ?? '') &&
+          (filter === 'cartoes'
+            ? Boolean(getExpenseCard(item))
+            : filter === 'pix'
+              ? item.paymentMethod === 'pix'
+              : true)
       ),
     }))
     .filter((day) => day.shown.length > 0);
+  // DADOS-36: a parcela do mês aparece com o selo "1/3", no valor da parcela (é só ela que
+  // pesa no mês). Ela já entra nas contas do mês (P), então fica fora do total dos dias e da
+  // régua do dia, para não contar duas vezes.
+  const parcels = monthParcels.filter(
+    (item) =>
+      (filter === 'tudo' || filter === 'cartoes') &&
+      matches({ ...item, notes: '' }, item.card ?? '')
+  );
+  const parcelsTotal = parcels.reduce((sum, item) => sum + Number(item.installmentValue || 0), 0);
+  const shownTotal =
+    groups.reduce(
+      (sum, day) => sum + day.shown.reduce((acc, item) => acc + Number(item.amount || 0), 0),
+      0
+    ) + parcelsTotal;
+  const cardOptions = cards.filter(
+    (card) =>
+      items.some((item) => getExpenseCard(item) === card.id) ||
+      monthParcels.some((item) => item.card === card.id)
+  );
+  const clearFilters = () => {
+    setFilter('tudo');
+    setQuery('');
+    setCardFilter('');
+    setCategoryFilter(null);
+  };
   const categories = useMemo(() => categoryTotals(sorted), [sorted]);
   const total = sorted.reduce((sum, item) => sum + Number(item.amount || 0), 0);
   const biggestId = sorted.reduce<VariableExpense | null>(
@@ -179,6 +247,8 @@ export function EntriesScreen({ onOpenCapture }: { onOpenCapture?: () => void } 
     null
   )?.id;
   const selected = sorted.find((item) => item.id === openId) ?? null;
+  const selectedParcel: MonthViewInstallment | null =
+    monthParcels.find((item) => `parcela:${item.id}` === openId) ?? null;
 
   const deleteItem = (item: VariableExpense) => {
     remove('variableExpenses', item.id);
@@ -216,14 +286,118 @@ export function EntriesScreen({ onOpenCapture }: { onOpenCapture?: () => void } 
 
   const month = formatMonthName(monthKey);
   const filters = (
-    <div className="pills entry-filters" role="group" aria-label={t('entries.filterLabel')}>
-      {FILTERS.map((id) => (
-        <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}>
-          {t(`entries.filter.${id}`)}
-        </button>
-      ))}
+    <div className="entry-tools">
+      <input
+        ref={searchRef}
+        type="search"
+        className="entry-search"
+        aria-label={t('entries.searchLabel')}
+        placeholder={t(isDesktop ? 'entries.searchPlaceholderKey' : 'entries.searchPlaceholder')}
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && query) {
+            event.stopPropagation();
+            setQuery('');
+          }
+        }}
+      />
+      <div className="pills entry-filters" role="group" aria-label={t('entries.filterLabel')}>
+        {FILTERS.map((id) => (
+          <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}>
+            {t(`entries.filter.${id}`)}
+          </button>
+        ))}
+      </div>
+      <div className="entry-selects">
+        {cardOptions.length > 0 ? (
+          <label>
+            <span className="sr-only">{t('entries.cardFilter')}</span>
+            <select value={cardFilter} onChange={(event) => setCardFilter(event.target.value)}>
+              <option value="">{t('entries.cardAll')}</option>
+              {cardOptions.map((card) => (
+                <option key={card.id} value={card.id}>
+                  {cardNames[card.id]}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+        <label>
+          <span className="sr-only">{t('entries.categoryFilter')}</span>
+          <select
+            value={categoryFilter ?? ''}
+            onChange={(event) => setCategoryFilter(event.target.value || null)}
+          >
+            <option value="">{t('entries.categoryAll')}</option>
+            {categoryTotals([
+              ...items,
+              ...monthParcels.map((item) => ({ ...item, amount: item.installmentValue })),
+            ]).map((entry) => (
+              <option key={entry.key} value={entry.key}>
+                {entry.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {filtering ? (
+          <>
+            <span className="entry-filtered num" role="status">
+              {t('entries.filteredTotal', { amount: formatBRL(shownTotal) })}
+            </span>
+            <button type="button" className="btn btn-ghost entry-clear" onClick={clearFilters}>
+              {t('entries.clearFilters')}
+            </button>
+          </>
+        ) : null}
+      </div>
     </div>
   );
+  const parcelSection =
+    parcels.length > 0 ? (
+      <section aria-label={t('entries.parcels', { month })} className="list day-card parcels">
+        <div className="day-head">
+          <h3>{t('entries.parcels', { month })}</h3>
+          <span className="tot num">
+            <b>{formatBRL(parcelsTotal)}</b>
+          </span>
+          <span className="parcel-note">{t('entries.parcelsNote')}</span>
+        </div>
+        {parcels.map((item) => (
+          <ExpandableRow
+            key={item.id}
+            tile={<CategoryTile category={item.category} />}
+            title={item.name}
+            subtitle={
+              <span className="tags">
+                <span
+                  className="tag parcel"
+                  aria-label={t('entries.parcelTagLabel', {
+                    current: item.currentInstallment,
+                    total: item.totalInstallments,
+                  })}
+                >
+                  {t('entries.parcelTag', {
+                    current: item.currentInstallment,
+                    total: item.totalInstallments,
+                  })}
+                </span>
+                <PayTag item={{ paymentMethod: 'cartao', card: item.card }} cards={cards} />
+              </span>
+            }
+            value={formatBRL(item.installmentValue)}
+            expanded={false}
+            selected={selectedParcel?.id === item.id}
+            showMore={false}
+            onToggle={() => {
+              setConfirmId(null);
+              const key = `parcela:${item.id}`;
+              setOpenId((current) => (current === key ? null : key));
+            }}
+          />
+        ))}
+      </section>
+    ) : null;
   const list = (
     <div className="entries-list">
       <PageHead
@@ -242,18 +416,19 @@ export function EntriesScreen({ onOpenCapture }: { onOpenCapture?: () => void } 
           ) : null
         }
       />
-      {sorted.length > 0 ? filters : null}
-      {sorted.length === 0 ? (
+      {sorted.length > 0 || monthParcels.length > 0 ? filters : null}
+      {sorted.length === 0 && monthParcels.length === 0 ? (
         <div className="list entries-empty">
           <p className="empty">
             {t(isDesktop ? 'entries.emptyDesktop' : 'entries.empty', { month })}
           </p>
         </div>
-      ) : groups.length === 0 ? (
+      ) : groups.length === 0 && parcels.length === 0 && filtering ? (
         <div className="list entries-empty">
           <p className="empty">{t('entries.filterEmpty', { month })}</p>
         </div>
       ) : null}
+      {parcelSection}
       {groups.map(({ date, shown, dayTotal, plan, level }) => {
         const title = dayTitle(date, today);
         const todayRow = isToday(date);
@@ -325,12 +500,27 @@ export function EntriesScreen({ onOpenCapture }: { onOpenCapture?: () => void } 
 
   const categoryBlock =
     categories.length > 0 ? (
-      <CategorySummary totals={categories} subtitle={t('categories.subtitle')} />
+      <CategorySummary
+        totals={categories}
+        subtitle={t('categories.subtitle')}
+        selected={categoryFilter}
+        onSelect={(key) => {
+          setCategoryFilter(key);
+          // No celular, as categorias ficam no fim: volta ao topo para ver a lista filtrada.
+          if (!isDesktop && key) window.scrollTo?.({ top: 0 });
+        }}
+      />
     ) : null;
   const detail = (
     <DetailPanel
       desktop={isDesktop}
-      item={selected ? { key: selected.id, title: selected.name } : null}
+      item={
+        selected
+          ? { key: selected.id, title: selected.name }
+          : selectedParcel
+            ? { key: `parcela:${selectedParcel.id}`, title: selectedParcel.name }
+            : null
+      }
       onClose={() => {
         setConfirmId(null);
         setOpenId(null);
@@ -345,6 +535,20 @@ export function EntriesScreen({ onOpenCapture }: { onOpenCapture?: () => void } 
           free={margin.L}
           isBiggest={selected.id === biggestId && sorted.length > 1}
           actions={actionsFor(selected)}
+        />
+      ) : selectedParcel ? (
+        <ParcelDetail
+          item={selectedParcel}
+          monthKey={monthKey}
+          cardNames={cardNames}
+          onOpen={
+            onOpenCommitment
+              ? () => {
+                  setOpenId(null);
+                  onOpenCommitment(selectedParcel.id);
+                }
+              : undefined
+          }
         />
       ) : null}
     </DetailPanel>

@@ -135,7 +135,12 @@ export default function App() {
   const screen = (() => {
     switch (route.id) {
       case 'lancamentos':
-        return <EntriesScreen onOpenCapture={() => setCaptureOpen(true)} />;
+        return (
+          <EntriesScreen
+            onOpenCapture={() => setCaptureOpen(true)}
+            onOpenCommitment={(itemId) => goTo('compromissos', { item: itemId })}
+          />
+        );
       case 'compromissos':
         return (
           <CommitmentsRoute

@@ -11,4 +11,5 @@ export const tagsPtBR = {
   'categories.share': '{percent}%',
   'categories.more': 'ver todas ({count})',
   'categories.less': 'ver menos',
+  'categories.pick': 'Ver só {name} ({amount})',
 } as const;

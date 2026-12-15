@@ -2292,3 +2292,91 @@ describe('Etapa 5 · Cartões', () => {
     expect(new Set(labels).size).toBe(labels.length);
   });
 });
+
+describe('Etapa 7 · Conforto do dia a dia', () => {
+  const tenis = installment({
+    id: 'inst_tenis',
+    name: 'Tênis',
+    totalInstallments: 3,
+    installmentValue: 133.3,
+    startMonth: '2026-12',
+    category: 'vestuario',
+  });
+
+  it('DADOS-36 / USO-10: a parcela do mês aparece com "1/3" e não entra em dobro nos dias', async () => {
+    const onOpenCommitment = vi.fn();
+    const { store, container } = await renderWithStore(
+      createElement(EntriesScreen, { onOpenCommitment }),
+      {
+        now: DEC_15,
+        data: etapa4Data({ cards: [card()], installments: [tenis] }),
+      }
+    );
+    const section = screen.getByRole('region', { name: 'Parcelas de dezembro' });
+    const row = within(section).getByRole('button', { name: /Tênis/ });
+    expect(row).toHaveTextContent('1/3');
+    expect(row).toHaveTextContent('R$ 133,30');
+    // O topo e os dias continuam só com os gastos do dia a dia.
+    expect(screen.getByText('2 gastos em dezembro: R$ 450,00')).toBeInTheDocument();
+    const dayTotals = Array.from(container.querySelectorAll('.day-card:not(.parcels) .tot b')).map(
+      (node) => node.textContent?.replace(/\s/g, ' ')
+    );
+    expect(dayTotals).toEqual(['R$ 300,00', 'R$ 150,00']);
+    // A régua do mês (V) continua sem a parcela: ela está em P.
+    const margin = selectViewMonthMargin(store.getState());
+    expect(margin.V).toBe(450);
+    expect(margin.P).toBeCloseTo(133.3);
+    fireEvent.click(row);
+    const sheet = screen.getByRole('dialog', { name: 'Tênis' });
+    expect(within(sheet).getByText('1 de 3')).toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Ver em Contas do mês' }));
+    expect(onOpenCommitment).toHaveBeenCalledWith('inst_tenis');
+  });
+
+  it('USO-11: busca pelo nome, filtro por cartão e por categoria (tocando no "Por categoria")', async () => {
+    await renderWithStore(createElement(EntriesScreen), {
+      now: DEC_15,
+      data: etapa4Data({
+        cards: [card(), card({ id: 'card_inter', name: 'Inter' })],
+        variableExpenses: [
+          variable({
+            id: 'v1',
+            name: 'Mercado',
+            amount: 150,
+            date: '2026-12-02',
+            category: 'mercado',
+          }),
+          variable({ id: 'v2', name: 'Água', amount: 12, date: '2026-12-05', card: 'card_inter' }),
+          variable({
+            id: 'v3',
+            name: 'Uber',
+            amount: 30,
+            date: '2026-12-05',
+            category: 'transporte',
+          }),
+        ],
+      }),
+    });
+    const names = () =>
+      Array.from(document.querySelectorAll('.day-card .row-main b')).map(
+        (node) => node.textContent
+      );
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar gasto pelo nome' }), {
+      target: { value: 'agua' },
+    });
+    expect(names()).toEqual(['Água']);
+    expect(screen.getByRole('status')).toHaveTextContent('Com estes filtros: R$ 12,00');
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Cartão' }), {
+      target: { value: 'card_inter' },
+    });
+    expect(names()).toEqual(['Água']);
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }));
+    const pick = screen.getByRole('button', { name: /^Ver só Transporte/ });
+    fireEvent.click(pick);
+    expect(pick).toHaveAttribute('aria-pressed', 'true');
+    expect(names()).toEqual(['Uber']);
+    fireEvent.click(pick);
+    expect(names()).toHaveLength(3);
+  });
+});
