@@ -1,4 +1,9 @@
 import type { FormEvent, ReactNode, RefObject } from 'react';
+import type { CardBillItem } from '../../../shared/domain/types';
+import { formatBRL } from '../../../shared/lib/format/currency';
+import { normalizeCardName } from '../../../shared/lib/i18n';
+import { faceStyle } from '../../../shared/ui/cardFace/CardFaceView';
+import { CategoryGlyph, categoryKey } from '../../../shared/ui/category/CategoryTile';
 import { Icon } from '../../../shared/ui/icons/Icon';
 import type { CaptureDraft } from '../engine/types';
 import { t } from '../i18n';
@@ -16,6 +21,8 @@ interface CaptureFormProps {
   reading: boolean;
   draft: CaptureDraft | null;
   rows: ParsedRow[];
+  /** Cartões, para pintar o chip do cartão na cor do banco. */
+  cards?: readonly CardBillItem[];
   canSave: boolean;
   repeatText?: string | null;
   /** Impacto ao vivo do gasto digitado (antes de salvar). */
@@ -38,6 +45,7 @@ export function CaptureForm({
   reading,
   draft,
   rows,
+  cards = [],
   canSave,
   repeatText,
   live,
@@ -108,31 +116,47 @@ export function CaptureForm({
         <>
           <p className="capture-hint">{t('sheet.hint')}</p>
           <div className="parsed" role="group" aria-label={t('sheet.parsedLabel')}>
-            {rows.map((row) => (
-              <button
-                key={row.key}
-                type="button"
-                className={row.doubt ? 'doubt' : undefined}
-                onClick={() => onReview(draft)}
-              >
-                <span className="k">{row.label}</span>
-                <span className="v">
-                  {row.value}
-                  {row.reason ? <small>{row.reason}</small> : null}
-                </span>
-                {row.doubt ? (
-                  <span className="flag">
-                    <Icon name="warn" />
-                    {t('field.check')}
-                  </span>
-                ) : (
-                  <span className="chev" aria-hidden="true">
-                    <Icon name="chev" />
-                  </span>
-                )}
-              </button>
-            ))}
+            {rows.map((row) => {
+              const card = row.cardId ? cards.find((entry) => entry.id === row.cardId) : undefined;
+              const alert = row.doubt && !row.soft;
+              const kind = row.category
+                ? `cat k-${categoryKey(row.category)}`
+                : card
+                  ? 'bank'
+                  : row.key === 'payment'
+                    ? `pk-payment pay-${row.value
+                        .normalize('NFD')
+                        .replace(/[\u0300-\u036f]/g, '')
+                        .toLowerCase()}`
+                    : `pk-${row.key}`;
+              return (
+                <button
+                  key={row.key}
+                  type="button"
+                  className={`pchip ${kind}${alert ? ' doubt' : ''}`}
+                  style={card ? faceStyle(card.color, card.name) : undefined}
+                  aria-label={`${row.label}: ${row.value}${row.reason ? `. ${row.reason}` : ''}`}
+                  onClick={() => onReview(draft)}
+                >
+                  {row.category ? (
+                    <span className="pchip-ico" aria-hidden="true">
+                      <CategoryGlyph category={row.category} size={13} />
+                    </span>
+                  ) : null}
+                  {alert ? <Icon name="warn" /> : null}
+                  <span>{card ? normalizeCardName(card.name) : row.value}</span>
+                  {alert ? <span className="pchip-check">{t('field.checkShort')}</span> : null}
+                </button>
+              );
+            })}
           </div>
+          {rows
+            .filter((row) => row.doubt && !row.soft && row.reason)
+            .map((row) => (
+              <p key={row.key} className="capture-note">
+                {row.label}: {row.reason}
+              </p>
+            ))}
           {live}
         </>
       ) : (
@@ -156,7 +180,14 @@ export function CaptureForm({
           className="btn btn-primary btn-block"
           disabled={!text.trim() || reading}
         >
-          {draft && !canSave && draft.fields.amount ? t('sheet.review') : t('sheet.save')}
+          {draft && !canSave && draft.fields.amount
+            ? t('sheet.review')
+            : draft &&
+                canSave &&
+                Number(draft.fields.amount) > 0 &&
+                draft.intent === 'variableExpense'
+              ? t('sheet.saveAmount', { amount: formatBRL(Number(draft.fields.amount)) })
+              : t('sheet.save')}
         </button>
       </div>
     </form>

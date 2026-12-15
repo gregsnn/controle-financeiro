@@ -22,6 +22,12 @@ export interface ParsedRow {
   value: string;
   reason?: string;
   doubt: boolean;
+  /** Categoria (para o ícone e a cor do chip). */
+  category?: string;
+  /** Cartão do pagamento (o chip fica na cor do banco). */
+  cardId?: string;
+  /** Dúvida leve: a categoria veio do nome; o chip não ganha o alerta. */
+  soft?: boolean;
 }
 
 const DATED_INTENTS = new Set(['variableExpense', 'installment']);
@@ -134,13 +140,20 @@ export function buildParsedRows(draft: CaptureDraft, context: CaptureContext): P
   const { fields, intent } = draft;
   const missing = new Set(draft.missingFields);
   const rows: ParsedRow[] = [];
-  const row = (key: string, label: string, value: string | null, reason?: string) =>
+  const row = (
+    key: string,
+    label: string,
+    value: string | null,
+    reason?: string,
+    meta: Pick<ParsedRow, 'category' | 'cardId' | 'soft'> = {}
+  ) =>
     rows.push({
       key,
       label,
       value: value ?? t('value.missing'),
       reason,
       doubt: value === null || reason !== undefined,
+      ...meta,
     });
 
   // Gasto e parcelamento se explicam pelos outros campos (como no protótipo).
@@ -180,7 +193,9 @@ export function buildParsedRows(draft: CaptureDraft, context: CaptureContext): P
     row(
       'payment',
       fields.card || needsCard ? t('field.card') : t('field.payment'),
-      needsCard ? null : paymentOf(draft, context)
+      needsCard ? null : paymentOf(draft, context),
+      undefined,
+      fields.card && !needsCard ? { cardId: String(fields.card) } : {}
     );
   }
 
@@ -205,7 +220,8 @@ export function buildParsedRows(draft: CaptureDraft, context: CaptureContext): P
       t('field.category'),
       sentenceCase(context.categories[category] ?? category),
       // Categoria vem do nome (ou do histórico): sempre vale conferir, salvo "outro".
-      fields.category && category !== 'outro' ? t('reason.deduced') : undefined
+      fields.category && category !== 'outro' ? t('reason.deduced') : undefined,
+      { category, soft: true }
     );
   }
 

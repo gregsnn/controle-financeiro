@@ -51,6 +51,16 @@ describe('capture preferences', () => {
     );
   });
 
+  it('não aplica "cartão" lembrado quando não há um cartão para ele', () => {
+    const fields = applyCapturePreferences(
+      'café 10',
+      { amount: 10, description: 'café' },
+      captureTestContext,
+      { ...EMPTY_CAPTURE_PREFERENCES, lastGlobalPaymentMethod: 'cartao' }
+    );
+    expect(fields.paymentMethod).not.toBe('cartao');
+  });
+
   it('stores preferences only after a successful non-unknown draft', () => {
     const fakeStorage = storage();
     const draft = {

@@ -53,6 +53,9 @@ function requiredFields(intent: CaptureIntent, fields: CaptureFields) {
   if (['installment', 'cardBill'].includes(intent) && !fields.card) {
     missing.push('card');
   }
+  if (intent === 'variableExpense' && fields.paymentMethod === 'cartao' && !fields.card) {
+    missing.push('card');
+  }
   if (intent === 'markAsPaid' && !fields.card && !fields.paymentTarget) missing.push('target');
   if (intent === 'fixedExpense' && !fields.day) missing.push('day');
   if (['variableExpense', 'installment'].includes(intent) && fields.dateInvalid) {

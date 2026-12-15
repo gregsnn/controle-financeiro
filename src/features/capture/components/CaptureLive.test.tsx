@@ -89,7 +89,7 @@ describe('CaptureLive, cota dos próximos dias', () => {
     const live = liveImpact(draft({ amount: 230 }), margin, '2026-12-14')!;
     render(<CaptureLive before={live.before} after={live.after} />);
     expect(screen.getByText('Cota dos próximos dias').nextSibling).toHaveTextContent(
-      /R\$\s136,22 → R\$\s122,69/
+      /R\$\s136,22\s*R\$\s122,69/
     );
   });
 });

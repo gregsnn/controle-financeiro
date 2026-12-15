@@ -11,7 +11,10 @@ import {
   selectViewMonth,
 } from '../../../shared/state/selectors';
 import { useMonthOverridesActions } from '../../../shared/state/useMonthOverridesActions';
-import { CATEGORIES } from '../../../shared/ui/constants';
+import { CATEGORIES, VARIABLE_CATEGORIES } from '../../../shared/ui/constants';
+
+/** Gasto do dia a dia (mercado, transporte...) e as categorias das fixas. */
+const CAPTURE_CATEGORIES = { ...CATEGORIES, ...VARIABLE_CATEGORIES };
 import type { CaptureExecutorActions } from '../engine/executor';
 import type { CaptureContext } from '../engine/types';
 
@@ -38,7 +41,7 @@ export function useCaptureWiring(): {
       currentMonthKey,
       today,
       cards,
-      categories: CATEGORIES,
+      categories: CAPTURE_CATEGORIES,
       paymentMethods: [...ALLOWED_PAYMENT_METHODS],
       paymentTargets: [
         ...cards.map((card) => ({

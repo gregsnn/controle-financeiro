@@ -33,12 +33,12 @@ const nextCota = (margin: MonthMargin) =>
 
 const signed = (value: number) => (value < 0 ? `− ${formatBRL(-value)}` : formatBRL(value));
 
-/** "Se você salvar": sobra de hoje, cota diária e livre do mês já com o gasto digitado. */
+/** "Se você salvar": sobra de hoje (antes e depois), quanto da cota o gasto usa e a cota que fica. */
 export function CaptureLive({ before, after }: CaptureLiveProps) {
   const changed = before.status !== after.status;
   const chip = changed
     ? t('live.change', { from: t(`state.${before.status}`), to: t(`state.${after.status}`) })
-    : t(`state.${after.status}`);
+    : null;
   const leftToday = after.leftToday ?? 0;
   const next = nextCota(after);
   const nextBefore = nextCota(before);
@@ -48,35 +48,60 @@ export function CaptureLive({ before, after }: CaptureLiveProps) {
       : leftToday < 0
         ? t('live.passToday', { amount: formatBRL(-leftToday), days: Math.max(after.dr - 1, 0) })
         : t('live.fits');
+  // Barra da cota de hoje: o que já foi hoje e o gasto novo, cada um com a sua cor.
+  const cota = before.cota ?? 0;
+  const usedBefore = Math.max(cota - (before.leftToday ?? 0), 0);
+  const amount = Math.max((before.leftToday ?? 0) - leftToday, 0);
+  const pct = (value: number) => (cota > 0 ? Math.min(100, (value / cota) * 100) : 0);
+  const usedPct = cota > 0 ? pct(usedBefore) : 0;
+  const newPct = cota > 0 ? Math.min(100 - usedPct, pct(amount)) : 100;
+  const share = cota > 0 ? Math.round(((usedBefore + amount) / cota) * 100) : null;
 
   return (
     <section className={`live ${after.status}`} aria-labelledby="live-title">
       <div className="live-head">
         <h3 id="live-title">{t('live.title')}</h3>
-        <span className="live-chip">{chip}</span>
+        {chip ? <span className="live-chip">{chip}</span> : null}
       </div>
-      <p className="live-k">{t('live.today')}</p>
-      <p className="live-big">
-        <s>
-          <span className="sr-only">{t('live.was')}</span>
-          {signed(before.leftToday ?? 0)}
-        </s>
-        <b>{signed(leftToday)}</b>
-      </p>
-      <dl className="live-grid">
-        {next !== null && nextBefore !== null ? (
-          <div>
-            <dt>{t('live.cota')}</dt>
-            <dd>
-              {formatBRL(nextBefore)} → {formatBRL(next)}
-            </dd>
-          </div>
-        ) : null}
-        <div>
-          <dt>{t('live.free')}</dt>
-          <dd>{signed(after.S)}</dd>
+      <div className="live-row">
+        <span>{t('live.today')}</span>
+        <span className="num">
+          <s>
+            <span className="sr-only">{t('live.was')}</span>
+            {signed(before.leftToday ?? 0)}
+          </s>{' '}
+          <b>{signed(leftToday)}</b>
+        </span>
+      </div>
+      <span
+        className="live-bar"
+        role="img"
+        aria-label={share === null ? t('live.barNone') : t('live.bar', { percent: share })}
+      >
+        <span className="used" style={{ width: `${usedPct}%` }} />
+        <span className="new" style={{ width: `${newPct}%` }} />
+      </span>
+      {after.S < 0 || next === null ? (
+        <div className="live-row">
+          <span>{t('live.free')}</span>
+          <b className="num">{signed(after.S)}</b>
         </div>
-      </dl>
+      ) : (
+        <div className="live-row">
+          <span>{t('live.cota')}</span>
+          <span className="num">
+            {nextBefore !== null && Math.abs(nextBefore - next) >= 0.005 ? (
+              <>
+                <s>
+                  <span className="sr-only">{t('live.was')}</span>
+                  {formatBRL(nextBefore)}
+                </s>{' '}
+              </>
+            ) : null}
+            <b>{formatBRL(next)}</b>
+          </span>
+        </div>
+      )}
       <p className="live-say">{phrase}</p>
     </section>
   );
