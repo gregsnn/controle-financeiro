@@ -33,6 +33,8 @@ interface TodayScreenProps {
   /** Roteiro do app vazio (USO-25): abre "Adicionar conta fixa" e "Adicionar cartão". */
   onAddFixed?: () => void;
   onAddCard?: () => void;
+  /** Toque num dia do mapa do mês: abre o dia em Lançamentos (TELAS-30). */
+  onOpenDay?: (date: string) => void;
 }
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -74,6 +76,7 @@ export function TodayScreen({
   onOpenCapture,
   onAddFixed,
   onAddCard,
+  onOpenDay,
 }: TodayScreenProps) {
   const margin = useFinanceSelector(selectViewMonthMargin);
   const monthKey = useFinanceSelector(selectViewMonth);
@@ -129,6 +132,8 @@ export function TodayScreen({
         day={margin.d}
         todayRef={usesTodayReference(margin, margin.d) ? dayReference(margin, margin.d) : null}
         projection={projection}
+        monthKey={monthKey}
+        onOpenDay={onOpenDay}
       />
     ) : null;
   const guide = (

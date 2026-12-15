@@ -185,6 +185,8 @@ export default function App() {
       case 'lancamentos':
         return (
           <EntriesScreen
+            key={route.params.dia ?? ''}
+            focusDate={route.params.dia}
             onOpenCapture={() => setCaptureOpen(true)}
             onOpenCommitment={(itemId) => goTo('compromissos', { item: itemId })}
           />
@@ -215,6 +217,7 @@ export default function App() {
             onOpenCommitments={(itemId) => goTo('compromissos', itemId ? { item: itemId } : {})}
             onAddFixed={() => goTo('compromissos', { novo: 'fixa' })}
             onAddCard={() => goTo('cartoes', { criar: '1' })}
+            onOpenDay={(date) => navigate('lancamentos', { dia: date })}
           />
         );
     }

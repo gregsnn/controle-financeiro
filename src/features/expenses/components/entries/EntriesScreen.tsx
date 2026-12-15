@@ -99,9 +99,11 @@ export interface EntriesScreenProps {
   onOpenCapture?: () => void;
   /** Abre um item em Contas do mês (a parcela do mês, DADOS-36). */
   onOpenCommitment?: (itemId: string) => void;
+  /** Dia a mostrar ao abrir (`AAAA-MM-DD`, vindo do mapa do mês em Hoje, TELAS-30). */
+  focusDate?: string;
 }
 
-export function EntriesScreen({ onOpenCapture, onOpenCommitment }: EntriesScreenProps) {
+export function EntriesScreen({ onOpenCapture, onOpenCommitment, focusDate }: EntriesScreenProps) {
   const items = useFinanceSelector(selectMonthVariableExpenses);
   const monthParcels = useFinanceSelector(selectMonthInstallments);
   const cards = useFinanceSelector(selectCards);
@@ -264,6 +266,14 @@ export function EntriesScreen({ onOpenCapture, onOpenCommitment }: EntriesScreen
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [isDesktop, selected, openEdit]);
+
+  // TELAS-30: vindo do mapa do mês, rola até o dia e leva o foco ao primeiro gasto dele.
+  useEffect(() => {
+    if (!focusDate) return;
+    const section = document.querySelector<HTMLElement>(`[data-day="${CSS.escape(focusDate)}"]`);
+    section?.scrollIntoView?.({ block: 'start' });
+    section?.querySelector<HTMLElement>('.row-main')?.focus({ preventScroll: true });
+  }, [focusDate]);
 
   const deleteItem = (item: VariableExpense) => {
     // TELAS-17: depois de excluir, o foco vai para a linha seguinte (ou a anterior).
@@ -464,7 +474,12 @@ export function EntriesScreen({ onOpenCapture, onOpenCommitment }: EntriesScreen
                   amount: formatBRL(dayTotal - (plan ?? 0)),
                 });
         return (
-          <section key={date} aria-label={title} className={`list day-card ${level}`}>
+          <section
+            key={date}
+            aria-label={title}
+            className={`list day-card ${level}`}
+            data-day={date}
+          >
             {/* TELAS-22: o dia numa linha (ponto colorido, nome, total de quanto podia); a
                 barra só aparece nos dias que passaram. */}
             <div className="day-head">

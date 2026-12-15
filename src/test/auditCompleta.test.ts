@@ -1589,7 +1589,10 @@ describe('DADOS-27: dias acima no mapa não contam os "quase no limite"', () => 
     render(createElement(MonthMap, { daily, plan: 158.01, day: 30 }));
     expect(screen.getByText('1 dia acima do plano')).toBeInTheDocument();
     expect(
-      screen.getByRole('img', { name: /1 quase no limite e 1 acima do plano do dia/ })
+      screen.getByRole('slider', {
+        name: 'Mapa do mês',
+        description: /1 quase no limite e 1 acima do plano do dia/,
+      })
     ).toBeInTheDocument();
   });
 });
@@ -2742,6 +2745,41 @@ describe('Etapa 6 · Celular, teclado e leitor de tela', () => {
     fireEvent.change(name, { target: { value: 'Plano' } });
     expect(name).not.toHaveAttribute('aria-invalid');
     expect(name).not.toHaveAttribute('aria-describedby');
+  });
+
+  it('TELAS-30: o mapa do mês diz o dia e o valor de cada barra e leva ao dia em Lançamentos', () => {
+    const daily = new Array(31).fill(0);
+    daily[11] = 399.9;
+    daily[14] = 42;
+    const onOpenDay = vi.fn();
+    const { container } = render(
+      createElement(MonthMap, { daily, plan: 191.62, day: 15, monthKey: '2026-12', onOpenDay })
+    );
+    const slider = screen.getByRole('slider', { name: 'Mapa do mês' });
+    expect(slider).toHaveAttribute('aria-valuenow', '15');
+    expect(slider).toHaveAttribute(
+      'aria-valuetext',
+      expect.stringMatching(/^Terça-feira, 15: R\$\s42,00, dentro do plano$/)
+    );
+    slider.focus();
+    fireEvent.keyDown(slider, { key: 'ArrowLeft' });
+    fireEvent.keyDown(slider, { key: 'ArrowLeft' });
+    fireEvent.keyDown(slider, { key: 'ArrowLeft' });
+    expect(slider).toHaveAttribute(
+      'aria-valuetext',
+      expect.stringMatching(/^Sábado, 12: R\$\s399,90, acima do plano$/)
+    );
+    // Cada barra que passou tem a dica com o dia e o valor.
+    expect(container.querySelectorAll('.map-bar')[11]).toHaveAttribute(
+      'title',
+      expect.stringMatching(/Sábado, 12 · R\$\s399,90/)
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Ver o dia em Lançamentos' }));
+    expect(onOpenDay).toHaveBeenCalledWith('2026-12-12');
+    fireEvent.keyDown(slider, { key: 'Home' });
+    expect(slider).toHaveAttribute('aria-valuenow', '1');
+    // Dia sem gasto: não há o que abrir.
+    expect(screen.queryByRole('button', { name: 'Ver o dia em Lançamentos' })).toBeNull();
   });
 
   it('TELAS-31: marcar como pago e salvar um formulário anunciam o resultado para o leitor de tela', async () => {

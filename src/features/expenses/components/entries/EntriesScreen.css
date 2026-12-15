@@ -285,3 +285,8 @@
   color: var(--ink);
   background: var(--surface-2);
 }
+
+/* TELAS-30: vindo do mapa do mês, o dia aparece abaixo do cabeçalho fixo do celular. */
+.day-card {
+  scroll-margin-top: calc(56px + var(--s-3));
+}

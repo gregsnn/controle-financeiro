@@ -364,6 +364,7 @@
 }
 
 .map-bar {
+  position: relative;
   flex: 1;
   min-width: 0;
   border-radius: 3px 3px 1px 1px;
@@ -375,11 +376,56 @@
 }
 
 .map-bar.near {
-  background: var(--bar-warn);
+  background: var(--bar-near);
 }
 
 .map-bar.over {
   background: var(--bar-over);
+}
+
+/* TELAS-30: "acima" não depende só da cor: um triângulo em cima da barra (e na legenda). */
+.map-bar.over::before,
+.map-legend .sw.over::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 2px);
+  transform: translateX(-50%);
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-bottom: 6px solid var(--bar-over);
+}
+
+.map-bar.picked:not(.today) {
+  outline: 2px solid var(--ink-2);
+  outline-offset: 1px;
+}
+
+.map-bars {
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.map-bars:focus-visible {
+  outline: var(--focus-ring) solid var(--focus);
+  outline-offset: 4px;
+  border-radius: var(--r-sm);
+}
+
+.map-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--s-2);
+  min-height: var(--touch);
+  font-size: var(--t-13);
+  color: var(--ink);
+}
+
+.map-pick-go {
+  min-height: var(--touch);
+  font-size: var(--t-13);
 }
 
 .map-bar.future {
@@ -402,8 +448,9 @@
 .map-axis {
   display: flex;
   justify-content: space-between;
+  margin-top: calc(-1 * var(--s-2));
   font-size: var(--t-12);
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 
 .map-legend {
@@ -435,10 +482,11 @@
 }
 
 .map-legend .sw.near {
-  background: var(--bar-warn);
+  background: var(--bar-near);
 }
 
 .map-legend .sw.over {
+  position: relative;
   background: var(--bar-over);
 }
 

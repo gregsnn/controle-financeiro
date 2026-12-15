@@ -64,6 +64,8 @@
   --bar: #5b6372;
   --bar-ok: #1f9d5b;
   --bar-warn: #e0a21b;
+  /* Mapa do mês, "quase no limite": ≥ 3:1 sobre o cartão (TELAS-30). */
+  --bar-near: #b7791f;
   --bar-over: #d2362a;
   --bar-empty: #bdb6da;
   --bar-line: #12151b;
@@ -177,6 +179,7 @@
   --bar: #9ca4bc;
   --bar-ok: #1f9d5b;
   --bar-warn: #e0a21b;
+  --bar-near: #e0a21b;
   --bar-over: #f06a5c;
   --bar-empty: #4a4670;
   --bar-line: #eef0f8;

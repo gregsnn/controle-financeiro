@@ -130,6 +130,12 @@ export const todayPtBR = {
   'map.todayLegend': 'hoje: até {amount}',
   'map.labelColors':
     'Gasto por dia até hoje: {ok} dentro, {near} quase no limite e {over} acima do plano do dia de {plan}.',
+  'map.dayValue': '{day}: {amount}, {level}',
+  'map.dayN': 'Dia {day}',
+  'map.dayOk': 'dentro do plano',
+  'map.dayNear': 'quase no limite',
+  'map.dayOver': 'acima do plano',
+  'map.openDay': 'Ver o dia em Lançamentos',
   'map.labelToday': ' Hoje a régua é o que você pode gastar hoje, {amount}.',
   'bills.thisMonth': 'Faturas',
   'bills.ofMonth': 'Faturas de {month}',
