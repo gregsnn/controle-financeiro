@@ -49,7 +49,12 @@ export interface MonthMargin {
    * 30 não é "gasto até hoje" e não pode acender "Apertando" no dia 14.
    */
   Vtoday: number;
-  /** Sobra: `L − V`. */
+  /**
+   * Faturas informadas acima do lançado (`selectCardBillGaps`): gasto já feito que não
+   * está lançado no app.
+   */
+  G: number;
+  /** Sobra: `L − V − G`. */
   S: number;
   /** Dias do mês. */
   D: number;
@@ -82,6 +87,8 @@ export interface MonthMarginInput {
   monthKey: string;
   /** Data local de hoje, `YYYY-MM-DD`. */
   today: string;
+  /** Soma das faturas informadas acima do lançado, em reais. */
+  billGap?: number;
 }
 
 const cents = (value: unknown) => Math.round(Number(value || 0) * 100);
@@ -102,6 +109,7 @@ interface MarginTotals {
   V: number;
   Vtoday: number;
   Vday: number;
+  G: number;
 }
 
 function tenseOf(monthKey: string, today: string): MarginTense {
@@ -111,7 +119,12 @@ function tenseOf(monthKey: string, today: string): MarginTense {
   return 'current';
 }
 
-export function selectMonthMargin({ monthView, monthKey, today }: MonthMarginInput): MonthMargin {
+export function selectMonthMargin({
+  monthView,
+  monthKey,
+  today,
+  billGap = 0,
+}: MonthMarginInput): MonthMargin {
   const tense = tenseOf(monthKey, today);
   const D = daysInMonth(monthKey);
   const d = tense === 'current' ? Number(today.slice(8, 10)) : tense === 'past' ? D : 0;
@@ -141,7 +154,8 @@ export function selectMonthMargin({ monthView, monthKey, today }: MonthMarginInp
           (item) => item.amount
         )
       : 0;
-  return computeMargin({ tense, D, d, dr, R, Rrec, F, P, V, Vtoday, Vday });
+  const G = cents(billGap);
+  return computeMargin({ tense, D, d, dr, R, Rrec, F, P, V, Vtoday, Vday, G });
 }
 
 function computeMargin({
@@ -156,10 +170,11 @@ function computeMargin({
   V,
   Vtoday,
   Vday,
+  G,
 }: MarginTotals): MonthMargin {
   const T = MARGIN_THRESHOLDS;
   const L = R - F - P;
-  const S = L - V;
+  const S = L - V - G;
   const E =
     tense === 'current'
       ? Math.round((L * Math.max(d, T.expectedFloorDays)) / D)
@@ -186,7 +201,8 @@ function computeMargin({
     // Gastos já lançados para o mês futuro também saem do "por dia" (mesmo número da conta).
     Q = Math.max(S, 0) / D;
   } else {
-    r = E > 0 ? Vtoday / E : 0;
+    // A fatura acima do lançado já foi gasta: conta no ritmo até hoje.
+    r = E > 0 ? (Vtoday + G) / E : 0;
     Q = Math.max(S, 0) / dr;
     cota = Math.max(S + Vday, 0) / dr;
     if (S < 0 || r > T.paceWarn) status = 'over';
@@ -206,6 +222,7 @@ function computeMargin({
     L: reais(L),
     V: reais(V),
     Vtoday: reais(Vtoday),
+    G: reais(G),
     S: reais(S),
     D,
     d,
@@ -239,5 +256,6 @@ export function simulateSpend(margin: MonthMargin, amount: number): MonthMargin 
     V: cents(margin.V) + add,
     Vtoday: cents(margin.Vtoday) + (current || margin.tense === 'past' ? add : 0),
     Vday: cents(margin.Vday) + (current ? add : 0),
+    G: cents(margin.G),
   });
 }

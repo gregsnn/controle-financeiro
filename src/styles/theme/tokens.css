@@ -10,17 +10,21 @@
  */
 :root,
 [data-theme='light'] {
-  --canvas: #f1f2f4;
+  color-scheme: light;
+  --canvas: #f4f2fb;
   --surface: #ffffff;
-  --surface-2: #f4f5f7;
+  --surface-2: #eeebf7;
   --ink: #12151b;
   --ink-2: #3f4652;
   --ink-3: #4a515e;
   --line: #8a91a6;
   --line-strong: #7f879d;
-  --divider: #e1e4e8;
-  --brand: #12151b;
-  --brand-soft: #e4e6ea;
+  --line-soft: #d6d1ea;
+  --divider: #e4e1f0;
+  --brand: #5b3fd6;
+  --brand-text: #5b3fd6;
+  --brand-soft: #ece8fd;
+  --brand-soft-ink: #4b2fb8;
   --on-brand: #ffffff;
   --ok: #0d683c;
   --ok-bg: #dcf0e4;
@@ -58,9 +62,62 @@
   --hero-veil-dark: rgba(28, 21, 3, 0.1);
   /* Mapa do mês: barra por dia, acima da cota e dias que ainda não chegaram. */
   --bar: #5b6372;
+  --bar-ok: #1f9d5b;
+  --bar-warn: #e0a21b;
   --bar-over: #d2362a;
-  --bar-empty: #e3e6ea;
+  --bar-empty: #bdb6da;
   --bar-line: #12151b;
+
+  /* Categorias: tinta (ícone e texto) sobre fundo claro. ≥ 5,9:1. */
+  --cat-mercado: #0b5e33;
+  --cat-mercado-bg: #d9f2e2;
+  --cat-alimentacao: #8a3a00;
+  --cat-alimentacao-bg: #ffe4cc;
+  --cat-transporte: #1d48a8;
+  --cat-transporte-bg: #dde7ff;
+  --cat-saude: #a3173f;
+  --cat-saude-bg: #ffdde5;
+  --cat-lazer: #6a2bb0;
+  --cat-lazer-bg: #eee0ff;
+  --cat-compras: #7a4f00;
+  --cat-compras-bg: #fbe9b8;
+  --cat-casa: #0f5f66;
+  --cat-casa-bg: #d5f0f0;
+  --cat-outro: #3f4652;
+  --cat-outro-bg: #e6e9ef;
+
+  /* Meios de pagamento (o cartão usa a cor do banco). */
+  --pay-pix: #0b6158;
+  --pay-pix-bg: #d4f4ef;
+  --pay-debito: #2b3f9e;
+  --pay-debito-bg: #e1e5fb;
+  --pay-boleto: #4a3f2a;
+  --pay-boleto-bg: #ece6da;
+
+  /* Vencimentos e selos. */
+  --due-late: #b42318;
+  --due-late-bg: #fde7e4;
+  --due-soon: #7a4f00;
+  --due-soon-bg: #fbe9b8;
+  --tag-ink: #12151b;
+  --on-face: #ffffff;
+  --on-face-track: rgba(255, 255, 255, 0.3);
+  --chip-on-face: #ffffff;
+  --on-face-soft: rgba(255, 255, 255, 0.18);
+  --on-face-muted: rgba(255, 255, 255, 0.72);
+  --due-late-on-white: #b42318;
+  --due-soon-on-white: #7a4f00;
+  --ok-on-white: #0d683c;
+  --veil-on-face: rgba(255, 255, 255, 0.16);
+  --receita: #0b6b3a;
+  --receita-soft: #e7f5ec;
+  --receita-soft-ink: #0b5e33;
+  --impact-bg: #fff4d6;
+  --impact-ink: #1c1503;
+  --impact-ink-2: #6b5a2a;
+  --impact-used: #7c2d12;
+  --impact-new: #d97706;
+  --impact-track: rgba(28, 21, 3, 0.14);
 
   /* Gráfico "Por categoria" (Chart.js lê estes valores em tempo de execução). */
   --chart-1: #24316e;
@@ -79,18 +136,22 @@
 }
 
 [data-theme='dark'] {
-  --canvas: #0e111d;
-  --surface: #171b2b;
-  --surface-2: #1f2437;
+  color-scheme: dark;
+  --canvas: #0e0d1a;
+  --surface: #1a1830;
+  --surface-2: #2a2840;
   --ink: #eef0f8;
   --ink-2: #bcc2d6;
-  --ink-3: #9ca4bc;
-  --line: #5f6783;
-  --divider: #2c324a;
-  --line-strong: #6b7390;
-  --brand: #eef0f8;
-  --brand-soft: #262d4d;
-  --on-brand: #12151b;
+  --ink-3: #a9aec0;
+  --line: #6a6890;
+  --divider: #2c2a45;
+  --line-strong: #77759c;
+  --line-soft: #3a3760;
+  --brand: #6b52e6;
+  --brand-text: #b7a8ff;
+  --brand-soft: #2a2350;
+  --brand-soft-ink: #c9beff;
+  --on-brand: #ffffff;
   --ok: #7bdca5;
   --ok-bg: #11301f;
   --ok-fill: #3fae74;
@@ -110,9 +171,50 @@
   --hero-warn-bg: #e9ad3a;
   --hero-over-bg: #a3241c;
   --bar: #9ca4bc;
+  --bar-ok: #1f9d5b;
+  --bar-warn: #e0a21b;
   --bar-over: #f06a5c;
-  --bar-empty: #2c324a;
+  --bar-empty: #4a4670;
   --bar-line: #eef0f8;
+
+  --cat-mercado: #8ee0b4;
+  --cat-mercado-bg: #123a25;
+  --cat-alimentacao: #ffb77a;
+  --cat-alimentacao-bg: #3d2210;
+  --cat-transporte: #a9c3ff;
+  --cat-transporte-bg: #162a52;
+  --cat-saude: #ffa3ba;
+  --cat-saude-bg: #401624;
+  --cat-lazer: #cfa8ff;
+  --cat-lazer-bg: #2f1c4d;
+  --cat-compras: #f2c660;
+  --cat-compras-bg: #36290b;
+  --cat-casa: #7fd6d6;
+  --cat-casa-bg: #113a3d;
+  --cat-outro: #bcc2d6;
+  --cat-outro-bg: #262d40;
+
+  --pay-pix: #6fdccc;
+  --pay-pix-bg: #0f3a35;
+  --pay-debito: #b3bff8;
+  --pay-debito-bg: #1f2752;
+  --pay-boleto: #d8cbb0;
+  --pay-boleto-bg: #2e2a22;
+
+  --due-late: #ff9c8f;
+  --due-late-bg: #4a1a16;
+  --due-soon: #f2c660;
+  --due-soon-bg: #36290b;
+  --tag-ink: #12151b;
+  --receita: #0b6b3a;
+  --receita-soft: #123a25;
+  --receita-soft-ink: #8ee0b4;
+  --impact-bg: #3a2e10;
+  --impact-ink: #ffe6a8;
+  --impact-ink-2: #cdbb86;
+  --impact-used: #ffe6a8;
+  --impact-new: #f5b841;
+  --impact-track: rgba(255, 230, 168, 0.18);
 
   --chart-1: #b3bff8;
   --chart-2: #3fae74;
@@ -133,6 +235,10 @@
   --font: 'Geist', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   /* Seis tamanhos, três pesos (400, 500, 600). */
   --t-12: 12px;
+  --t-13: 13px;
+  /* Larguras no computador: o app é desenhado para 1920×1080. */
+  --app-max: 1920px;
+  --page-max: 1320px;
   --t-14: 14px;
   --t-16: 16px;
   --t-20: 20px;

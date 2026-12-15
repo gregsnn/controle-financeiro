@@ -1,5 +1,6 @@
 .cards-screen {
-  max-width: 1120px;
+  max-width: var(--page-max);
+  margin: 0 auto;
 }
 
 .cards-empty {
@@ -8,56 +9,53 @@
 
 .cards-grid {
   display: grid;
-  gap: var(--s-3);
+  gap: 10px;
   margin-top: var(--s-3);
 }
 
 @media (min-width: 1024px) {
   .cards-grid {
-    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
     align-items: start;
+    gap: var(--s-4);
   }
 }
 
 .ccard {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  padding: var(--s-4);
-}
-
-.ccard header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.ccard header h3 {
-  font-weight: 600;
-  font-size: var(--t-16);
-  flex: 1;
   min-width: 0;
 }
 
+.ccard-panel > summary {
+  list-style: none;
+}
+
+.ccard-panel > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ccard-panel[open] > .cface {
+  border-radius: 18px 18px 0 0;
+}
+
+.ccard-body {
+  background: var(--surface);
+  border: 1px solid var(--divider);
+  border-top: 0;
+  border-radius: 0 0 18px 18px;
+  padding: var(--s-3) var(--s-4) var(--s-2);
+}
+
+.ccard-body .cap,
 .ccard .cap {
   font-size: var(--t-14);
   color: var(--ink-2);
-}
-
-.ccard .proj {
-  font-size: var(--t-28);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-  margin-top: var(--s-3);
-  font-variant-numeric: tabular-nums;
 }
 
 .ccard .meter {
   height: 8px;
   border-radius: 2px;
   background: var(--track);
-  margin: 10px 0 var(--s-2);
+  margin: 4px 0 var(--s-2);
   position: relative;
   overflow: hidden;
 }
@@ -66,6 +64,23 @@
   position: absolute;
   inset: 0 auto 0 0;
   background: var(--brand);
+}
+
+.ccard-next {
+  margin-bottom: var(--s-2);
+}
+
+.ccard > .closing-prompt {
+  background: var(--surface);
+  border: 1px solid var(--divider);
+  border-radius: 14px;
+  padding: var(--s-3);
+}
+
+.ccard-items-title {
+  font-size: var(--t-14);
+  font-weight: 600;
+  padding: var(--s-3) 0 var(--s-2);
 }
 
 .ccard-month {
@@ -124,16 +139,6 @@
 .ccard-more {
   margin-top: var(--s-2);
   border-top: 1px solid var(--divider);
-}
-
-.ccard-more summary {
-  min-height: var(--touch);
-  display: flex;
-  align-items: center;
-  font-size: var(--t-14);
-  font-weight: 600;
-  color: var(--brand);
-  cursor: pointer;
 }
 
 .ccard-items {

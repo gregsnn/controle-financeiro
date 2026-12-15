@@ -39,18 +39,21 @@ describe('CaptureSheet', () => {
     expect(screen.getByLabelText('O que você gastou')).toHaveFocus();
 
     type('mercado 230 nubank 3x');
-    expect(screen.getByText('Entendi assim. Toque em um campo para corrigir.')).toBeInTheDocument();
+    expect(screen.getByText('Entendi assim (toque para mudar)')).toBeInTheDocument();
     const parsed = screen.getByRole('group', { name: 'Campos entendidos' });
-    expect(within(parsed).getByRole('button', { name: /O quê\s*Mercado/ })).toBeInTheDocument();
-    expect(within(parsed).getByRole('button', { name: /Valor\s*R\$\s230,00/ })).toBeInTheDocument();
+    expect(within(parsed).getByRole('button', { name: /O quê:\s*Mercado/ })).toBeInTheDocument();
     expect(
-      within(parsed).getByRole('button', { name: /Cartão\s*Nubank, crédito/ })
+      within(parsed).getByRole('button', { name: /Valor:\s*R\$\s230,00/ })
+    ).toBeInTheDocument();
+    expect(
+      within(parsed).getByRole('button', { name: /Cartão:\s*Nubank, crédito/ })
     ).toBeInTheDocument();
     const parcelas = within(parsed).getByRole('button', { name: /Parcelas/ });
     expect(parcelas).toHaveClass('doubt');
-    expect(parcelas).toHaveTextContent(/3x de R\$\s76,67A 1ª entra em dezembroConfira/);
+    expect(parcelas).toHaveTextContent(/3x de R\$\s76,67\s*confira/);
+    expect(screen.getByText(/Parcelas: A 1ª entra em dezembro/)).toBeInTheDocument();
     expect(
-      within(parsed).getByRole('button', { name: /Dia\s*Hoje, 14 de dezembro/ })
+      within(parsed).getByRole('button', { name: /Dia:\s*Hoje, 14 de dezembro/ })
     ).toBeInTheDocument();
   });
 
@@ -67,7 +70,7 @@ describe('CaptureSheet', () => {
     type('padaria 12');
     const parsed = screen.getByRole('group', { name: 'Campos entendidos' });
     expect(
-      within(parsed).getByRole('button', { name: /Dia\s*Hoje, 15 de dezembro/ })
+      within(parsed).getByRole('button', { name: /Dia:\s*Hoje, 15 de dezembro/ })
     ).toBeInTheDocument();
   });
 
@@ -75,7 +78,7 @@ describe('CaptureSheet', () => {
     const { store } = await renderSheet();
 
     type('mercado 230 nubank 3x');
-    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Salvar/ }));
 
     expect(
       await screen.findByText(/^Salvo: Mercado, R\$\s230,00 em 3x no Nubank$/)
@@ -100,7 +103,7 @@ describe('CaptureSheet', () => {
     });
 
     type('jantar 500 pix');
-    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Salvar/ }));
 
     expect(await screen.findByText(/^Salvo: Jantar, R\$\s500,00 no Pix$/)).toBeInTheDocument();
     const saved = store.getState().data.variableExpenses.find((item) => item.name !== 'Uber');
@@ -119,7 +122,7 @@ describe('CaptureSheet', () => {
     const { store } = await renderSheet();
 
     type('mercado');
-    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Salvar/ }));
 
     expect(screen.getByRole('alert')).toHaveTextContent(
       "Não achei o valor. Escreva algo como 'mercado 230'."
@@ -154,7 +157,7 @@ describe('CaptureSheet', () => {
     await renderSheet();
 
     type('padaria 20 pix');
-    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Salvar/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Anotar outro' }));
 
     fireEvent.click(screen.getByRole('button', { name: /Repetir o último/ }));

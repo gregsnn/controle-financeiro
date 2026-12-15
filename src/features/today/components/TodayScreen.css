@@ -86,15 +86,26 @@
   font-size: var(--t-14);
 }
 
+.hero-ahead {
+  margin-left: auto;
+}
+
 .hero.cota .amount {
-  font-size: 64px;
-  font-weight: 600;
+  font-size: 44px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   margin-top: var(--s-1);
 }
 
 .hero.cota .amount sup,
 .hero.cota .amount small {
-  font-size: var(--t-28);
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
+}
+
+.hero.cota .amount small {
+  margin-right: 0.25em;
 }
 
 .hero.cota .say {
@@ -228,25 +239,225 @@
   padding: 0 var(--s-4) var(--s-4);
 }
 
+.today-main,
+.today-side,
+.today-extra {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  min-width: 0;
+}
+
+.today-side,
+.today-extra {
+  margin-top: var(--s-3);
+}
+
+.today-side .sec,
+.today-extra .sec {
+  margin-top: 0;
+}
+
 @media (min-width: 1024px) {
   .today {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
-    gap: var(--s-5);
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: var(--s-4);
     align-items: start;
+    max-width: var(--page-max);
+    margin: 0 auto;
   }
 
-  .today-side > section:first-child .sec {
+  .today-main,
+  .today-side,
+  .today-extra {
+    gap: var(--s-4);
+  }
+
+  .today-title {
+    grid-row: 1;
+  }
+
+  .today-main {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .today-side {
+    grid-column: 2;
+    grid-row: 2 / span 2;
+    margin-top: 0;
+  }
+
+  .today-extra {
+    grid-column: 1;
+    grid-row: 3;
     margin-top: 0;
   }
 }
 
+/* ---------- Faturas deste mês ---------- */
+.bills-faces {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.bills-faces .cface {
+  width: 100%;
+  text-align: left;
+  border: 0;
+  font: inherit;
+}
+
+@media (min-width: 1024px) {
+  .bills-faces {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .bills-faces .cface {
+    height: auto;
+    min-height: 112px;
+    gap: 6px;
+    padding: 10px 12px;
+  }
+
+  .bills-faces .cface-value {
+    font-size: 19px;
+  }
+
+  .bills-faces .cface-label {
+    display: none;
+  }
+
+  .bills-faces .cface h4 {
+    font-size: var(--t-14);
+    white-space: normal;
+    line-height: 1.25;
+  }
+
+  .bills-faces .cface-mid {
+    justify-content: flex-start;
+  }
+}
+
+/* ---------- Conta do mês ---------- */
+.account {
+  background: var(--surface);
+  border-radius: 20px;
+  padding: 14px var(--s-4) 6px;
+}
+
+.account h3 {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+
+.account-stack {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  height: 12px;
+  border-radius: 6px;
+  overflow: hidden;
+  margin-bottom: var(--s-2);
+}
+
+.account-stack span {
+  display: block;
+  height: 100%;
+  flex: none;
+}
+
+.account-stack .fixed,
+.account-rows .sw.fixed {
+  background: var(--cat-casa);
+}
+
+.account-stack .inst,
+.account-rows .sw.inst {
+  background: var(--brand);
+}
+
+.account-stack .var,
+.account-rows .sw.var {
+  background: var(--cat-transporte);
+}
+
+.account-stack .gap,
+.account-rows .sw.gap {
+  background: var(--bar-over);
+}
+
+.account-stack .left {
+  background: var(--bar-ok);
+}
+
+/* O que passa das receitas: listras sobre o fim da barra. */
+.account-stack .short {
+  position: absolute;
+  inset: 0 0 0 auto;
+  background: repeating-linear-gradient(135deg, transparent 0 4px, var(--surface) 4px 7px);
+}
+
+.account-rows .sw.in {
+  background: var(--bar-ok);
+}
+
+.account-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.account-rows li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  padding: 9px 0;
+  border-top: 1px solid var(--divider);
+  font-size: 15px;
+}
+
+.account-rows .sw {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-top: 5px;
+}
+
+.account-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.account-note {
+  display: block;
+  font-size: var(--t-12);
+  color: var(--ink-3);
+}
+
+.account-rows li.in .num {
+  color: var(--ok);
+}
+
+.account-rows li.over .num,
+.account-rows li.sum.over .num {
+  color: var(--due-late);
+}
+
+.account-rows li.sum {
+  font-weight: 700;
+}
+
 /* ---------- Mapa do mês ---------- */
 .map {
-  margin-top: var(--s-4);
-  padding: var(--s-4);
+  padding: 14px var(--s-4) 12px;
   background: var(--surface);
-  border-radius: var(--r-lg);
+  border-radius: 20px;
   display: flex;
   flex-direction: column;
   gap: var(--s-3);
@@ -257,17 +468,18 @@
   align-items: baseline;
   justify-content: space-between;
   gap: var(--s-2);
-  flex-wrap: wrap;
 }
 
 .map-head h3 {
-  font-size: var(--t-16);
+  font-size: 15px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .map-count {
-  font-size: var(--t-14);
+  font-size: var(--t-13);
   color: var(--ink-2);
+  text-align: right;
 }
 
 .map-count.over {
@@ -277,7 +489,7 @@
 
 .map-bars {
   position: relative;
-  height: 104px;
+  height: 88px;
   display: flex;
   align-items: flex-end;
   gap: 3px;
@@ -286,8 +498,16 @@
 .map-bar {
   flex: 1;
   min-width: 0;
-  border-radius: 3px;
+  border-radius: 3px 3px 1px 1px;
   background: var(--bar);
+}
+
+.map-bar.ok {
+  background: var(--bar-ok);
+}
+
+.map-bar.near {
+  background: var(--bar-warn);
 }
 
 .map-bar.over {
@@ -308,7 +528,6 @@
   left: 0;
   right: 0;
   border-top: 2px dashed var(--bar-line);
-  opacity: 0.6;
   pointer-events: none;
 }
 
@@ -343,6 +562,14 @@
   background: var(--bar);
 }
 
+.map-legend .sw.ok {
+  background: var(--bar-ok);
+}
+
+.map-legend .sw.near {
+  background: var(--bar-warn);
+}
+
 .map-legend .sw.over {
   background: var(--bar-over);
 }
@@ -355,9 +582,29 @@
   background: none;
 }
 
+.map-count.over {
+  color: var(--due-late);
+}
+
+.today-title {
+  display: none;
+}
+
 @media (min-width: 1024px) {
-  .map-bars {
-    height: 150px;
-    gap: 4px;
+  .today-title {
+    display: block;
+    grid-column: 1 / -1;
+    font-size: var(--t-28);
+    font-weight: 700;
+    letter-spacing: -0.02em;
   }
+}
+
+.cface h4 {
+  font-size: var(--t-16);
+  font-weight: 700;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

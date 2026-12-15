@@ -43,6 +43,11 @@ describe('CaptureReviewModal', () => {
     fireEvent.change(screen.getByLabelText(/^Descrição/), {
       target: { value: 'Mercado' },
     });
+    // "Cartão" sem dizer qual: pede o cartão antes de salvar.
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(executorActions.addVariableExpense).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent('cartão');
+    fireEvent.change(screen.getByLabelText(/^Cartão/), { target: { value: 'nubank' } });
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
 
     await waitFor(() => expect(executorActions.addVariableExpense).toHaveBeenCalledTimes(1));
@@ -51,6 +56,7 @@ describe('CaptureReviewModal', () => {
         name: 'Mercado',
         amount: 200,
         monthKey: '2026-05',
+        card: 'nubank',
       })
     );
     expect(onSaved).toHaveBeenCalledTimes(1);
@@ -143,7 +149,7 @@ describe('CaptureReviewModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
 
     const alert = screen.getByRole('alert');
-    expect(alert).toHaveTextContent('Falta preencher: valor, descrição.');
+    expect(alert).toHaveTextContent('Falta preencher: valor, descrição, cartão.');
     expect(screen.getAllByText(/Falta preencher/)).toHaveLength(1);
     const description = screen.getByLabelText(/^Descrição/);
     const amount = screen.getByLabelText(/^Valor/);

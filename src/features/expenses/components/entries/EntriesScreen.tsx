@@ -2,13 +2,9 @@ import { useMemo, useState } from 'react';
 import type { VariableExpense } from '../../../../shared/domain/types';
 import { toLocalDate } from '../../../../shared/lib/dates';
 import { formatBRL } from '../../../../shared/lib/format/currency';
-import {
-  formatDayMonth,
-  formatMonthName,
-  formatWeekdayDate,
-} from '../../../../shared/lib/format/intl';
-import { initials, paymentLabel } from '../../../../shared/lib/format/labels';
+import { formatMonthName, formatWeekdayShort } from '../../../../shared/lib/format/intl';
 import { normalizeCardName } from '../../../../shared/lib/i18n';
+import { getExpenseCard } from '../../../../shared/selectors/summarySelectors';
 import { useFinanceActions, useFinanceSelector } from '../../../../shared/state/hooks';
 import {
   selectCards,
@@ -25,6 +21,8 @@ import {
   isPositiveMoney,
 } from '../../../../shared/ui/crud/formValidation';
 import { useEntityCrud } from '../../../../shared/ui/crud/useEntityCrud';
+import { CategoryTile } from '../../../../shared/ui/category/CategoryTile';
+import { PayTag } from '../../../../shared/ui/category/Tags';
 import { useIsDesktop } from '../../../../shared/ui/hooks/useMediaQuery';
 import { ExpandableRow } from '../../../../shared/ui/list/ExpandableRow';
 import { showToast } from '../../../../shared/ui/Toast';
@@ -40,6 +38,7 @@ import {
   type VariableExpenseFormState,
   type VariableExpensePayload,
 } from '../variable/variableExpenseForm';
+import { CategorySummary, categoryTotals } from './CategorySummary';
 import { EntryDetail } from './EntryDetail';
 import './EntriesScreen.css';
 
@@ -52,10 +51,21 @@ function dayTitle(date: string, today: string): string {
   const yesterday = toLocalDate(
     new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1, Number(today.slice(8)) - 1)
   );
-  if (date === today) return t('entries.today', { date: formatDayMonth(date) });
-  if (date === yesterday) return t('entries.yesterday', { date: formatDayMonth(date) });
-  return formatWeekdayDate(date);
+  const weekday = formatWeekdayShort(date);
+  const day = Number(date.slice(8, 10));
+  if (date === today) return t('entries.today', { weekday, day });
+  if (date === yesterday) return t('entries.yesterday', { weekday, day });
+  return t('entries.dayTitle', {
+    weekday: weekday.charAt(0).toUpperCase() + weekday.slice(1),
+    day,
+  });
 }
+
+type Filter = 'tudo' | 'acima' | 'cartoes' | 'pix';
+const FILTERS: Filter[] = ['tudo', 'acima', 'cartoes', 'pix'];
+/** Mesmos níveis do Mapa do mês: no plano, até 1,5× ("perto") e acima. */
+const NEAR_RATIO = 1.5;
+type DayLevel = 'ok' | 'near' | 'over' | 'none';
 
 /** Lançamentos: gastos variáveis do mês agrupados por dia, com ações de 44 px. */
 export function EntriesScreen() {
@@ -68,6 +78,7 @@ export function EntriesScreen() {
   const isDesktop = useIsDesktop();
   const [openId, setOpenId] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<Filter>('tudo');
 
   const cardNames = useMemo(
     () => Object.fromEntries(cards.map((card) => [card.id, normalizeCardName(card.name)])),
@@ -104,17 +115,46 @@ export function EntriesScreen() {
       ),
     [items]
   );
-  const groups = useMemo(() => {
+  const isToday = (date: string) => date === today && margin.cota !== null;
+  const days = useMemo(() => {
     const byDay = new Map<string, VariableExpense[]>();
     sorted.forEach((item) => byDay.set(item.date, [...(byDay.get(item.date) ?? []), item]));
-    return [...byDay.entries()];
-  }, [sorted]);
+    return [...byDay.entries()].map(([date, dayItems]) => {
+      const dayTotal = dayItems.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+      // Hoje, a cota de verdade (o que sobra dividido pelos dias que faltam); nos outros
+      // dias, o plano por dia do mês, o mesmo do Mapa do mês.
+      const plan = date === today && margin.cota !== null ? margin.cota : margin.perDayPlan;
+      const level: DayLevel =
+        plan === null
+          ? 'none'
+          : dayTotal <= plan && plan > 0
+            ? 'ok'
+            : plan > 0 && dayTotal <= plan * NEAR_RATIO
+              ? 'near'
+              : 'over';
+      return { date, dayItems, dayTotal, plan, level };
+    });
+  }, [sorted, today, margin.cota, margin.perDayPlan]);
+  const groups = days
+    .filter((day) => filter !== 'acima' || day.level === 'over' || day.level === 'near')
+    .map((day) => ({
+      ...day,
+      shown: day.dayItems.filter((item) =>
+        filter === 'cartoes'
+          ? Boolean(getExpenseCard(item))
+          : filter === 'pix'
+            ? item.paymentMethod === 'pix'
+            : true
+      ),
+    }))
+    .filter((day) => day.shown.length > 0);
+  const categories = useMemo(() => categoryTotals(sorted), [sorted]);
   const total = sorted.reduce((sum, item) => sum + Number(item.amount || 0), 0);
   const biggestId = sorted.reduce<VariableExpense | null>(
     (best, item) => (!best || item.amount > best.amount ? item : best),
     null
   )?.id;
-  const selected = sorted.find((item) => item.id === openId) ?? (isDesktop ? sorted[0] : null);
+  const selected = isDesktop ? (sorted.find((item) => item.id === openId) ?? null) : null;
 
   const deleteItem = (item: VariableExpense) => {
     remove('variableExpenses', item.id);
@@ -151,9 +191,18 @@ export function EntriesScreen() {
     );
 
   const month = formatMonthName(monthKey);
+  const filters = (
+    <div className="pills entry-filters" role="group" aria-label={t('entries.filterLabel')}>
+      {FILTERS.map((id) => (
+        <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}>
+          {t(`entries.filter.${id}`)}
+        </button>
+      ))}
+    </div>
+  );
   const list = (
     <div className="entries-list">
-      <div className="pagehead">
+      <div className="pagehead entries-head">
         <div>
           <h2>{t('entries.title')}</h2>
           <p className="num">
@@ -162,62 +211,78 @@ export function EntriesScreen() {
               : t('entries.summary', { count: sorted.length, amount: formatBRL(total) })}
           </p>
         </div>
-        <button type="button" className="btn btn-ghost" onClick={crud.openCreate}>
+        <button type="button" className="btn btn-soft" onClick={crud.openCreate}>
           {t('entries.new')}
         </button>
       </div>
-      {groups.length === 0 ? (
+      {sorted.length > 0 ? filters : null}
+      {!isDesktop && categories.length > 0 ? <CategorySummary totals={categories} /> : null}
+      {sorted.length === 0 ? (
         <div className="list entries-empty">
           <p className="empty">
             {t(isDesktop ? 'entries.emptyDesktop' : 'entries.empty', { month })}
           </p>
         </div>
+      ) : groups.length === 0 ? (
+        <div className="list entries-empty">
+          <p className="empty">{t('entries.filterEmpty')}</p>
+        </div>
       ) : null}
-      {groups.map(([date, dayItems]) => {
-        const dayTotal = dayItems.reduce((sum, item) => sum + Number(item.amount || 0), 0);
-        const plan = margin.perDayPlan;
-        const above = plan !== null && dayTotal > plan;
+      {groups.map(({ date, shown, dayTotal, plan, level }) => {
+        const title = dayTitle(date, today);
+        const noRoom = isToday(date) && plan === 0;
+        const ratio = plan ? Math.min(100, (dayTotal / plan) * 100) : 100;
         return (
-          <section key={date} aria-label={dayTitle(date, today)}>
-            <div className={`sec day${above ? ' above' : ''}`}>
-              <h3>{dayTitle(date, today)}</h3>
-              <span className="tot">
-                {formatBRL(dayTotal)}
-                {plan !== null ? (
-                  <span className="of">{t('entries.ofPlan', { plan: formatBRL(plan) })}</span>
-                ) : null}
-              </span>
+          <section key={date} aria-label={title} className={`list day-card ${level}`}>
+            <div className="day-head">
+              <div className="day-line">
+                <h3>{title}</h3>
+                <span className="tot num">
+                  <b>{formatBRL(dayTotal)}</b>
+                  {plan ? (
+                    <span className="of">{t('entries.ofPlan', { plan: formatBRL(plan) })}</span>
+                  ) : null}
+                </span>
+              </div>
               {plan !== null ? (
-                <span className="day-bar" aria-hidden="true">
-                  <span style={{ width: `${Math.min(100, (dayTotal / plan) * 100)}%` }} />
-                </span>
-              ) : null}
-              {above && plan !== null ? (
-                <span className="day-warn">
-                  {t('entries.abovePlan', { amount: formatBRL(dayTotal - plan) })}
-                </span>
+                <>
+                  <span className="day-bar" aria-hidden="true">
+                    <span style={{ width: `${noRoom ? 100 : ratio}%` }} />
+                  </span>
+                  <span className="day-warn">
+                    {noRoom
+                      ? t('entries.noRoomToday')
+                      : level === 'ok'
+                        ? t('entries.onPlan')
+                        : level === 'near'
+                          ? t('entries.nearPlan', { amount: formatBRL(dayTotal - plan) })
+                          : t('entries.abovePlan', { amount: formatBRL(dayTotal - plan) })}
+                  </span>
+                </>
               ) : null}
             </div>
-            <div className="list">
-              {dayItems.map((item) => (
-                <ExpandableRow
-                  key={item.id}
-                  tile={initials(item.name).charAt(0)}
-                  title={item.name}
-                  subtitle={paymentLabel(item, cardNames)}
-                  value={formatBRL(item.amount)}
-                  expanded={!isDesktop && openId === item.id}
-                  selected={isDesktop && selected?.id === item.id}
-                  showMore={!isDesktop}
-                  onToggle={() => {
-                    setConfirmId(null);
-                    setOpenId((current) => (current === item.id && !isDesktop ? null : item.id));
-                  }}
-                >
-                  {isDesktop ? null : actionsFor(item)}
-                </ExpandableRow>
-              ))}
-            </div>
+            {shown.map((item) => (
+              <ExpandableRow
+                key={item.id}
+                tile={<CategoryTile category={item.category} />}
+                title={item.name}
+                subtitle={
+                  <span className="tags">
+                    <PayTag item={item} cards={cards} />
+                  </span>
+                }
+                value={formatBRL(item.amount)}
+                expanded={!isDesktop && openId === item.id}
+                selected={isDesktop && selected?.id === item.id}
+                showMore={false}
+                onToggle={() => {
+                  setConfirmId(null);
+                  setOpenId((current) => (current === item.id ? null : item.id));
+                }}
+              >
+                {isDesktop ? null : actionsFor(item)}
+              </ExpandableRow>
+            ))}
           </section>
         );
       })}
@@ -228,14 +293,20 @@ export function EntriesScreen() {
     <div className={isDesktop ? 'split' : undefined}>
       {list}
       {isDesktop ? (
-        <EntryDetail
-          item={selected ?? null}
-          cards={cards}
-          cardNames={cardNames}
-          free={margin.L}
-          isBiggest={selected?.id === biggestId && sorted.length > 1}
-          actions={selected ? actionsFor(selected) : null}
-        />
+        <div className="entries-side">
+          {categories.length > 0 ? <CategorySummary totals={categories} panel /> : null}
+          {selected ? (
+            <EntryDetail
+              item={selected}
+              cards={cards}
+              cardNames={cardNames}
+              free={margin.L}
+              isBiggest={selected.id === biggestId && sorted.length > 1}
+              actions={actionsFor(selected)}
+              onClose={() => setOpenId(null)}
+            />
+          ) : null}
+        </div>
       ) : null}
 
       <EntityFormModal

@@ -1,9 +1,15 @@
-import { formatBRL } from '../../../shared/lib/format/currency';
 import { formatDayMonth } from '../../../shared/lib/format/intl';
-import { initials } from '../../../shared/lib/format/labels';
 import { normalizeCardName } from '../../../shared/lib/i18n';
+import { isCardBillPaid } from '../../../shared/selectors/cardCycle';
 import { useFinanceSelector } from '../../../shared/state/hooks';
-import { selectCardProjections, selectToday } from '../../../shared/state/selectors';
+import {
+  selectCardProjections,
+  selectMonthOverrides,
+  selectToday,
+  selectViewMonth,
+} from '../../../shared/state/selectors';
+import { CardFaceContent, faceStyle, hasAccent } from '../../../shared/ui/cardFace/CardFaceView';
+import { faceModel } from '../../../shared/ui/cardFace/faceModel';
 import { t } from '../i18n';
 
 const dayDiff = (from: string, to: string) => {
@@ -26,42 +32,57 @@ export function closingText(closingDate: string | null, today: string): string {
   return t('bills.closesIn', { days });
 }
 
-/** Rótulo da linha: ciclo já fechado mostra o total, não "lançado até agora". */
-function billStatus(closingDate: string | null, today: string): string {
-  const status = closingText(closingDate, today);
-  return closingDate !== null && closingDate < today
-    ? t('bills.closedTotal', { status })
-    : t('bills.launched', { status });
-}
+/** Quantas faces a tela Hoje mostra: as mais urgentes; o resto fica em Cartões. */
+const PREVIEW_COUNT = 2;
 
-/** Faturas projetadas na tela Hoje: só o já lançado no ciclo, rotulado. */
+/** Faturas deste mês na tela Hoje: as faces dos cartões mais urgentes, na cor do banco. */
 export function BillsPreview({ onOpenCards }: { onOpenCards: () => void }) {
   const projections = useFinanceSelector(selectCardProjections);
   const today = useFinanceSelector(selectToday);
+  const viewMonth = useFinanceSelector(selectViewMonth);
+  const overrides = useFinanceSelector(selectMonthOverrides);
+
+  const faces = projections
+    .map((projection, index) => ({
+      projection,
+      index,
+      model: faceModel({
+        cycle: projection.cycle,
+        bill: projection.bill,
+        closed: projection.closed,
+        paid: isCardBillPaid(overrides, projection.card.id, projection.cycle),
+        closedPaid: projection.closed
+          ? isCardBillPaid(overrides, projection.card.id, projection.closed.cycle)
+          : false,
+        today,
+        viewMonth,
+      }),
+    }))
+    .sort((a, b) => a.model.sortDate.localeCompare(b.model.sortDate) || a.index - b.index)
+    .slice(0, PREVIEW_COUNT);
 
   return (
-    <section aria-labelledby="bills-title">
+    <section className="bills" aria-labelledby="bills-title">
       <div className="sec">
-        <h3 id="bills-title">{t('bills.title')}</h3>
+        <h3 id="bills-title">{t('bills.thisMonth')}</h3>
         <button type="button" className="more" onClick={onOpenCards}>
           {t('bills.more')}
         </button>
       </div>
-      <div className="list">
-        {projections.length === 0 ? <p className="empty">{t('bills.empty')}</p> : null}
-        {projections.map(({ card, cycle, bill }) => {
+      {faces.length === 0 ? <p className="empty">{t('bills.empty')}</p> : null}
+      <div className="bills-faces">
+        {faces.map(({ projection: { card }, model }) => {
           const name = normalizeCardName(card.name);
           return (
-            <div className="row" key={card.id}>
-              <span className="tile" aria-hidden="true">
-                {initials(name)}
-              </span>
-              <span className="tx">
-                <b>{name}</b>
-                <span>{billStatus(cycle.closingDate, today)}</span>
-              </span>
-              <span className="val">{formatBRL(bill.launched)}</span>
-            </div>
+            <button
+              type="button"
+              key={card.id}
+              className={`cface${hasAccent(card.color, card.name) ? ' has-accent' : ''}`}
+              style={faceStyle(card.color, card.name)}
+              onClick={onOpenCards}
+            >
+              <CardFaceContent name={name} model={model} level={4} />
+            </button>
           );
         })}
       </div>

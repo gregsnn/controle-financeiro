@@ -15,6 +15,7 @@ const base: MonthMargin = {
   L: 5494.2,
   V: 2184.2,
   Vtoday: 2184.2,
+  G: 0,
   S: 3310,
   D: 31,
   d: 14,
@@ -100,9 +101,33 @@ describe('PaceHero', () => {
     expect(container.querySelector('.say')).toHaveTextContent(
       'Você gastou R$ 5.806,70 de R$ 5.494,20 livres.'
     );
-    expect(screen.getByText('Faltam 4 dias para o mês virar.')).toBeInTheDocument();
-    expect(container.querySelector('.hero-foot')).toHaveTextContent(/só o essencial/);
+    expect(screen.getByText('4 dias pela frente')).toBeInTheDocument();
+    expect(container.querySelector('.amount')).toHaveTextContent('R$ 312,50');
+    expect(container.querySelector('.hero-foot')).toHaveTextContent(
+      'Para fechar no zero, corte R$ 78,13 por dia do que vier até 31/12.'
+    );
     expect(container.querySelector('.hero.over')).not.toBeNull();
+  });
+
+  it('estourou pela fatura informada: explica a diferença do cartão', () => {
+    const { container } = renderHero(
+      { status: 'over', S: -2601.79, G: 3510.05, d: 14, dr: 18, cota: 0, leftToday: 0 },
+      {
+        gaps: [
+          {
+            cardId: 'card_san',
+            name: 'Santander',
+            informed: 4512.4,
+            launched: 1002.35,
+            gap: 3510.05,
+          },
+        ],
+      }
+    );
+    expect(container.querySelector('.say')).toHaveTextContent(
+      'A fatura do Santander veio R$ 3.510,05 acima do que está lançado aqui.'
+    );
+    expect(screen.getByText('17 dias pela frente')).toBeInTheDocument();
   });
 
   it('sem receita: neutro, sem régua, com a ação de adicionar receita', () => {

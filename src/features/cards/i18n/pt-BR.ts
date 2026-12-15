@@ -1,7 +1,8 @@
 export const cardsPtBR = {
   'screen.title': 'Cartões',
-  'screen.subtitle': 'Quanto cada fatura já tem lançado até o fechamento',
-  'screen.add': 'Novo cartão',
+  'screen.subtitle': 'Faturas de {month}: {total}, da mais urgente para a menos.',
+  'screen.subtitleEmpty': 'Quanto cada fatura já tem lançado até o fechamento',
+  'screen.add': 'Cartão',
   'screen.empty': 'Nenhum cartão ainda. Cadastre um para acompanhar as faturas.',
   'screen.emptyAction': 'Adicionar cartão',
   'bill.launchedCap': 'Lançado até agora',
@@ -26,8 +27,8 @@ export const cardsPtBR = {
   'bill.dueUnknown': 'não informado',
   'bill.paid': 'Fatura paga',
   'bill.markPaid': 'Marcar fatura como paga',
-  'bill.items': 'Ver {count} lançamentos',
-  'bill.itemsOne': 'Ver 1 lançamento',
+  'bill.items': '{count} lançamentos neste ciclo',
+  'bill.itemsOne': '1 lançamento neste ciclo',
   'bill.itemInstallment': 'parcela',
   'bill.itemFixed': 'fixa',
   'bill.manualField': 'Valor da fatura no banco (opcional)',
@@ -57,4 +58,6 @@ export const cardsPtBR = {
   'form.hint': 'Informe o fechamento para ver a fatura do ciclo certo.',
   'form.detectedColor': 'Cor detectada automaticamente para',
   'form.colorTitle': 'Cor do cartão',
+  'face.details': 'Detalhes da fatura',
+  'panel.next': 'Próxima fatura: {amount} lançados, {closes}.',
 } as const;

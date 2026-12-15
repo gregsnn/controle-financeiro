@@ -16,6 +16,8 @@ interface EntityFormModalProps {
   /** Pendência do último envio recusado, anunciada junto dos botões. */
   error?: string | null;
   children: ReactNode;
+  tone?: 'receita';
+  icon?: ReactNode;
 }
 
 /** Modal de formulário com título e botão conforme o modo (novo/editar). */
@@ -27,6 +29,8 @@ export function EntityFormModal({
   onSubmit,
   error = null,
   children,
+  tone,
+  icon,
 }: EntityFormModalProps) {
   return (
     <RuleModal
@@ -36,6 +40,8 @@ export function EntityFormModal({
       onClose={onClose}
       onSubmit={onSubmit}
       error={error}
+      tone={tone}
+      icon={icon}
     >
       {children}
     </RuleModal>

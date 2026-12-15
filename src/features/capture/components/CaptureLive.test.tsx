@@ -17,6 +17,7 @@ const margin: MonthMargin = {
   L: 4500,
   V: 2184.2,
   Vtoday: 2184.2,
+  G: 0,
   S: 2315.8,
   D: 31,
   d: 14,
@@ -88,7 +89,7 @@ describe('CaptureLive, cota dos próximos dias', () => {
     const live = liveImpact(draft({ amount: 230 }), margin, '2026-12-14')!;
     render(<CaptureLive before={live.before} after={live.after} />);
     expect(screen.getByText('Cota dos próximos dias').nextSibling).toHaveTextContent(
-      /R\$\s136,22 → R\$\s122,69/
+      /R\$\s136,22\s*R\$\s122,69/
     );
   });
 });

@@ -9,6 +9,10 @@ interface ModalShellProps {
   /** Mensagem de status anunciada (região `role=status` persistente dentro do diálogo). */
   status?: string;
   children: ReactNode;
+  /** Cor do cabeçalho (ex.: verde em "Nova receita"); sem ela, o cabeçalho neutro. */
+  tone?: 'receita';
+  /** Desenho ao lado do título, decorativo. */
+  icon?: ReactNode;
 }
 
 /** Janela em que um toque logo depois de mexer no diálogo não conta como "fora dele". */
@@ -42,6 +46,8 @@ export function ModalShell({
   onClose,
   status = '',
   children,
+  tone,
+  icon,
 }: ModalShellProps) {
   const titleId = useId();
   const boxRef = useRef<HTMLDivElement>(null);
@@ -117,7 +123,7 @@ export function ModalShell({
         aria-hidden="true"
       ></div>
       <div
-        className="modal-box"
+        className={tone ? `modal-box tone-${tone}` : 'modal-box'}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -126,6 +132,11 @@ export function ModalShell({
         onClick={markModalActivity}
       >
         <h2 className={hideTitle ? 'sr-only' : 'modal-title'} id={titleId}>
+          {icon ? (
+            <span className="modal-icon" aria-hidden="true">
+              {icon}
+            </span>
+          ) : null}
           {title}
         </h2>
         <div className="sr-only" role="status" aria-live="polite">

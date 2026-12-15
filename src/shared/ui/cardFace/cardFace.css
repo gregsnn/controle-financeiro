@@ -1,0 +1,113 @@
+/* Face do cartão: a cor do banco, tamanho fixo e texto sempre branco. */
+.cface {
+  position: relative;
+  overflow: hidden;
+  height: 124px;
+  box-sizing: border-box;
+  border-radius: 18px;
+  background: var(--face);
+  color: var(--on-face);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  cursor: pointer;
+}
+
+.cface.has-accent {
+  padding-left: 20px;
+}
+
+.cface.has-accent::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 6px;
+  background: var(--face-accent);
+}
+
+.cface-top,
+.cface-mid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.cface-mid {
+  align-items: baseline;
+}
+
+.cface h3,
+.cface h4 {
+  margin: 0;
+}
+
+.cface h3 {
+  font-size: var(--t-16);
+  font-weight: 700;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cface-status {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: var(--r-full);
+  background: var(--chip-on-face);
+  color: var(--tag-ink);
+  font-size: var(--t-12);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cface-status.late {
+  color: var(--due-late-on-white);
+}
+
+.cface-status.soon {
+  color: var(--due-soon-on-white);
+}
+
+.cface-status.paid {
+  color: var(--ok-on-white);
+}
+
+.cface-label {
+  font-size: var(--t-13);
+}
+
+.cface-value {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.cface-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--t-12);
+}
+
+.cface-meter {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--on-face-track);
+  overflow: hidden;
+}
+
+.cface-meter i {
+  display: block;
+  height: 100%;
+  background: var(--on-face);
+}
+
+.cface-dates {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

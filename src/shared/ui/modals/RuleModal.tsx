@@ -10,6 +10,8 @@ interface RuleModalProps {
   /** Pendência do último envio recusado. */
   error?: string | null;
   children: ReactNode;
+  tone?: 'receita';
+  icon?: ReactNode;
 }
 
 export function RuleModal({
@@ -20,9 +22,11 @@ export function RuleModal({
   submitLabel,
   error = null,
   children,
+  tone,
+  icon,
 }: RuleModalProps) {
   return (
-    <ModalShell open={open} title={title} onClose={onClose}>
+    <ModalShell open={open} title={title} onClose={onClose} tone={tone} icon={icon}>
       <form className="modal-form" onSubmit={onSubmit} noValidate>
         {children}
         <p className="form-error" role="alert">

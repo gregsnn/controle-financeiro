@@ -19,6 +19,8 @@ interface EntryDetailProps {
   isBiggest: boolean;
   /** Ações (Editar/Excluir ou a confirmação de exclusão). */
   actions: ReactNode;
+  /** Fecha o detalhe e volta a mostrar só as categorias. */
+  onClose?: () => void;
 }
 
 /** Painel de detalhe do desktop (lista + detalhe lado a lado). */
@@ -29,6 +31,7 @@ export function EntryDetail({
   free,
   isBiggest,
   actions,
+  onClose,
 }: EntryDetailProps) {
   if (!item) {
     return (
@@ -43,7 +46,14 @@ export function EntryDetail({
 
   return (
     <aside className="detail" aria-labelledby="entry-detail-title">
-      <p className="detail-date">{formatWeekdayDate(item.date)}</p>
+      <div className="detail-top">
+        <p className="detail-date">{formatWeekdayDate(item.date)}</p>
+        {onClose ? (
+          <button type="button" className="btn btn-ghost detail-close" onClick={onClose}>
+            {t('detail.close')}
+          </button>
+        ) : null}
+      </div>
       <h3 id="entry-detail-title">{item.name}</h3>
       <p className="amt">{formatBRL(item.amount)}</p>
       <dl>

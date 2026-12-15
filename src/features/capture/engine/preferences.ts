@@ -149,11 +149,16 @@ export function applyCapturePreferences(
   if (preferredCategory && context.categories[preferredCategory]) {
     nextFields.category = preferredCategory;
   }
-  if (preferredPayment && paymentMethods.has(preferredPayment)) {
-    nextFields.paymentMethod = preferredPayment;
-  }
   if (preferredCard && cardIds.has(preferredCard)) {
     nextFields.card = preferredCard;
+  }
+  // "Cartão" sem um cartão conhecido viraria um gasto no crédito de cartão nenhum.
+  if (
+    preferredPayment &&
+    paymentMethods.has(preferredPayment) &&
+    (preferredPayment !== 'cartao' || nextFields.card)
+  ) {
+    nextFields.paymentMethod = preferredPayment;
   }
   if (typeof preferences.lastRecurringByText[key] === 'boolean') {
     nextFields.recurring = preferences.lastRecurringByText[key];

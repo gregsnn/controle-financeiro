@@ -33,14 +33,36 @@ describe('EntriesScreen', () => {
     await renderWithStore(<EntriesScreen />, { now: TODAY, data });
 
     expect(screen.getByText('4 gastos variáveis no mês, R$ 544,70')).toBeInTheDocument();
-    const todayGroup = screen.getByRole('region', { name: 'Hoje, 14 de dezembro' });
+    const todayGroup = screen.getByRole('region', { name: 'Hoje, segunda 14' });
     expect(within(todayGroup).getByText('R$ 46,40')).toBeInTheDocument();
-    expect(within(todayGroup).getByText('Nubank, crédito')).toBeInTheDocument();
+    expect(within(todayGroup).getByText('Nubank')).toBeInTheDocument();
     expect(within(todayGroup).getByText('Pix')).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Ontem, 13 de dezembro' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Ontem, domingo 13' })).toBeInTheDocument();
     // Meio desconhecido é preservado, não vira "Boleto".
     expect(screen.getByText('VR')).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Sábado, 12 de dezembro' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Sábado, 12' })).toBeInTheDocument();
+  });
+
+  it('filtra por Pix e por Cartões', async () => {
+    await renderWithStore(<EntriesScreen />, { now: TODAY, data });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pix' }));
+    expect(screen.getByRole('button', { name: 'Pix' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Padaria')).toBeInTheDocument();
+    expect(screen.queryByText('Uber')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cartões' }));
+    expect(screen.getByText('Uber')).toBeInTheDocument();
+    expect(screen.queryByText('Padaria')).not.toBeInTheDocument();
+  });
+
+  it('Por categoria mostra a barra e abre a lista com os valores', async () => {
+    await renderWithStore(<EntriesScreen />, { now: TODAY, data });
+
+    const toggle = screen.getByRole('button', { name: /Por categoria/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('img', { name: /Gastos do mês por categoria/ })).toBeInTheDocument();
   });
 
   it('excluir pede confirmação na linha e oferece Desfazer', async () => {

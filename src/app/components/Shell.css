@@ -10,7 +10,7 @@
   z-index: 300;
   padding: var(--s-3) var(--s-4);
   background: var(--surface);
-  color: var(--brand);
+  color: var(--brand-text);
   font-weight: 600;
   border-radius: var(--r-md);
 }
@@ -108,7 +108,7 @@
 }
 
 .capture .ph .ex {
-  opacity: 0.78;
+  opacity: 0.9;
 }
 
 .capture .ph b {
@@ -171,7 +171,7 @@
 }
 
 .tab[aria-current='page'] {
-  color: var(--brand);
+  color: var(--brand-text);
   font-weight: 600;
 }
 
@@ -288,7 +288,7 @@
   height: 32px;
   border-radius: 50%;
   border: 3px solid var(--track);
-  border-top-color: var(--brand);
+  border-top-color: var(--brand-text);
   animation: app-spin 0.8s linear infinite;
 }
 
@@ -303,6 +303,16 @@
   display: grid;
   grid-template-columns: 252px minmax(0, 1fr);
   --dock-h: 0px;
+  /* Em monitores mais largos que 1920 (ultrawide), o app inteiro fica centralizado
+     do tamanho de 1920, com o menu colado no conteúdo. */
+  max-width: var(--app-max);
+  margin: 0 auto;
+}
+
+@media (min-width: 1921px) {
+  .shell.is-desktop {
+    box-shadow: -1px 0 0 var(--divider);
+  }
 }
 
 .side {
@@ -353,7 +363,7 @@
 
 .side-links .nav[aria-current='page'] {
   background: var(--brand-soft);
-  color: var(--brand);
+  color: var(--brand-soft-ink);
   font-weight: 600;
 }
 
@@ -392,28 +402,43 @@
   margin-top: var(--s-1);
 }
 
-.deskbar {
+.side-top {
   display: flex;
   align-items: center;
-  gap: var(--s-4);
-  padding: var(--s-4) var(--s-5);
+  justify-content: space-between;
+  gap: var(--s-1);
+  padding-bottom: var(--s-3);
 }
 
-.deskbar .capture {
-  margin: 0;
-  width: 520px;
-  max-width: 50%;
-  flex: none;
+.side-top .wordmark {
+  padding: 0 var(--s-1);
+  min-width: 0;
 }
 
-.deskbar-space {
-  flex: 1;
+.side-actions {
+  display: flex;
+  align-items: center;
+}
+
+.side .capture {
+  margin: 0 0 var(--s-3);
+  height: 46px;
+  border-radius: 12px;
+}
+
+.side .capture .ph .ex {
+  display: none;
+}
+
+/* No menu lateral a câmera fica dentro do sheet (botão da câmera ao lado do campo). */
+.side .capture .cam {
+  display: none;
 }
 
 .is-desktop .content {
   max-width: none;
   margin: 0;
-  padding: 0 var(--s-5) var(--s-6);
+  padding: var(--s-5) var(--s-5) var(--s-6);
 }
 
 /* O menu lateral é sticky (100vh); o fundo do shell continua a coluna ao rolar. */

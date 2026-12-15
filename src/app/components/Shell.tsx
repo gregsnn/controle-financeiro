@@ -55,7 +55,7 @@ export function SaveErrorBanner() {
 
 /**
  * Celular: mês no topo, conteúdo rolando e, embaixo, "Anotar gasto" + quatro destinos.
- * Desktop (≥ 1024 px): menu lateral com mês e ritmo; captura no topo (Ctrl K).
+ * Desktop (≥ 1024 px): menu lateral com captura (Ctrl K), mês, destinos e ritmo.
  */
 export function Shell({ route, onNavigate, captureBar, menu, children }: ShellProps) {
   const isDesktop = useIsDesktop();
@@ -75,20 +75,18 @@ export function Shell({ route, onNavigate, captureBar, menu, children }: ShellPr
     return (
       <div className="shell is-desktop">
         {skip}
-        <SideNav current={route} onNavigate={onNavigate} />
-        <div className="shell-main">
-          <header className="deskbar">
-            {captureBar('desk')}
-            <span className="deskbar-space"></span>
-            <button type="button" className="btn btn-ghost" onClick={menu.onExport}>
-              <Icon name="share" />
-              {t('menu.export')}
-            </button>
-            <OverflowMenu {...menu} />
-            <ThemeButton />
-          </header>
-          {main}
-        </div>
+        <SideNav
+          current={route}
+          onNavigate={onNavigate}
+          capture={captureBar('desk')}
+          actions={
+            <>
+              <OverflowMenu {...menu} />
+              <ThemeButton />
+            </>
+          }
+        />
+        <div className="shell-main">{main}</div>
       </div>
     );
   }

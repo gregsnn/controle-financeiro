@@ -42,7 +42,10 @@ export interface ProjectedCardBill {
   /** Soma do lançado no ciclo. */
   launched: number;
   items: CardBillItemLine[];
-  /** Valor manual da fatura (override do mês do fechamento), se houver. Nunca entra na margem. */
+  /**
+   * Valor manual da fatura (override do mês do fechamento), se houver. Só a parte acima
+   * do lançado entra na margem (`selectCardBillGaps`).
+   */
   manual: number | null;
 }
 
@@ -252,4 +255,45 @@ export function projectCardBill(
     items,
     manual: manualOverride?.amount ?? null,
   };
+}
+
+export interface CardBillGap {
+  cardId: string;
+  name: string;
+  /** Valor informado da fatura que fecha no mês. */
+  informed: number;
+  /** O que está lançado no app para o mesmo ciclo. */
+  launched: number;
+  /** `informed − launched`: gasto real que não foi lançado aqui. */
+  gap: number;
+}
+
+/**
+ * Faturas informadas maiores que o lançado, no ciclo que fecha em `monthKey`. A diferença
+ * é gasto que já aconteceu e não está lançado no app: entra na margem do mês do
+ * fechamento como gasto já feito. O lançado é subtraído inteiro, então nada é contado
+ * duas vezes (variáveis, fixas e parcelas do cartão já estão na conta).
+ */
+export function selectCardBillGaps(
+  cards: CardBillItem[],
+  data: CardBillData,
+  monthKey: string
+): CardBillGap[] {
+  const gaps: CardBillGap[] = [];
+  cards.forEach((card) => {
+    const cycle = selectCycleForMonth(card, monthKey);
+    if (cycleBillMonth(cycle) !== monthKey) return;
+    const bill = projectCardBill(card, cycle, data);
+    if (bill.manual === null) return;
+    const gapCents = Math.round(bill.manual * 100) - Math.round(bill.launched * 100);
+    if (gapCents <= 0) return;
+    gaps.push({
+      cardId: card.id,
+      name: card.name,
+      informed: bill.manual,
+      launched: bill.launched,
+      gap: gapCents / 100,
+    });
+  });
+  return gaps;
 }

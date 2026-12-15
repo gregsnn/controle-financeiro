@@ -62,7 +62,8 @@ describe('App ligado ao store', () => {
     expect(await screen.findByRole('heading', { name: 'dezembro de 2026' })).toBeInTheDocument();
     expect(screen.getByText(/Ainda pode gastar hoje|Hoje passou da cota/)).toBeInTheDocument();
     expect(container.querySelector('canvas')).toBeNull();
-    expect(screen.getByText('Fecha em 6 dias, lançado até agora')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Faturas deste mês' })).toBeInTheDocument();
+    expect(screen.getAllByText('Fecha em 6 dias').length).toBeGreaterThan(0);
   });
 
   it('navega pelos quatro destinos com aria-current e só a tela atual montada', async () => {
@@ -116,7 +117,7 @@ describe('App ligado ao store', () => {
     expect(input).toHaveFocus();
     fireEvent.change(input, { target: { value: 'padaria 20 pix' } });
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Salvar/ }));
     });
     expect(screen.getByText(/^Salvo: Padaria, R\$\s20,00 no Pix$/)).toBeInTheDocument();
     fireEvent.keyDown(window, { key: 'Escape' });

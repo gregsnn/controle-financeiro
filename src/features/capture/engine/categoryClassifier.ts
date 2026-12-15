@@ -1,7 +1,8 @@
 import { normalizeCaptureText } from './tokenizer';
 
 const CATEGORY_KEYWORDS: Record<string, string[]> = {
-  casa: ['mercado', 'padaria', 'casa', 'supermercado'],
+  mercado: ['mercado', 'supermercado', 'feira', 'hortifruti', 'acougue'],
+  casa: ['mercado', 'casa', 'supermercado'],
   telefone: ['telefone', 'internet', 'fibra', 'celular'],
   aluguel: ['aluguel', 'condominio'],
   streaming: ['netflix', 'spotify', 'streaming', 'prime', 'disney'],
@@ -33,6 +34,7 @@ const CATEGORY_KEYWORDS: Record<string, string[]> = {
     'carro',
   ],
   alimentacao: [
+    'padaria',
     'ifood',
     'almoco',
     'jantar',

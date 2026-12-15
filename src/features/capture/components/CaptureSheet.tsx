@@ -214,6 +214,7 @@ export function CaptureSheet({ open, onClose, photoRequest = 0 }: CaptureSheetPr
             reading={reading}
             draft={draft}
             rows={rows}
+            cards={captureContext.cards}
             canSave={canSave}
             repeatText={repeatText}
             live={live ? <CaptureLive before={live.before} after={live.after} /> : null}

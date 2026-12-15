@@ -11,12 +11,21 @@ describe('MonthMap', () => {
     const { container } = render(<MonthMap daily={daily} plan={145.16} day={14} />);
     expect(screen.getByText('7 dias acima da cota')).toBeInTheDocument();
     expect(
-      screen.getByRole('img', { name: /^Gasto por dia: 7 dias acima da cota de R\$\s145,16\.$/ })
+      screen.getByRole('img', {
+        name: /^Gasto por dia até hoje: 7 no plano, 6 perto e 1 acima do plano de R\$\s145,16\.$/,
+      })
     ).toBeInTheDocument();
     expect(container.querySelectorAll('.map-bar')).toHaveLength(31);
-    expect(container.querySelectorAll('.map-bar.over')).toHaveLength(7);
+    expect(container.querySelectorAll('.map-bar.ok')).toHaveLength(7);
+    expect(container.querySelectorAll('.map-bar.near')).toHaveLength(6);
+    expect(container.querySelectorAll('.map-bar.over')).toHaveLength(1);
     expect(container.querySelectorAll('.map-bar.future')).toHaveLength(17);
     expect(container.querySelector('.map-bar.today')).not.toBeNull();
+  });
+
+  it('no mês corrente mostra onde o mês fecha nesse ritmo', () => {
+    render(<MonthMap daily={daily} plan={145.16} day={14} projection={-4494.65} />);
+    expect(screen.getByText(/nesse ritmo fecha em −R\$\s4\.494,65/)).toBeInTheDocument();
   });
 
   it('sem nenhum dia acima: texto neutro', () => {

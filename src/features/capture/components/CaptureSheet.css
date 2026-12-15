@@ -20,7 +20,7 @@
   font: inherit;
   font-size: var(--t-20);
   font-weight: 500;
-  caret-color: var(--brand);
+  caret-color: var(--brand-text);
 }
 
 .capture-input input::placeholder {
@@ -38,7 +38,7 @@
 }
 
 .capture-input .capture-cam {
-  color: var(--brand);
+  color: var(--brand-text);
 }
 
 .capture-hint {
@@ -71,73 +71,130 @@
 }
 
 .parsed {
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  overflow: hidden;
-}
-
-.parsed button {
   display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pchip {
+  display: inline-flex;
   align-items: center;
-  gap: var(--s-2);
-  width: 100%;
-  min-height: 48px;
-  padding: 6px 12px 6px 14px;
-  border-top: 1px solid var(--divider);
-  text-align: left;
-  font-size: var(--t-16);
+  gap: 6px;
+  min-height: var(--touch);
+  padding: 0 12px;
+  border-radius: var(--r-full);
+  background: var(--surface-2);
   color: var(--ink);
-}
-
-.parsed button:first-child {
-  border-top: 0;
-}
-
-.parsed .k {
-  flex: none;
-  width: 92px;
   font-size: var(--t-14);
-  color: var(--ink-2);
+  font-weight: 600;
 }
 
-.parsed .v {
-  flex: 1;
-  min-width: 0;
+.pchip.pk-description {
   font-weight: 500;
 }
 
-.parsed .v small {
-  display: block;
-  font-size: var(--t-14);
-  font-weight: 400;
-  color: var(--ink-2);
+.pchip.pk-amount {
+  font-variant-numeric: tabular-nums;
 }
 
-.parsed .doubt {
-  background: var(--warn-bg);
+.pchip.cat {
+  padding-left: 6px;
 }
 
-.parsed .doubt .k,
-.parsed .doubt .v small {
-  color: var(--warn);
-}
-
-.parsed .flag {
+.pchip-ico {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-size: var(--t-14);
-  font-weight: 600;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.pchip.pay-pix {
+  background: var(--pay-pix-bg);
+  color: var(--pay-pix);
+}
+
+.pchip.pay-debito {
+  background: var(--pay-debito-bg);
+  color: var(--pay-debito);
+}
+
+.pchip.pay-boleto {
+  background: var(--pay-boleto-bg);
+  color: var(--pay-boleto);
+}
+
+.pchip.k-mercado,
+.pchip.k-seguro {
+  background: var(--cat-mercado-bg);
+  color: var(--cat-mercado);
+}
+
+.pchip.k-alimentacao {
+  background: var(--cat-alimentacao-bg);
+  color: var(--cat-alimentacao);
+}
+
+.pchip.k-transporte,
+.pchip.k-telefone {
+  background: var(--cat-transporte-bg);
+  color: var(--cat-transporte);
+}
+
+.pchip.k-saude {
+  background: var(--cat-saude-bg);
+  color: var(--cat-saude);
+}
+
+.pchip.k-lazer,
+.pchip.k-streaming {
+  background: var(--cat-lazer-bg);
+  color: var(--cat-lazer);
+}
+
+.pchip.k-compras {
+  background: var(--cat-compras-bg);
+  color: var(--cat-compras);
+}
+
+.pchip.k-casa,
+.pchip.k-aluguel {
+  background: var(--cat-casa-bg);
+  color: var(--cat-casa);
+}
+
+.pchip.bank {
+  background: var(--face);
+  color: var(--on-face);
+}
+
+.pchip.doubt {
+  background: var(--warn-bg);
+  color: var(--warn);
+  outline: 1.5px dashed currentColor;
+  outline-offset: -1.5px;
+}
+
+.pchip-check {
+  font-weight: 500;
+  text-decoration: underline;
+}
+
+.capture-note {
+  font-size: var(--t-13);
   color: var(--warn);
 }
 
-.parsed .flag svg.i {
+.pchip svg.i {
   width: 16px;
   height: 16px;
 }
 
-.parsed .chev {
-  color: var(--ink-3);
+.pchip:focus-visible {
+  outline: var(--focus-ring) solid var(--focus);
+  outline-offset: 2px;
 }
 
 .capture-repeat {
@@ -211,23 +268,32 @@
 /* ---------- Impacto ao vivo (antes de salvar) ---------- */
 .live {
   margin-top: var(--s-4);
-  padding: var(--s-4);
-  border-radius: var(--r-lg);
+  padding: 14px;
+  border-radius: 16px;
   background: var(--ok-bg);
   color: var(--ink);
   display: flex;
   flex-direction: column;
-  gap: var(--s-2);
+  gap: 10px;
+  --live-used: var(--ink-2);
+  --live-new: var(--bar-ok);
+  --live-track: var(--bar-empty);
 }
 
 .live.warn {
-  background: var(--hero-warn-bg);
-  color: var(--hero-warn-ink);
+  background: var(--impact-bg);
+  color: var(--impact-ink);
+  --live-used: var(--impact-used);
+  --live-new: var(--impact-new);
+  --live-track: var(--impact-track);
 }
 
 .live.over {
-  background: var(--hero-over-bg);
-  color: var(--hero-over-ink);
+  background: var(--due-late-bg);
+  color: var(--due-late);
+  --live-used: var(--due-late);
+  --live-new: var(--bar-over);
+  --live-track: var(--bar-empty);
 }
 
 .live-head {
@@ -239,70 +305,53 @@
 
 .live-head h3 {
   font-size: var(--t-14);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .live-chip {
-  padding: 4px 10px;
+  padding: 3px 10px;
   border-radius: var(--r-full);
   font-size: var(--t-12);
   font-weight: 600;
-  background: var(--hero-ok-bg);
-  color: var(--hero-ok-ink);
+  background: var(--surface);
+  color: inherit;
 }
 
-.live.warn .live-chip {
-  background: var(--hero-warn-chip-bg);
-  color: var(--hero-warn-chip-ink);
-}
-
-.live.over .live-chip {
-  background: var(--hero-over-chip-bg);
-  color: var(--hero-over-chip-ink);
-}
-
-.live-k {
-  font-size: var(--t-14);
-}
-
-.live-big {
+.live-row {
   display: flex;
   align-items: baseline;
-  gap: 10px;
-  font-variant-numeric: tabular-nums;
-}
-
-.live-big s {
+  justify-content: space-between;
+  gap: var(--s-2);
   font-size: 15px;
-  opacity: 0.8;
 }
 
-.live-big b {
-  font-size: 36px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.05;
+.live-row s {
+  font-weight: 500;
 }
 
-.live-grid {
-  margin: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-  gap: var(--s-3);
-  font-size: var(--t-14);
-}
-
-.live-grid dd {
+.live-row b {
+  font-weight: 700;
   white-space: nowrap;
 }
 
-.live-grid dd {
-  margin: 0;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+.live-bar {
+  display: flex;
+  height: 10px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--live-track);
+}
+
+.live-bar .used {
+  background: var(--live-used);
+}
+
+.live-bar .new {
+  background: var(--live-new);
 }
 
 .live-say {
   font-size: var(--t-14);
+  font-weight: 600;
   line-height: 1.4;
 }
