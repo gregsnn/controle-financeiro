@@ -14,6 +14,8 @@ interface DetailPanelProps {
   tone?: 'receita';
   children?: ReactNode;
   className?: string;
+  /** Leva o foco ao título quando abre (falso quando a tela abre um item sozinha). */
+  focusOnOpen?: boolean;
 }
 
 /**
@@ -30,6 +32,7 @@ export function DetailPanel({
   tone,
   children,
   className,
+  focusOnOpen = true,
 }: DetailPanelProps) {
   const titleId = useId();
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -37,11 +40,11 @@ export function DetailPanel({
   const key = item?.key ?? null;
 
   useEffect(() => {
-    if (!desktop || key === null) return;
+    if (!desktop || key === null || !focusOnOpen) return;
     const active = document.activeElement as HTMLElement | null;
     if (active && !titleRef.current?.closest('aside')?.contains(active)) opener.current = active;
     titleRef.current?.focus({ preventScroll: true });
-  }, [desktop, key]);
+  }, [desktop, key, focusOnOpen]);
 
   const close = () => {
     onClose();

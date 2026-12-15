@@ -7,34 +7,79 @@
   margin-top: var(--s-4);
 }
 
-.cards-grid {
-  display: grid;
-  gap: 10px;
+/* TELAS-10: lista de cartões à esquerda, fatura selecionada à direita (folha no celular). */
+.cards-layout {
   margin-top: var(--s-3);
 }
 
-@media (min-width: 1024px) {
-  .cards-grid {
-    grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
-    align-items: start;
-    gap: var(--s-4);
-  }
+.cards-layout.is-desktop {
+  display: grid;
+  grid-template-columns: minmax(300px, 400px) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--s-4);
+}
+
+.cards-list {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.cards-layout.is-desktop .cards-side {
+  position: sticky;
+  top: var(--s-4);
+}
+
+.cards-side .detail {
+  position: static;
+}
+
+/* A face inteira abre a fatura: o botão cobre a face, o texto continua legível por baixo. */
+.cface-open {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.cface-open:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.ccard.is-selected .cface {
+  box-shadow:
+    0 0 0 3px var(--canvas),
+    0 0 0 5px var(--brand);
+}
+
+.ccard-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+  margin-top: 6px;
+  padding: var(--s-2) var(--s-2) var(--s-2) var(--s-3);
+  background: var(--surface);
+  border: 1px solid var(--divider);
+  border-radius: 14px;
+}
+
+.ccard-foot .ccard-pay {
+  min-height: var(--touch);
+}
+
+.ccard-detail .ccard-body {
+  padding: 0;
+  border: 0;
+  background: none;
+  margin-top: var(--s-3);
 }
 
 .ccard {
   min-width: 0;
-}
-
-.ccard-panel > summary {
-  list-style: none;
-}
-
-.ccard-panel > summary::-webkit-details-marker {
-  display: none;
-}
-
-.ccard-panel[open] > .cface {
-  border-radius: 18px 18px 0 0;
 }
 
 .ccard-body {
@@ -67,10 +112,12 @@
 }
 
 .ccard-next {
+  margin-top: var(--s-3);
   margin-bottom: var(--s-2);
 }
 
 .ccard > .closing-prompt {
+  margin-top: 6px;
   background: var(--surface);
   border: 1px solid var(--divider);
   border-radius: 14px;

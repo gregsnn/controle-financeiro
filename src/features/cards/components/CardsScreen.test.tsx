@@ -4,6 +4,12 @@ import { card, installment, TODAY, variable } from '../../../test/fixtures';
 import { renderWithStore } from '../../../test/renderWithStore';
 import { CardsScreen } from './CardsScreen';
 
+/** Abre a fatura do cartão (no celular, numa folha de baixo, TELAS-10). */
+const openBill = (name: string) => {
+  fireEvent.click(screen.getByRole('button', { name: `Ver a fatura do ${name}` }));
+  return screen.getByRole('dialog', { name: `Fatura do ${name}` });
+};
+
 describe('CardsScreen', () => {
   it('mostra só o lançado no ciclo aberto, com fechamento e vencimento', async () => {
     await renderWithStore(<CardsScreen />, {
@@ -24,10 +30,11 @@ describe('CardsScreen', () => {
     expect(within(nubank).getByText('R$ 377,90')).toBeInTheDocument();
     expect(within(nubank).getByText('Fecha em 6 dias')).toBeInTheDocument();
     expect(within(nubank).getByText('fecha dia 20 · vence dia 27')).toBeInTheDocument();
-    expect(within(nubank).getByText('dia 20, em 6 dias')).toBeInTheDocument();
-    expect(within(nubank).getByText('dia 27')).toBeInTheDocument();
-    expect(within(nubank).getByText(/entram nesta fatura/)).toBeInTheDocument();
-    expect(within(nubank).queryByText(/mesmo ritmo/)).not.toBeInTheDocument();
+    const bill = openBill('Nubank');
+    expect(within(bill).getByText('dia 20, em 6 dias')).toBeInTheDocument();
+    expect(within(bill).getByText('dia 27')).toBeInTheDocument();
+    expect(within(bill).getByText(/entram nesta fatura/)).toBeInTheDocument();
+    expect(within(bill).queryByText(/mesmo ritmo/)).not.toBeInTheDocument();
   });
 
   it('fatura informada acima do lançado: a face mostra o informado e a barra do lançado', async () => {
@@ -49,10 +56,12 @@ describe('CardsScreen', () => {
     });
     const nubank = screen.getByRole('article', { name: 'Nubank' });
     expect(within(nubank).getByText('Fatura aberta')).toBeInTheDocument();
-    expect(within(nubank).getByText(/Fatura informada: R\$\s1\.000,00/)).toBeInTheDocument();
     expect(within(nubank).getByText('R$ 1.000,00')).toBeInTheDocument();
     expect(
       within(nubank).getByRole('img', { name: /Lançado R\$\s.* de R\$\s1\.000,00 informados/ })
+    ).toBeInTheDocument();
+    expect(
+      within(openBill('Nubank')).getByText(/Fatura informada: R\$\s1\.000,00/)
     ).toBeInTheDocument();
   });
 
@@ -80,7 +89,6 @@ describe('CardsScreen', () => {
 
     const santander = screen.getByRole('article', { name: 'Santander' });
     expect(within(santander).getByText('Falta o dia de fechamento.')).toBeInTheDocument();
-    expect(within(santander).getByText('dia 10 de janeiro')).toBeInTheDocument();
     fireEvent.click(within(santander).getByRole('button', { name: 'Informar fechamento' }));
     const input = within(santander).getByLabelText('Dia de fechamento do Santander');
     fireEvent.change(input, { target: { value: '40' } });
@@ -90,6 +98,7 @@ describe('CardsScreen', () => {
     fireEvent.click(within(santander).getByRole('button', { name: 'Salvar fechamento' }));
 
     expect(store.getState().data.cards[0].closingDay).toBe(3);
+    expect(within(openBill('Santander')).getByText('dia 10 de janeiro')).toBeInTheDocument();
   });
 
   it('gravar o fechamento de um cartão não grava a cor derivada nos outros', async () => {
@@ -120,10 +129,13 @@ describe('CardsScreen', () => {
     });
 
     // Fatura ainda aberta (fecha dia 20): só marca depois de confirmar (DADOS-17).
-    fireEvent.click(screen.getByRole('button', { name: 'Paguei antes de fechar: Nubank' }));
+    const bill = openBill('Nubank');
+    fireEvent.click(within(bill).getByRole('button', { name: 'Paguei antes de fechar: Nubank' }));
     expect(store.getState().data.monthOverrides).toHaveLength(0);
     fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', {
+      within(
+        screen.getByRole('dialog', { name: 'A fatura do Nubank ainda está aberta' })
+      ).getByRole('button', {
         name: /Marcar R\$\s350,00 como pagos/,
       })
     );
@@ -151,7 +163,7 @@ describe('CardsScreen', () => {
     });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Adicionar cartão' }));
 
-    const nubank = screen.getByRole('article', { name: 'Nubank' });
+    const nubank = openBill('Nubank');
     expect(within(nubank).getByText(/Fatura informada: R\$\s1\.500,00/)).toBeInTheDocument();
     expect(within(nubank).getByLabelText('Valor da fatura no banco (opcional)')).toHaveValue(
       '1.500,00'
@@ -166,7 +178,7 @@ describe('CardsScreen', () => {
       data: { cards: [card({ closingDay: 2, dueDay: 9 })] },
     });
 
-    const nubank = screen.getByRole('article', { name: 'Nubank' });
+    const nubank = openBill('Nubank');
     const input = within(nubank).getByLabelText('Valor da fatura no banco (opcional)');
     fireEvent.change(input, { target: { value: '987,65' } });
     fireEvent.blur(input);

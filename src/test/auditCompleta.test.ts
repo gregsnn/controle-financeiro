@@ -590,8 +590,9 @@ describe('DADOS-19: fatura vencida e não paga continua visível nos meses segui
     });
     const santander = screen.getByRole('article', { name: 'Santander' });
     expect(within(santander).getAllByText('Vencida há 22 dias').length).toBeGreaterThan(0);
+    fireEvent.click(within(santander).getByRole('button', { name: 'Ver a fatura do Santander' }));
     fireEvent.click(
-      within(santander).getByRole('button', {
+      within(screen.getByRole('dialog', { name: 'Fatura do Santander' })).getByRole('button', {
         name: /Paguei a fatura de dezembro: Santander, Fatura fechada em 3 de dezembro/,
       })
     );
@@ -609,9 +610,10 @@ describe('DADOS-17: fatura aberta paga antes de fechar', () => {
         variableExpenses: [variable({ amount: 758.6, date: '2026-12-10' })],
       },
     });
+    fireEvent.click(screen.getByRole('button', { name: 'Ver a fatura do Nubank' }));
     fireEvent.click(screen.getByRole('button', { name: 'Paguei antes de fechar: Nubank' }));
     expect(store.getState().data.monthOverrides).toHaveLength(0);
-    const dialog = screen.getByRole('dialog');
+    const dialog = screen.getByRole('dialog', { name: 'A fatura do Nubank ainda está aberta' });
     expect(within(dialog).getByText(/ainda está aberta/)).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: /Marcar R\$\s758,60 como pagos/ }));
     expect(store.getState().data.monthOverrides[0]).toMatchObject({
@@ -1027,11 +1029,8 @@ describe('TELAS-12 / DADOS-42: Hoje → Cartões abre a fatura clicada; nenhum c
       now: DEC_15,
       data: { cards: [nubankCard(), santanderCard()] },
     });
-    const open = screen
-      .getAllByRole('article')
-      .filter((article) => article.querySelector('details')?.open)
-      .map((article) => article.getAttribute('aria-labelledby'));
-    expect(open).toEqual(['card-card_san']);
+    // No celular, a fatura pedida já chega aberta na folha de baixo.
+    expect(screen.getByRole('dialog', { name: 'Fatura do Santander' })).toBeInTheDocument();
   });
 });
 
@@ -2224,5 +2223,72 @@ describe('Etapa 5 · Contas do mês', () => {
         expect.objectContaining({ amount: 200, startMonth: '2026-12' }),
       ])
     );
+  });
+});
+
+describe('Etapa 5 · Cartões', () => {
+  it('TELAS-10: a fatura vencida tem "Paguei R$ X" no próprio cartão, sem abrir nada', async () => {
+    const { store } = await renderWithStore(createElement(CardsScreen), {
+      now: JAN_1,
+      data: {
+        cards: [santanderCard()],
+        variableExpenses: [
+          variable({ card: 'card_san', amount: 200, date: '2026-11-25', monthKey: '2026-11' }),
+        ],
+      },
+    });
+    const santander = screen.getByRole('article', { name: 'Santander' });
+    const pay = within(santander).getByRole('button', {
+      name: /^Paguei a fatura de dezembro do Santander, R\$\s200,00$/,
+    });
+    expect(pay).toHaveTextContent(/^Paguei R\$\s200,00$/);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(pay);
+    expect(selectCardProjections(store.getState())[0].earlier).toHaveLength(0);
+    expect(within(santander).queryByRole('button', { name: /^Paguei a fatura/ })).toBeNull();
+  });
+
+  it('TELAS-10: no computador, lista à esquerda e a mais urgente já aberta à direita', async () => {
+    await withDesktop(async () => {
+      await renderWithStore(createElement(CardsScreen), {
+        now: DEC_15,
+        data: { cards: [nubankCard(), santanderCard()] },
+      });
+      const list = screen.getByRole('list', { name: 'Seus cartões' });
+      expect(within(list).getAllByRole('article')).toHaveLength(2);
+      const first = within(list).getAllByRole('article')[0];
+      const name = first.querySelector('h3')?.textContent ?? '';
+      expect(screen.getByRole('complementary', { name: `Fatura do ${name}` })).toBeInTheDocument();
+      expect(
+        within(first).getByRole('button', { name: `Ver a fatura do ${name}` })
+      ).toHaveAttribute('aria-pressed', 'true');
+      // Abrir sozinho não rouba o foco da página.
+      expect(document.activeElement).toBe(document.body);
+    });
+  });
+
+  it('TELAS-10: duas faturas do mesmo mês não ganham dois botões iguais', async () => {
+    await renderWithStore(createElement(CardsScreen, { focusCardId: 'card_san' }), {
+      now: JAN_1,
+      data: {
+        cards: [santanderCard({ dueDay: 28, closingDay: 1 })],
+        variableExpenses: [
+          variable({ card: 'card_san', amount: 100, date: '2026-11-20', monthKey: '2026-11' }),
+          variable({
+            id: 'v2',
+            card: 'card_san',
+            amount: 50,
+            date: '2026-12-20',
+            monthKey: '2026-12',
+          }),
+        ],
+      },
+    });
+    const bill = screen.getByRole('dialog', { name: 'Fatura do Santander' });
+    const labels = within(bill)
+      .getAllByRole('button')
+      .map((button) => button.textContent ?? '')
+      .filter((text) => text.startsWith('Paguei'));
+    expect(new Set(labels).size).toBe(labels.length);
   });
 });

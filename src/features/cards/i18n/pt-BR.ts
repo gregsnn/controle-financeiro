@@ -36,6 +36,14 @@ export const cardsPtBR = {
   'bill.paid': 'Fatura paga',
   'bill.markPaid': 'Paguei a fatura de {month}',
   'bill.markPaidEarly': 'Paguei antes de fechar',
+  'bill.markPaidClosed': 'Paguei a de {month} (fechou {date})',
+  'list.label': 'Seus cartões',
+  'list.open': 'Ver a fatura do {name}',
+  'list.pay': 'Paguei {amount}',
+  'list.payHint': 'Fatura de {month} a pagar',
+  'list.payLabel': 'Paguei a fatura de {month} do {name}, {amount}',
+  'list.pick': 'Escolha um cartão para ver a fatura.',
+  'detail.title': 'Fatura do {name}',
   'bill.afterPayment':
     'Você pagou {paid}. {after} entraram depois do pagamento e ainda vão ser cobrados.',
   'bill.aboveInformed':

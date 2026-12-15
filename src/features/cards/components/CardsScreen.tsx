@@ -33,7 +33,9 @@ import {
   moneyMessage,
 } from '../../../shared/ui/crud/formValidation';
 import { useEntityCrud } from '../../../shared/ui/crud/useEntityCrud';
-import { Icon } from '../../../shared/ui/icons/Icon';
+import { DetailPanel } from '../../../shared/ui/detail/DetailPanel';
+import { useIsDesktop } from '../../../shared/ui/hooks/useMediaQuery';
+import { AddButton, PageHead } from '../../../shared/ui/layout/PageHead';
 import { ConfirmModal } from '../../../shared/ui/modals';
 import { useCardDeleteReasons } from '../hooks/useCardDeleteReasons';
 import { t } from '../i18n';
@@ -41,7 +43,7 @@ import { billLabel, faceModel } from '../../../shared/ui/cardFace/faceModel';
 import { formatBRL } from '../../../shared/lib/format/currency';
 import { formatMonthName } from '../../../shared/lib/format/intl';
 import { normalizeCardName } from '../../../shared/lib/i18n';
-import { CardBillCard } from './CardBillCard';
+import { CardBillDetail, CardListItem } from './CardBillCard';
 import { CardFormFields } from './CardFormFields';
 import {
   applyCardEdit,
@@ -92,6 +94,12 @@ export function CardsScreen({
   const { setCardBillForMonth, setCardBillPaidForCycle } = useMonthOverridesActions();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmPay, setConfirmPay] = useState<PendingPayment | null>(null);
+  const isDesktop = useIsDesktop();
+  /**
+   * Cartão aberto (TELAS-10/12): o que veio de Hoje; sem ele, no computador, o mais urgente.
+   * `null`: fechado de propósito.
+   */
+  const [picked, setPicked] = useState<string | null | undefined>(focusCardId);
   const deleteReasons = useCardDeleteReasons({
     cardBills: cards,
     fixedExpenses,
@@ -247,55 +255,81 @@ export function CardsScreen({
   const isCurrent = monthKey === today.slice(0, 7);
   const pay = confirmPay?.entry;
 
+  const fallback = isDesktop ? (ordered[0]?.projection.card.id ?? null) : null;
+  const exists = (id: string) => ordered.some(({ projection }) => projection.card.id === id);
+  const selectedId =
+    picked === undefined ? fallback : picked ? (exists(picked) ? picked : fallback) : null;
+  const selected = ordered.find(({ projection }) => projection.card.id === selectedId)?.projection;
+  const selectedName = selected ? normalizeCardName(selected.card.name) : '';
+
   return (
     <div className="cards-screen">
-      <div className="pagehead">
-        <div>
-          <h2>{t('screen.title')}</h2>
-          <p>
-            {ordered.length > 0
-              ? t(isCurrent ? 'screen.subtitle' : 'screen.subtitleOther', {
-                  month: formatMonthName(monthKey),
-                  total: formatBRL(total),
-                  count: ordered.length,
-                })
-              : t('screen.subtitleEmpty')}
-          </p>
-        </div>
-        <button type="button" className="btn btn-soft" onClick={openCreate}>
-          <Icon name="plus" />
-          {t('screen.add')}
-        </button>
-      </div>
+      <PageHead
+        title={t('screen.title')}
+        subtitle={
+          ordered.length > 0
+            ? t(isCurrent ? 'screen.subtitle' : 'screen.subtitleOther', {
+                month: formatMonthName(monthKey),
+                total: formatBRL(total),
+                count: ordered.length,
+              })
+            : t('screen.subtitleEmpty')
+        }
+        action={<AddButton label={t('screen.add')} onClick={openCreate} />}
+      />
 
       {projections.length === 0 ? (
         <div className="list cards-empty">
           <p className="empty">{t('screen.empty')}</p>
-          <button type="button" className="list-add" onClick={openCreate}>
-            <Icon name="plus" />
-            {t('screen.emptyAction')}
-          </button>
         </div>
       ) : (
-        <div className="cards-grid">
-          {ordered.map(({ projection }) => (
-            <CardBillCard
-              // Um ciclo novo remonta o card: o campo do valor não carrega o de outro mês.
-              key={`${projection.card.id}-${cycleBillMonth(projection.cycle)}`}
-              projection={projection}
-              today={today}
-              viewMonth={monthKey}
-              defaultOpen={projection.card.id === focusCardId}
-              deleteReason={deleteReasons[projection.card.id]}
-              onTogglePaid={(entry, paid) => togglePaid(projection.card, entry, paid)}
-              onSaveClosingDay={(day) => saveClosingDay(projection.card.id, day)}
-              onSetManual={(amount) =>
-                setCardBillForMonth(projection.card.id, cycleBillMonth(projection.cycle), amount)
+        <div className={`cards-layout${isDesktop ? ' is-desktop' : ''}`}>
+          <div className="cards-list" role="list" aria-label={t('list.label')}>
+            {ordered.map(({ projection }) => (
+              <div role="listitem" key={projection.card.id}>
+                <CardListItem
+                  projection={projection}
+                  today={today}
+                  viewMonth={monthKey}
+                  desktop={isDesktop}
+                  selected={projection.card.id === selectedId}
+                  onSelect={() => setPicked(projection.card.id)}
+                  onPay={(entry) => togglePaid(projection.card, entry, true)}
+                  onSaveClosingDay={(day) => saveClosingDay(projection.card.id, day)}
+                />
+              </div>
+            ))}
+          </div>
+          <div className="cards-side">
+            <DetailPanel
+              desktop={isDesktop}
+              item={
+                selected
+                  ? { key: selected.card.id, title: t('detail.title', { name: selectedName }) }
+                  : null
               }
-              onEdit={() => openEdit(projection.card)}
-              onDelete={() => crud.openDelete(projection.card)}
-            />
-          ))}
+              onClose={() => setPicked(null)}
+              focusOnOpen={picked !== undefined}
+              placeholder={<p className="detail-placeholder">{t('list.pick')}</p>}
+            >
+              {selected ? (
+                <CardBillDetail
+                  // Um ciclo novo remonta o detalhe: o campo do valor não carrega o de outro mês.
+                  key={`${selected.card.id}-${cycleBillMonth(selected.cycle)}`}
+                  projection={selected}
+                  today={today}
+                  viewMonth={monthKey}
+                  deleteReason={deleteReasons[selected.card.id]}
+                  onTogglePaid={(entry, paid) => togglePaid(selected.card, entry, paid)}
+                  onSetManual={(amount) =>
+                    setCardBillForMonth(selected.card.id, cycleBillMonth(selected.cycle), amount)
+                  }
+                  onEdit={() => openEdit(selected.card)}
+                  onDelete={() => crud.openDelete(selected.card)}
+                />
+              ) : null}
+            </DetailPanel>
+          </div>
         </div>
       )}
 
