@@ -5,7 +5,7 @@ export const boardPtBR = {
   'board.onCardHint': 'Só leitura: entram na fatura e são pagas com ela.',
   'board.onCardCount': '{count} na fatura',
   'board.seeBill': 'ver fatura',
-  'board.seeBillOf': 'Ver a fatura do {name}',
+  'board.seeBillOf': 'Ver fatura do {name}',
   'board.inBill': 'Na fatura do {name}',
   'board.done': 'Pagas e recebidas',
   'board.doneShow': 'mostrar {count}',

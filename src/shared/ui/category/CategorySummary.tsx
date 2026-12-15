@@ -67,10 +67,10 @@ export function CategorySummary({
   const row = (entry: CategoryTotal) => (
     <>
       <CategoryTile category={entry.key} size={32} />
-      <span>{entry.label}</span>
+      <span>{entry.label}</span>{' '}
       <span className="cat-share num">
         {t('categories.share', { percent: Math.round((entry.total / sum) * 100) })}
-      </span>
+      </span>{' '}
       <b className="num">{formatBRL(entry.total)}</b>
     </>
   );
@@ -107,13 +107,10 @@ export function CategorySummary({
                     type="button"
                     className={`cat-pick${selected === entry.key ? ' on' : ''}`}
                     aria-pressed={selected === entry.key}
-                    aria-label={t('categories.pick', {
-                      name: entry.label,
-                      amount: formatBRL(entry.total),
-                    })}
                     onClick={() => onSelect(selected === entry.key ? null : entry.key)}
                   >
-                    {row(entry)}
+                    {/* WCAG 2.5.3: o nome é o próprio texto visível, com "Ver só" antes. */}
+                    <span className="sr-only">{t('categories.pickPrefix')}</span> {row(entry)}
                   </button>
                 ) : (
                   row(entry)

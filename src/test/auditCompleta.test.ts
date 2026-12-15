@@ -2152,7 +2152,7 @@ describe('Etapa 5 · Contas do mês', () => {
     expect(within(onCard).getByText('Netflix')).toBeInTheDocument();
     expect(within(onCard).getByText('Notebook')).toBeInTheDocument();
     expect(within(onCard).queryByRole('button', { name: /Marcar como pag/ })).toBeNull();
-    fireEvent.click(within(onCard).getByRole('button', { name: 'Ver a fatura do Nubank' }));
+    fireEvent.click(within(onCard).getByRole('button', { name: 'Ver fatura do Nubank' }));
     expect(window.location.hash).toContain('#/cartoes');
     expect(window.location.hash).toContain('cartao=card_nu');
   });
@@ -2249,7 +2249,7 @@ describe('Etapa 5 · Cartões', () => {
     });
     const santander = screen.getByRole('article', { name: 'Santander' });
     const pay = within(santander).getByRole('button', {
-      name: /^Paguei a fatura de dezembro do Santander, R\$\s200,00$/,
+      name: /^Paguei R\$\s200,00: fatura de dezembro do Santander$/,
     });
     expect(pay).toHaveTextContent(/^Paguei R\$\s200,00$/);
     expect(screen.queryByRole('dialog')).toBeNull();

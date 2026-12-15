@@ -41,7 +41,7 @@ export const cardsPtBR = {
   'list.open': 'Ver a fatura do {name}',
   'list.pay': 'Paguei {amount}',
   'list.payHint': 'Fatura de {month} a pagar',
-  'list.payLabel': 'Paguei a fatura de {month} do {name}, {amount}',
+  'list.payLabel': 'Paguei {amount}: fatura de {month} do {name}',
   'list.pick': 'Escolha um cartão para ver a fatura.',
   'detail.title': 'Fatura do {name}',
   'bill.afterPayment':
