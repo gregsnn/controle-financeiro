@@ -38,6 +38,11 @@
   align-items: baseline;
 }
 
+.cface h3,
+.cface h4 {
+  margin: 0;
+}
+
 .cface h3 {
   font-size: var(--t-16);
   font-weight: 700;

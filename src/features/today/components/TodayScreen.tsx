@@ -39,7 +39,9 @@ export function TodayScreen({ onAddRevenue, onOpenCards, onOpenCommitments }: To
   return (
     <div className="today">
       <h2 className="today-title">
-        {t('screen.titleDate', { date: formatWeekdayDate(today).toLowerCase() })}
+        {t('screen.titleDate', {
+          date: formatWeekdayDate(today).toLowerCase().replace('-feira', ''),
+        })}
       </h2>
       <div className="today-main">
         <PaceHero

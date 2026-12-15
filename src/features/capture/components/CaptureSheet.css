@@ -326,7 +326,7 @@
 }
 
 .live-row s {
-  opacity: 0.75;
+  font-weight: 500;
 }
 
 .live-row b {

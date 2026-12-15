@@ -689,7 +689,7 @@ svg.i {
   height: 8px;
   border-radius: 4px;
   overflow: hidden;
-  background: var(--bar-empty);
+  background: transparent;
 }
 
 .csum-bar span,
@@ -712,6 +712,10 @@ svg.i {
 .cgroup-head .dot.card,
 .cgroup-head .dot.brand {
   background: var(--brand);
+}
+
+.csum-bar .later {
+  background: var(--ink-2);
 }
 
 .csum-bar .receita,

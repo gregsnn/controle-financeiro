@@ -310,6 +310,12 @@
     display: none;
   }
 
+  .bills-faces .cface h4 {
+    font-size: var(--t-14);
+    white-space: normal;
+    line-height: 1.25;
+  }
+
   .bills-faces .cface-mid {
     justify-content: flex-start;
   }
