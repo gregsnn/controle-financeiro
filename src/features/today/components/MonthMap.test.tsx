@@ -13,7 +13,8 @@ describe('MonthMap', () => {
     expect(
       screen.getByRole('slider', {
         name: 'Mapa do mês',
-        description: /^Gasto por dia até hoje: 4 dentro, 3 quase no limite e 7 acima do plano do dia de R\$\s145,16\.$/,
+        description:
+          /^Gasto por dia até hoje: 4 dentro, 3 quase no limite e 7 acima do plano do dia de R\$\s145,16\.$/,
       })
     ).toBeInTheDocument();
     expect(container.querySelectorAll('.map-bar')).toHaveLength(31);
