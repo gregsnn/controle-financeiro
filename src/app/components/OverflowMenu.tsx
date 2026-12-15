@@ -8,10 +8,18 @@ interface OverflowMenuProps {
   onDownload: () => void;
   onImportFile: (file: File) => void;
   onReset: () => void;
+  /** Situação do backup (USO-22): linha do "Baixar backup" e lembrete quando atrasado. */
+  backup?: { hint: string; due: boolean };
 }
 
 /** Menu secundário: backup (link, arquivo), importar e apagar tudo. */
-export function OverflowMenu({ onExport, onDownload, onImportFile, onReset }: OverflowMenuProps) {
+export function OverflowMenu({
+  onExport,
+  onDownload,
+  onImportFile,
+  onReset,
+  backup,
+}: OverflowMenuProps) {
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -112,13 +120,14 @@ export function OverflowMenu({ onExport, onDownload, onImportFile, onReset }: Ov
     label: string,
     onClick: () => void,
     danger = false,
-    hint?: string
+    hint?: string,
+    warn = false
   ) => (
     <button
       type="button"
       role="menuitem"
       tabIndex={-1}
-      className={`menu-item${danger ? ' danger' : ''}`}
+      className={`menu-item${danger ? ' danger' : ''}${warn ? ' warn' : ''}`}
       onClick={() => {
         setOpen(false);
         onClick();
@@ -141,8 +150,8 @@ export function OverflowMenu({ onExport, onDownload, onImportFile, onReset }: Ov
       <button
         ref={buttonRef}
         type="button"
-        className="iconbtn"
-        aria-label={t('menu.open')}
+        className={`iconbtn${backup?.due ? ' has-dot' : ''}`}
+        aria-label={t(backup?.due ? 'menu.openDue' : 'menu.open')}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -170,7 +179,18 @@ export function OverflowMenu({ onExport, onDownload, onImportFile, onReset }: Ov
               style={position}
             >
               {item('share', t('menu.export'), onExport, false, t('menu.exportHint'))}
-              {item('download', t('menu.download'), onDownload)}
+              {item(
+                'download',
+                t('menu.download'),
+                onDownload,
+                false,
+                backup
+                  ? backup.due
+                    ? `${backup.hint}. ${t('backup.due')}`
+                    : backup.hint
+                  : undefined,
+                backup?.due
+              )}
               {item(
                 'file',
                 t('menu.import'),

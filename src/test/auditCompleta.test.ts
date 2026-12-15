@@ -61,7 +61,11 @@ import {
 import { selectFirstUse, selectMonthView, selectViewMonthMargin } from '../shared/state/selectors';
 import { ALLOWED_PAYMENT_METHODS, PAYMENT_METHOD_LABELS } from '../shared/domain/constants';
 import { validateBackup, NOT_A_BACKUP } from '../shared/persistence/backup/backupValidation';
-import { buildExportData } from '../shared/persistence/backup/exportData';
+import {
+  buildExportData,
+  buildFinanceDataFromBackup,
+} from '../shared/persistence/backup/exportData';
+import { backupStatus } from '../app/lib/backupReminder';
 import { emptyFinanceData } from '../shared/persistence/schema';
 import { CATEGORIES, VARIABLE_CATEGORIES } from '../shared/ui/constants';
 import { card, fixed, installment, revenue, TODAY, variable } from './fixtures';
@@ -2424,5 +2428,61 @@ describe('Etapa 7 · Conforto do dia a dia', () => {
     expect(writeText).toHaveBeenCalled();
     expect(await screen.findByText(/não envie para ninguém/)).toBeInTheDocument();
     window.history.replaceState(null, '', '/');
+  });
+
+  it('USO-22: baixar o backup confirma com aviso e guarda o dia; o menu lembra depois de 30 dias', async () => {
+    const createObjectURL = vi.fn(() => 'blob:x');
+    Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    window.location.hash = '#/hoje';
+    const old = new Date(2026, 9, 1, 12);
+    const { store } = await renderWithStore(createElement(App), {
+      now: DEC_15,
+      data: etapa4Data({ meta: { schemaVersion: 6, createdAt: old, lastResetAt: null } }),
+    });
+    const menuButton = screen.getAllByRole('button', { name: /^Mais opções/ })[0];
+    expect(menuButton).toHaveAccessibleName(/faz tempo que você não baixa um backup/);
+    fireEvent.click(menuButton);
+    const download = screen.getByRole('menuitem', { name: /Baixar backup/ });
+    expect(download).toHaveTextContent('Você ainda não baixou um backup');
+    await act(async () => {
+      fireEvent.click(download);
+    });
+    expect(click).toHaveBeenCalled();
+    expect(
+      await screen.findByText(/Backup baixado: controle-financeiro-backup-2026-12-15\.json/)
+    ).toBeInTheDocument();
+    expect(store.getState().data.settings.lastBackupAt).toBe('2026-12-15');
+    expect(screen.getAllByRole('button', { name: /^Mais opções/ })[0]).toHaveAccessibleName(
+      'Mais opções'
+    );
+    click.mockRestore();
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('USO-22: o dia do último backup vai no backup e volta dele; backups antigos abrem iguais', () => {
+    const data = { ...emptyFinanceData(), variableExpenses: [variable()] };
+    const withDay = buildExportData({
+      ...data,
+      settings: { theme: 'light', lastBackupAt: '2026-11-02' },
+    });
+    expect(buildFinanceDataFromBackup(withDay).settings).toEqual({
+      theme: 'light',
+      lastBackupAt: '2026-11-02',
+    });
+    const oldBackup = buildExportData(data);
+    expect(buildFinanceDataFromBackup(oldBackup).settings).toEqual({ theme: 'light' });
+    expect(validateBackup(oldBackup).ok).toBe(true);
+    const status = backupStatus(
+      { ...data, settings: { theme: 'light', lastBackupAt: '2026-11-02' } },
+      '2026-12-15'
+    );
+    expect(status).toEqual({ hint: 'Último backup há 43 dias', due: true });
+    expect(
+      backupStatus(
+        { ...data, settings: { theme: 'light', lastBackupAt: '2026-12-05' } },
+        '2026-12-15'
+      ).due
+    ).toBe(false);
   });
 });

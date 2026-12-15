@@ -1,7 +1,7 @@
 import { createFinanceId } from '../lib/ids';
 import { toMonthKey } from '../lib/dates';
 import { DEFAULT_CARD_ID } from './constants';
-import type { FixedExpense, Installment, Revenue, VariableExpense } from './types';
+import type { FixedExpense, Installment, Revenue, Settings, VariableExpense } from './types';
 
 type RawRecord = Record<string, unknown>;
 
@@ -130,4 +130,13 @@ export function normalizeVariableExpense(item: RawRecord): VariableExpense {
     notes: stringOr(item.notes, ''),
     ...syncFields(item),
   };
+}
+
+const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Lê as preferências guardadas (repositório ou backup), aceitando formatos antigos. */
+export function readSettingsExtras(raw: unknown): Pick<Settings, 'lastBackupAt'> {
+  const value =
+    raw && typeof raw === 'object' ? (raw as Record<string, unknown>).lastBackupAt : undefined;
+  return typeof value === 'string' && DAY_KEY.test(value) ? { lastBackupAt: value } : {};
 }

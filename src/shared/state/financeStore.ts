@@ -46,6 +46,8 @@ export interface FinanceActions {
    */
   refreshToday(): string;
   setTheme(theme: Theme): void;
+  /** Guarda o dia do último backup baixado (USO-22). */
+  markBackup(day: string): void;
   setCardBills(cards: CardBillItem[]): void;
   add<K extends CrudEntity>(entity: K, data: Partial<FinanceEntities[K]>): void;
   update<K extends CrudEntity>(entity: K, id: string, updates: Partial<FinanceEntities[K]>): void;
@@ -166,6 +168,14 @@ export function createFinanceStore(
     setTheme(theme) {
       whenReady(() => {
         const settings = { ...state.data.settings, theme };
+        setData({ settings });
+        queue.putSettings(settings);
+      });
+    },
+
+    markBackup(day) {
+      whenReady(() => {
+        const settings = { ...state.data.settings, lastBackupAt: day };
         setData({ settings });
         queue.putSettings(settings);
       });

@@ -480,3 +480,25 @@
   color: var(--warn);
   font-size: 0.875rem;
 }
+
+/* USO-22: lembrete discreto de backup (ponto no ⋮ e linha no item). */
+.iconbtn.has-dot {
+  position: relative;
+}
+
+.iconbtn.has-dot::after {
+  content: '';
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--due-soon);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.menu-item.warn .menu-text small {
+  color: var(--due-soon);
+  font-weight: 600;
+}

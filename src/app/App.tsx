@@ -24,6 +24,7 @@ import { Shell } from './components/Shell';
 import { useHashImport } from './hooks/useHashImport';
 import { t } from './i18n';
 import { backupDoneText, backupSummaryText, importErrorText } from './lib/backupSummary';
+import { backupStatus } from './lib/backupReminder';
 import { DESTINATIONS, useRoute, type RouteId } from './navigation';
 
 /**
@@ -54,6 +55,9 @@ export default function App() {
   const [photoRequest, setPhotoRequest] = useState(0);
   const [pendingImport, setPendingImport] = useState<ValidBackup | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  // USO-22: quando foi o último backup, e o lembrete depois de 30 dias.
+  const backupHint = useFinanceSelector((state) => backupStatus(state.data, state.today).hint);
+  const backupDue = useFinanceSelector((state) => backupStatus(state.data, state.today).due);
   useThemeSync();
 
   // 2.4.2: o título da página acompanha a tela atual.
@@ -109,9 +113,17 @@ export default function App() {
         notify(t('export.failed'));
       }
     },
-    onDownload: () => {
-      void downloadJSON(store.getState().data, store.actions.flush);
+    onDownload: async () => {
+      try {
+        const file = await downloadJSON(store.getState().data, store.actions.flush);
+        store.actions.markBackup(store.getState().today);
+        notify(t('backup.saved', { file }));
+      } catch (error) {
+        console.error('Erro ao baixar o backup:', error);
+        notify(t('backup.failed'));
+      }
     },
+    backup: { hint: backupHint, due: backupDue },
     onImportFile: async (file: File) => {
       try {
         setPendingImport(await importFinanceBackupFile(file));

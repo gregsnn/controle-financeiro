@@ -103,6 +103,11 @@ export type Theme = 'light' | 'dark';
 
 export interface Settings {
   theme: Theme;
+  /**
+   * Dia do último backup baixado (`YYYY-MM-DD`, USO-22). Opcional: dados e backups antigos
+   * não têm, e o lembrete conta a partir do início do uso.
+   */
+  lastBackupAt?: string;
 }
 
 export interface Meta {

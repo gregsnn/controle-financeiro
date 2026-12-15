@@ -9,6 +9,7 @@ import {
   normalizeInstallment,
   normalizeRevenue,
   normalizeVariableExpense,
+  readSettingsExtras,
 } from '../domain/normalizers';
 import { sortCards } from '../domain/reducers';
 import type { EntityName, FinanceData, FinanceEntities, Meta, Synced } from '../domain/types';
@@ -86,7 +87,10 @@ export async function loadFinanceData(
     revenues: revenues.map((item) => normalizeRevenue(toRecord(item))),
     monthOverrides,
     cards: sortCards(cards),
-    settings: { theme: settings?.theme === 'dark' ? 'dark' : empty.settings.theme },
+    settings: {
+      theme: settings?.theme === 'dark' ? 'dark' : empty.settings.theme,
+      ...readSettingsExtras(settings),
+    },
     meta: meta ? { ...empty.meta, ...meta } : empty.meta,
   };
   return { data, storedMeta: meta ?? null };

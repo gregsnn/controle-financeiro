@@ -19,6 +19,7 @@ interface ShellProps {
   menu: {
     onExport: () => void;
     onDownload: () => void;
+    backup?: { hint: string; due: boolean };
     onImportFile: (file: File) => void;
     onReset: () => void;
   };
