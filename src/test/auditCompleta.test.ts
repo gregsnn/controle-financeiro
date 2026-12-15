@@ -2485,4 +2485,40 @@ describe('Etapa 7 · Conforto do dia a dia', () => {
       ).due
     ).toBe(false);
   });
+
+  it('USO-24: teclas 1–4 trocam de tela e ← → mudam o mês, só fora de campos; a lista está no menu', async () => {
+    await withDesktop(async () => {
+      window.location.hash = '#/hoje';
+      const { store } = await renderWithStore(createElement(App), {
+        now: DEC_15,
+        data: etapa4Data(),
+      });
+      act(() => {
+        fireEvent.keyDown(document.body, { key: '2' });
+      });
+      expect(window.location.hash).toBe('#/lancamentos');
+      act(() => {
+        fireEvent.keyDown(document.body, { key: 'ArrowLeft' });
+      });
+      expect(store.getState().viewMonth).toBe('2026-11');
+      act(() => {
+        fireEvent.keyDown(document.body, { key: 'ArrowRight' });
+      });
+      expect(store.getState().viewMonth).toBe('2026-12');
+      // Dentro de um campo de texto, as teclas são do campo.
+      const search = await screen.findByRole('searchbox', { name: 'Buscar gasto pelo nome' });
+      act(() => {
+        fireEvent.keyDown(search, { key: '4' });
+        fireEvent.keyDown(search, { key: 'ArrowLeft' });
+      });
+      expect(window.location.hash).toBe('#/lancamentos');
+      expect(store.getState().viewMonth).toBe('2026-12');
+      fireEvent.click(screen.getAllByRole('button', { name: /^Mais opções/ })[0]);
+      fireEvent.click(screen.getByRole('menuitem', { name: /Atalhos do teclado/ }));
+      const dialog = screen.getByRole('dialog', { name: 'Atalhos do teclado' });
+      expect(dialog).toHaveTextContent('Mês anterior e próximo mês');
+      expect(dialog).toHaveTextContent('Ctrl K');
+      window.history.replaceState(null, '', '/');
+    });
+  });
 });

@@ -502,3 +502,35 @@
   color: var(--due-soon);
   font-weight: 600;
 }
+
+/* USO-24: lista de atalhos. */
+.shortcuts-note {
+  font-size: var(--t-14);
+  color: var(--ink-2);
+  margin-bottom: var(--s-3);
+}
+
+.shortcuts div {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: 8px 0;
+  border-top: 1px solid var(--divider);
+  font-size: var(--t-14);
+}
+
+.shortcuts dt {
+  flex: 0 0 120px;
+}
+
+.shortcuts kbd {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+}

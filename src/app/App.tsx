@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CaptureSheet, captureBarLabels, suggestExpenseCategory } from '../features/capture';
 import { CardsScreen } from '../features/cards';
 import { EntriesScreen, ExpenseCreateModal, type ExpenseFormPrefill } from '../features/expenses';
@@ -15,11 +15,13 @@ import {
 import { downloadJSON, generateExportLink } from '../shared/persistence/backup/exportData';
 import { useFinanceSelector, useFinanceStore, useThemeSync } from '../shared/state/hooks';
 import { selectStatus } from '../shared/state/selectors';
+import { useIsDesktop } from '../shared/ui/hooks/useMediaQuery';
 import { ConfirmModal, isAnyModalOpen } from '../shared/ui/modals';
 import { showToast, ToastHost } from '../shared/ui/Toast';
 import { CaptureBar } from './components/CaptureBar';
 import { CommitmentsRoute } from './components/CommitmentsRoute';
 import { LoadingScreen } from './components/LoadingScreen';
+import { ShortcutsDialog } from './components/ShortcutsDialog';
 import { Shell } from './components/Shell';
 import { useHashImport } from './hooks/useHashImport';
 import { t } from './i18n';
@@ -55,6 +57,8 @@ export default function App() {
   const [photoRequest, setPhotoRequest] = useState(0);
   const [pendingImport, setPendingImport] = useState<ValidBackup | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const isDesktop = useIsDesktop();
   // USO-22: quando foi o último backup, e o lembrete depois de 30 dias.
   const backupHint = useFinanceSelector((state) => backupStatus(state.data, state.today).hint);
   const backupDue = useFinanceSelector((state) => backupStatus(state.data, state.today).due);
@@ -74,6 +78,8 @@ export default function App() {
   );
   useHashImport({ isReady: status === 'ready', onValid: onValidLink, onError: notify });
 
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
@@ -82,11 +88,37 @@ export default function App() {
         // dele: um Esc fecharia os dois e o que foi digitado se perderia (TELAS-18).
         if (isAnyModalOpen()) return;
         setCaptureOpen(true);
+        return;
+      }
+      // USO-24: atalhos de uma tecla, só fora de campos de texto, de diálogos e de controles
+      // que já usam as setas (abas, opções, menu).
+      if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
+      if (isAnyModalOpen() || store.getState().status !== 'ready') return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (
+        target &&
+        (target.isContentEditable ||
+          /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) ||
+          target.closest('[role="tablist"], [role="radiogroup"], [role="menu"], [role="listbox"]'))
+      ) {
+        return;
+      }
+      const screenIndex = ['1', '2', '3', '4'].indexOf(event.key);
+      if (screenIndex >= 0) {
+        event.preventDefault();
+        navigateRef.current(DESTINATIONS[screenIndex].id);
+        window.scrollTo?.({ top: 0 });
+      } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        store.actions.changeMonth(event.key === 'ArrowLeft' ? -1 : 1);
+      } else if (event.key === '?') {
+        event.preventDefault();
+        setShortcutsOpen(true);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [store]);
 
   if (status === 'error') {
     return (
@@ -124,6 +156,7 @@ export default function App() {
       }
     },
     backup: { hint: backupHint, due: backupDue },
+    onShortcuts: isDesktop ? () => setShortcutsOpen(true) : undefined,
     onImportFile: async (file: File) => {
       try {
         setPendingImport(await importFinanceBackupFile(file));
@@ -256,6 +289,8 @@ export default function App() {
           notify(t('reset.done'));
         }}
       />
+
+      <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
 
       <ToastHost />
     </>

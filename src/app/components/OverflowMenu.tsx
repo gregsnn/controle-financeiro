@@ -10,6 +10,8 @@ interface OverflowMenuProps {
   onReset: () => void;
   /** Situação do backup (USO-22): linha do "Baixar backup" e lembrete quando atrasado. */
   backup?: { hint: string; due: boolean };
+  /** Lista de atalhos (USO-24); só no computador. */
+  onShortcuts?: () => void;
 }
 
 /** Menu secundário: backup (link, arquivo), importar e apagar tudo. */
@@ -19,6 +21,7 @@ export function OverflowMenu({
   onImportFile,
   onReset,
   backup,
+  onShortcuts,
 }: OverflowMenuProps) {
   const [open, setOpen] = useState(false);
   const menuId = useId();
@@ -198,6 +201,9 @@ export function OverflowMenu({
                 false,
                 t('menu.importHint')
               )}
+              {onShortcuts
+                ? item('list', t('menu.shortcuts'), onShortcuts, false, t('menu.shortcutsHint'))
+                : null}
               {item('trash', t('menu.reset'), onReset, true)}
             </div>,
             document.body
