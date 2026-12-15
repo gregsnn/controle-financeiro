@@ -140,7 +140,7 @@ describe('import por link com backup inválido', () => {
     renderHook(() => useHashImport({ isReady: true, onValid, onError }));
 
     await waitFor(() => expect(window.location.hash).toBe(''));
-    expect(onError).toHaveBeenCalledWith(expect.stringContaining('nada foi importado'));
+    expect(onError).toHaveBeenCalledWith(expect.stringContaining('Nada foi alterado'));
     expect(onValid).not.toHaveBeenCalled();
     expect(replaceAll).not.toHaveBeenCalled();
     expect(store.getState()).toBe(before);

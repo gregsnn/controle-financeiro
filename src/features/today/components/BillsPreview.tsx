@@ -1,4 +1,4 @@
-import { formatDayMonth } from '../../../shared/lib/format/intl';
+import { formatDayMonth, formatMonthName } from '../../../shared/lib/format/intl';
 import { normalizeCardName } from '../../../shared/lib/i18n';
 import { useFinanceSelector } from '../../../shared/state/hooks';
 import {
@@ -63,7 +63,12 @@ export function BillsPreview({ onOpenCards }: { onOpenCards: (cardId?: string) =
   return (
     <section className="bills" aria-labelledby="bills-title">
       <div className="sec">
-        <h3 id="bills-title">{t('bills.thisMonth')}</h3>
+        <h3 id="bills-title">
+          {/* TELAS-05: fora do mês atual, o bloco diz de qual mês são as faturas. */}
+          {viewMonth === today.slice(0, 7)
+            ? t('bills.thisMonth')
+            : t('bills.ofMonth', { month: formatMonthName(viewMonth) })}
+        </h3>
         <button type="button" className="more" onClick={() => onOpenCards()}>
           {hidden > 0
             ? t('bills.someOf', { shown: faces.length, count: sorted.length })

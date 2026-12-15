@@ -24,7 +24,7 @@ import { LoadingScreen } from './components/LoadingScreen';
 import { Shell } from './components/Shell';
 import { useHashImport } from './hooks/useHashImport';
 import { t } from './i18n';
-import { backupDoneText, backupSummaryText } from './lib/backupSummary';
+import { backupDoneText, backupSummaryText, importErrorText } from './lib/backupSummary';
 import { DESTINATIONS, useRoute, type RouteId } from './navigation';
 
 /**
@@ -115,11 +115,9 @@ export default function App() {
       } catch (error) {
         const reason = error instanceof BackupValidationError ? (error.errors[0] ?? '') : '';
         notify(
-          reason === NOT_A_BACKUP
-            ? t('import.notBackup')
-            : reason
-              ? t('import.rejected', { reason })
-              : t('import.invalidFile')
+          error instanceof BackupValidationError
+            ? importErrorText(reason, NOT_A_BACKUP)
+            : t('import.invalidFile')
         );
       }
     },
@@ -150,6 +148,7 @@ export default function App() {
         return (
           <TodayScreen
             onAddRevenue={() => goTo('compromissos', { novo: 'receita' })}
+            onOpenCapture={() => setCaptureOpen(true)}
             onOpenCards={(cardId) => goTo('cartoes', cardId ? { cartao: cardId } : {})}
             onOpenCommitments={(itemId) => goTo('compromissos', itemId ? { item: itemId } : {})}
           />

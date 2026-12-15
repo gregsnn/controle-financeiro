@@ -20,13 +20,18 @@ const before: MonthMargin = {
   D: 31,
   d: 14,
   dr: 18,
-  Q: 183.89,
+  Q: 194.71,
   E: 2481.25,
+  Ereal: 2481.25,
+  diff: -297.05,
+  startDay: 1,
+  daysUsed: 14,
   r: 0.88,
   perDayPlan: 177.23,
   Vday: 0,
   cota: 183.89,
   leftToday: 183.89,
+  leftTodayReceived: null,
 };
 
 const renderImpact = (after: Partial<MonthMargin>, props: Record<string, unknown> = {}) => {
@@ -47,15 +52,17 @@ const renderImpact = (after: Partial<MonthMargin>, props: Record<string, unknown
 };
 
 describe('CaptureImpact', () => {
-  it('mostra o que foi salvo, quanto sobra, por dia e como era antes', () => {
+  it('DADOS-20: mostra o que foi salvo, a sobra e os mesmos "pode gastar hoje" e "por dia a partir de amanhã" da prévia', () => {
     const { onUndo, onAnother } = renderImpact({ P: 806.67, L: 5417.53, S: 3233.33, Q: 179.63 });
 
     expect(screen.getByText('Salvo: Mercado, R$ 230,00 em 3x no Nubank')).toBeInTheDocument();
-    expect(screen.getByText(/^Sobram R\$\s3\.233,33$/)).toBeInTheDocument();
-    expect(screen.getByText(/^no mês · R\$\s179,63\/dia$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Sobra do mês: R\$\s3\.233,33$/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/^Pode gastar hoje: R\$\s183,89 · por dia, a partir de amanhã: R\$\s179,63$/)
+    ).toBeInTheDocument();
     expect(
       screen.getByText(
-        /^Antes: R\$\s3\.310,00 e R\$\s183,89\/dia\. Só a parcela de R\$ 76,67 pesa em dezembro\.$/
+        /^Antes: sobra de R\$\s3\.310,00 e R\$\s194,71 por dia a partir de amanhã\. Só a parcela de R\$ 76,67 pesa em dezembro\.$/
       )
     ).toBeInTheDocument();
     // Sem piora: só o chip do estado (ícone + texto), sem aviso.
@@ -71,22 +78,42 @@ describe('CaptureImpact', () => {
     expect(onAnother).toHaveBeenCalledTimes(1);
   });
 
-  it('avisa quando o estado do mês piora, com quanto passou do esperado', () => {
+  it('avisa quando o estado do mês piora, com quanto passou do previsto (DADOS-22: conta a fatura)', () => {
     renderImpact(
-      { status: 'warn', V: 2580, Vtoday: 2580, E: 2481.25, S: 2914.2, Q: 161.9, r: 1.04 },
+      {
+        status: 'warn',
+        V: 2580,
+        Vtoday: 2580,
+        G: 50,
+        E: 2481.25,
+        diff: 148.75,
+        S: 2864.2,
+        Q: 168.48,
+        r: 1.06,
+      },
       { note: undefined, saved: 'Jantar, R$ 180,00 no Pix' }
     );
 
     expect(screen.getByText(/Seu mês passou/).closest('.notice')).toHaveTextContent(
-      /Seu mês passou de No ritmo para Apertando\. Você está R\$\s98,75 acima do esperado para hoje\./
+      /Seu mês passou de No ritmo para Apertando\. Você está R\$\s148,75 acima do previsto até hoje\./
     );
   });
 
-  it('mês estourado: "Passou" em vez de "Sobram" e sem valor por dia', () => {
-    renderImpact({ status: 'over', V: 5800, Vtoday: 5800, S: -305.8, Q: 0, r: 2.3 });
+  it('mês estourado: "Falta no mês" sem sinal e sem valor por dia', () => {
+    const { container } = render(
+      <CaptureImpact
+        before={before}
+        after={{ ...before, status: 'over', V: 5800, Vtoday: 5800, S: -305.8, Q: 0, r: 2.3 }}
+        monthKey="2026-12"
+        saved="Viagem, R$ 3.615,80"
+        canUndo
+        onUndo={vi.fn()}
+        onAnother={vi.fn()}
+      />
+    );
 
-    expect(screen.getByText(/^Passou R\$\s305,80 do Livre$/)).toBeInTheDocument();
-    expect(screen.getByText('no mês')).toBeInTheDocument();
+    expect(screen.getByText(/^Falta no mês: R\$\s305,80$/)).toBeInTheDocument();
+    expect(container.querySelector('.impact-per')).toBeNull();
     expect(screen.getByText(/Seu mês passou/).closest('.notice')).toHaveTextContent(
       'Seu mês passou de No ritmo para Estourou.'
     );

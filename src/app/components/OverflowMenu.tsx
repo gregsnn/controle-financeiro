@@ -107,7 +107,13 @@ export function OverflowMenu({ onExport, onDownload, onImportFile, onReset }: Ov
     };
   }, [open]);
 
-  const item = (icon: IconName, label: string, onClick: () => void, danger = false) => (
+  const item = (
+    icon: IconName,
+    label: string,
+    onClick: () => void,
+    danger = false,
+    hint?: string
+  ) => (
     <button
       type="button"
       role="menuitem"
@@ -119,7 +125,14 @@ export function OverflowMenu({ onExport, onDownload, onImportFile, onReset }: Ov
       }}
     >
       <Icon name={icon} />
-      {label}
+      {hint ? (
+        <span className="menu-text">
+          {label}
+          <small>{hint}</small>
+        </span>
+      ) : (
+        label
+      )}
     </button>
   );
 
@@ -156,7 +169,7 @@ export function OverflowMenu({ onExport, onDownload, onImportFile, onReset }: Ov
               aria-label={t('menu.open')}
               style={position}
             >
-              {item('share', t('menu.export'), onExport)}
+              {item('share', t('menu.export'), onExport, false, t('menu.exportHint'))}
               {item('download', t('menu.download'), onDownload)}
               {item('file', t('menu.import'), () => fileRef.current?.click())}
               {item('trash', t('menu.reset'), onReset, true)}

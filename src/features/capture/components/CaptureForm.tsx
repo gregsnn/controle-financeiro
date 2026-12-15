@@ -4,6 +4,7 @@ import { formatBRL } from '../../../shared/lib/format/currency';
 import { normalizeCardName } from '../../../shared/lib/i18n';
 import { faceStyle } from '../../../shared/ui/cardFace/CardFaceView';
 import { CategoryGlyph, categoryKey } from '../../../shared/ui/category/CategoryTile';
+import { useMediaQuery } from '../../../shared/ui/hooks/useMediaQuery';
 import { Icon } from '../../../shared/ui/icons/Icon';
 import { formatMonthName } from '../../../shared/lib/format/intl';
 import type { CaptureDraft, CaptureIntent, CapturePaymentTarget } from '../engine/types';
@@ -161,6 +162,8 @@ export function CaptureForm({
   existing = null,
   onExistingChoice = () => {},
 }: CaptureFormProps) {
+  // USO-28: com mouse é "clique"; no toque, "toque".
+  const finePointer = useMediaQuery('(pointer: fine)');
   return (
     <form className="capture-sheet" onSubmit={onSubmit} noValidate>
       <div className="capture-input">
@@ -220,7 +223,7 @@ export function CaptureForm({
 
       {draft && rows.length > 0 ? (
         <>
-          <p className="capture-hint">{t('sheet.hint')}</p>
+          <p className="capture-hint">{t(finePointer ? 'sheet.hintDesk' : 'sheet.hint')}</p>
           <div className="parsed" role="group" aria-label={t('sheet.parsedLabel')}>
             {rows.map((row) => {
               const card = row.cardId ? cards.find((entry) => entry.id === row.cardId) : undefined;

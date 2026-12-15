@@ -1,5 +1,5 @@
 import { formatBRL } from '../../../shared/lib/format/currency';
-import { formatDayMonth } from '../../../shared/lib/format/intl';
+import { formatDayMonth, formatMonthName } from '../../../shared/lib/format/intl';
 import type { MonthMargin } from '../../../shared/selectors/monthMargin';
 import { useFinanceSelector } from '../../../shared/state/hooks';
 import {
@@ -52,7 +52,11 @@ export function UpcomingList({
   return (
     <section aria-labelledby="upcoming-title" className="upcoming">
       <div className="sec">
-        <h3 id="upcoming-title">{t('upcoming.title')}</h3>
+        <h3 id="upcoming-title">
+          {margin.tense === 'current'
+            ? t('upcoming.title')
+            : t('upcoming.titleMonth', { month: formatMonthName(monthKey) })}
+        </h3>
         <button type="button" className="more" onClick={() => onOpenCommitments()}>
           {more > 0 ? t('upcoming.moreCount', { count: more }) : t('upcoming.more')}
         </button>

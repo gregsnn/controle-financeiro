@@ -151,7 +151,7 @@ export async function downloadJSON(data: FinanceData, flush: Flush): Promise<voi
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `finance-backup-${toLocalDate()}.json`;
+  a.download = `controle-financeiro-backup-${toLocalDate()}.json`;
   a.click();
   URL.revokeObjectURL(url);
 }

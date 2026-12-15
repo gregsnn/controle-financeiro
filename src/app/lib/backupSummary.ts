@@ -31,3 +31,37 @@ export function backupDoneText(summary: BackupSummary): string {
   const items = backupItemsText(summary);
   return items ? t('import.done', { items }) : t('import.doneEmpty');
 }
+
+const TABLE_KEYS = new Set([
+  'fixedExpenses',
+  'variableExpenses',
+  'installments',
+  'revenues',
+  'monthOverrides',
+  'cards',
+]);
+
+function fieldKind(field: string): 'amount' | 'day' | 'date' | 'month' | 'other' {
+  if (/amount|value|installments/i.test(field)) return 'amount';
+  if (/day$/i.test(field)) return 'day';
+  if (field === 'date') return 'date';
+  if (/month|closedAt/i.test(field)) return 'month';
+  return 'other';
+}
+
+/**
+ * Erro de importação em linguagem de gente (USO-21): o validador fala em
+ * `fixedExpenses[0].amount: número finito`; a pessoa lê "valor inválido numa conta fixa".
+ */
+export function importErrorText(reason: string, notBackup: string): string {
+  if (!reason || reason === notBackup || /^(arquivo|backup):/.test(reason)) {
+    return t('import.notBackup');
+  }
+  const match = /^(\w+)(?:\[\d+\])?(?:\.(\w+))?:/.exec(reason);
+  const table = match?.[1] ?? '';
+  if (!TABLE_KEYS.has(table)) return t('import.broken');
+  const field = match?.[2];
+  const where = t(`import.where.${table}` as AppMessageKey);
+  const what = t(`import.what.${field ? fieldKind(field) : 'list'}` as AppMessageKey);
+  return t('import.brokenDetail', { what, where });
+}

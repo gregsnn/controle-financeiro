@@ -587,16 +587,41 @@
 }
 
 .today-title {
-  display: none;
+  font-size: var(--t-20);
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  margin-bottom: var(--s-3);
+}
+
+.today-title-long {
+  /* No celular, a versão curta ("Hoje, ter 15/12"); o leitor de tela lê a longa. */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 @media (min-width: 1024px) {
   .today-title {
-    display: block;
     grid-column: 1 / -1;
     font-size: var(--t-28);
-    font-weight: 700;
-    letter-spacing: -0.02em;
+    margin-bottom: 0;
+  }
+
+  .today-title-long {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+  }
+
+  .today-title-short {
+    display: none;
   }
 }
 
@@ -659,4 +684,9 @@
 
 .upcoming .row.late .tx span {
   font-weight: 600;
+}
+
+.hero-foot .hero-cta {
+  display: inline-flex;
+  margin-top: var(--s-2);
 }

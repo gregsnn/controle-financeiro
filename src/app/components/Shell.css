@@ -221,6 +221,20 @@
   color: var(--over);
 }
 
+.menu-text {
+  display: grid;
+  gap: 2px;
+  padding: var(--s-2) 0;
+  max-width: 260px;
+}
+
+.menu-text small {
+  font-size: var(--t-12);
+  font-weight: 400;
+  color: var(--ink-2);
+  line-height: 1.35;
+}
+
 /* Marca */
 .wordmark {
   display: flex;

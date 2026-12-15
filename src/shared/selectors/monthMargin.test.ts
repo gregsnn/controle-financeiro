@@ -131,7 +131,8 @@ describe('selectMonthMargin', () => {
       E: 1400,
       perDayPlan: 100,
     });
-    expect(result.Q).toBeCloseTo(116.67, 2);
+    // DADOS-20: por dia a partir de amanhã = sobra ÷ dias depois de hoje (2100 ÷ 17).
+    expect(result.Q).toBeCloseTo(123.53, 2);
     expect(result.r).toBeCloseTo(1000 / 1400, 5);
   });
 
@@ -166,11 +167,12 @@ describe('selectMonthMargin', () => {
     expect(result.status).toBe('over');
   });
 
-  it('estourou pelo ritmo (r > 1,2) mesmo com sobra', () => {
+  it('DADOS-23: ritmo alto (r > 1,2) com sobra é "apertando", não "estourou"', () => {
     const result = margin([1700]);
     expect(result.S).toBeGreaterThan(0);
     expect(result.r).toBeGreaterThan(1.2);
-    expect(result.status).toBe('over');
+    expect(result.status).toBe('warn');
+    expect(margin([3200]).status).toBe('over');
   });
 
   it('dias 1 e 2 usam o piso de 3 dias no esperado', () => {
@@ -185,9 +187,9 @@ describe('selectMonthMargin', () => {
     expect(margin([150], '2026-12-01').status).toBe('ok');
   });
 
-  it('último dia: dr = 1 e Q = toda a sobra', () => {
+  it('último dia: dr = 1, sem "por dia a partir de amanhã" e a cota é toda a sobra', () => {
     const result = margin([3000], '2026-12-31');
-    expect(result).toMatchObject({ d: 31, dr: 1, E: 3100, Q: 100, status: 'ok' });
+    expect(result).toMatchObject({ d: 31, dr: 1, E: 3100, Q: null, cota: 100, status: 'ok' });
   });
 
   it('mês passado: cor só pelo sinal, sem Q nem ritmo', () => {

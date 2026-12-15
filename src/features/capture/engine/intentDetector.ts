@@ -61,7 +61,7 @@ export function detectCaptureIntent(
       confidence: hasTarget ? 'high' : 'low',
       alternatives: ['cardBill', 'fixedExpense', 'installment'],
       missingFields: hasTarget ? [] : ['target'],
-      warnings: hasTarget ? [] : ['Baixa ambigua: revise o item que foi pago.'],
+      warnings: hasTarget ? [] : ['Não sei qual conta foi paga. Escolha na lista.'],
     };
   }
 
@@ -101,7 +101,7 @@ export function detectCaptureIntent(
       confidence: draft.fields.day ? 'high' : 'medium',
       alternatives: ['variableExpense'],
       missingFields: draft.fields.day ? [] : ['day'],
-      warnings: draft.fields.day ? [] : ['Despesa fixa sem dia detectado.'],
+      warnings: draft.fields.day ? [] : ['Conta fixa sem dia: escolha o dia do vencimento.'],
     };
   }
 

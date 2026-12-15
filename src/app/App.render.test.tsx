@@ -60,7 +60,9 @@ describe('App ligado ao store', () => {
     const { container } = await renderWithStore(<App />, { data, now: TODAY });
 
     expect(await screen.findByRole('heading', { name: 'dezembro de 2026' })).toBeInTheDocument();
-    expect(screen.getByText(/Ainda pode gastar hoje|Hoje passou da cota/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/^Pode gastar hoje$|^Hoje você passou do que podia gastar$/)
+    ).toBeInTheDocument();
     expect(container.querySelector('canvas')).toBeNull();
     expect(screen.getByRole('heading', { name: 'Faturas' })).toBeInTheDocument();
     expect(screen.getAllByText('Fecha em 6 dias').length).toBeGreaterThan(0);
@@ -88,7 +90,7 @@ describe('App ligado ao store', () => {
     expect(within(nav).getByRole('link', { name: 'Hoje' })).not.toHaveAttribute('aria-current');
     expect(screen.getByRole('heading', { name: 'Compromissos' })).toBeInTheDocument();
     expect(
-      screen.queryByText(/Ainda pode gastar hoje|Hoje passou da cota/)
+      screen.queryByText(/^Pode gastar hoje$|^Hoje você passou do que podia gastar$/)
     ).not.toBeInTheDocument();
 
     fireEvent.click(within(nav).getByRole('link', { name: 'Lançamentos' }));

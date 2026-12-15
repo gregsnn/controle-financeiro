@@ -161,19 +161,40 @@ export const selectViewMonthBillGaps = (state: StoreState) =>
     state.viewMonth
   );
 
+const firstUse = memoizeByRefs((items: StoreState['data']['variableExpenses']) =>
+  items.reduce<string | null>(
+    (first, item) =>
+      item.deletedAt || !item.date || (first !== null && item.date >= first) ? first : item.date,
+    null
+  )
+);
+
+/**
+ * Data do primeiro gasto anotado (qualquer mês), ou `null` sem nenhum: o "início do uso"
+ * do esperado no mês corrente (DADOS-33/41).
+ */
+export const selectFirstUse = (state: StoreState) => firstUse(state.data.variableExpenses);
+
 const monthMargin = memoizeByRefs(
-  (view: MonthView, viewMonth: string, today: string, gaps: CardBillGap[]) =>
+  (view: MonthView, viewMonth: string, today: string, gaps: CardBillGap[], first: string | null) =>
     selectMonthMargin({
       monthView: view,
       monthKey: viewMonth,
       today,
       billGap: gaps.reduce((total, item) => total + Math.round(item.gap * 100), 0) / 100,
+      firstUse: first,
     })
 );
 
 /** Margem do mês visualizado (Hoje, impacto da captura e menu lateral). */
 export const selectViewMonthMargin = (state: StoreState) =>
-  monthMargin(selectMonthView(state), state.viewMonth, state.today, selectViewMonthBillGaps(state));
+  monthMargin(
+    selectMonthView(state),
+    state.viewMonth,
+    state.today,
+    selectViewMonthBillGaps(state),
+    selectFirstUse(state)
+  );
 
 const dailySpend = memoizeByRefs((view: MonthView, viewMonth: string) =>
   selectDailySpend(view, viewMonth)

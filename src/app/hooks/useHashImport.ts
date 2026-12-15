@@ -7,6 +7,7 @@ import {
 } from '../../shared/persistence/backup/backupValidation';
 import { decodeHashToState } from '../../shared/persistence/backup/exportData';
 import { t } from '../i18n';
+import { importErrorText } from '../lib/backupSummary';
 
 interface UseHashImportParams {
   /** Só processa o link depois que o estado do IndexedDB foi hidratado. */
@@ -53,11 +54,7 @@ export function useHashImport({ isReady, onValid, onError }: UseHashImportParams
     const result = validateBackup(decoded);
     if (!result.ok) {
       console.error('Backup inválido:', result.errors);
-      onError(
-        result.errors[0] === NOT_A_BACKUP
-          ? t('import.notBackup')
-          : t('import.rejected', { reason: result.errors[0] ?? '' })
-      );
+      onError(importErrorText(result.errors[0] ?? '', NOT_A_BACKUP));
       return;
     }
     onValid(result.data, result.summary);

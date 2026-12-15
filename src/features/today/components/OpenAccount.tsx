@@ -69,7 +69,8 @@ export function OpenAccount({
             installments: formatBRL(margin.P),
             variables: formatBRL(margin.V),
             gap: margin.G > 0 ? t('calc.stackGap', { gap: formatBRL(margin.G) }) : '',
-            leftover: `${over ? '−' : ''}${formatBRL(Math.abs(margin.S))}`,
+            leftover: formatBRL(Math.abs(margin.S)),
+            leftoverLabel: over ? t('calc.shortLower') : t('calc.leftoverLower'),
           })}
         >
           <span className="fixed" style={{ width: pct(margin.F) }} />
@@ -103,11 +104,9 @@ export function OpenAccount({
         ))}
         {noRevenue ? null : (
           <li className={`sum${over ? ' over' : ''}`}>
-            <span className="account-label">{t('calc.leftover')}</span>
-            <span className="num">
-              {over ? '− ' : ''}
-              {formatBRL(Math.abs(margin.S))}
-            </span>
+            {/* DADOS-34 / USO-02: sobra negativa vira "Falta no mês", sem sinal. */}
+            <span className="account-label">{over ? t('calc.short') : t('calc.leftover')}</span>
+            <span className="num">{formatBRL(Math.abs(margin.S))}</span>
           </li>
         )}
       </ul>
