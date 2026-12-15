@@ -8,7 +8,11 @@ import {
   getDateFormat,
 } from '../../../../shared/lib/format/intl';
 import { normalizeCardName } from '../../../../shared/lib/i18n';
-import { dayLevel, dayReference } from '../../../../shared/selectors/monthMargin';
+import {
+  dayLevel,
+  dayReference,
+  usesTodayReference,
+} from '../../../../shared/selectors/monthMargin';
 import { getExpenseCard } from '../../../../shared/selectors/summarySelectors';
 import { useFinanceActions, useFinanceSelector } from '../../../../shared/state/hooks';
 import {
@@ -142,7 +146,8 @@ export function EntriesScreen() {
       ),
     [items]
   );
-  const isToday = (date: string) => date === today && margin.cota !== null;
+  const isToday = (date: string) =>
+    date === today && usesTodayReference(margin, Number(date.slice(8, 10)));
   const days = useMemo(() => {
     const byDay = new Map<string, VariableExpense[]>();
     sorted.forEach((item) => byDay.set(item.date, [...(byDay.get(item.date) ?? []), item]));

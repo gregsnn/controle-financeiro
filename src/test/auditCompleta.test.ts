@@ -47,7 +47,13 @@ import { MonthMap } from '../features/today/components/MonthMap';
 import { PaceHero } from '../features/today/components/PaceHero';
 import { projectLeftover } from '../features/today/components/projection';
 import type { FinanceData } from '../shared/domain/types';
-import { dayLevel, selectMonthMargin, simulateSpend } from '../shared/selectors/monthMargin';
+import {
+  dayLevel,
+  selectMonthMargin,
+  shownStatus,
+  simulateSpend,
+  todayOver,
+} from '../shared/selectors/monthMargin';
 import { selectFirstUse, selectMonthView, selectViewMonthMargin } from '../shared/state/selectors';
 import { ALLOWED_PAYMENT_METHODS, PAYMENT_METHOD_LABELS } from '../shared/domain/constants';
 import { validateBackup, NOT_A_BACKUP } from '../shared/persistence/backup/backupValidation';
@@ -1598,6 +1604,18 @@ describe('DADOS-28: herói muda cor, selo e sinal quando hoje passou do que podi
     expect(container.querySelector('.amount.over')).toHaveTextContent(/64,71/);
     expect(container.querySelector('.amount.over small')).toHaveTextContent('−');
     expect(container.querySelector('.hero-foot')).not.toHaveTextContent('gastou menos');
+  });
+
+  it('o menu lateral usa o mesmo selo (shownStatus) e o último dia não conta', async () => {
+    const data = etapa4Data({
+      variableExpenses: [variable({ id: 'v2', name: 'Loja', amount: 400, date: '2026-12-15' })],
+    });
+    const { store } = await createTestStore({ now: DEC_15, data });
+    const margin = selectViewMonthMargin(store.getState());
+    expect(margin.status).toBe('ok');
+    expect(todayOver(margin)).toBe(true);
+    expect(shownStatus(margin)).toBe('warn');
+    expect(todayOver({ ...margin, dr: 1 })).toBe(false);
   });
 });
 

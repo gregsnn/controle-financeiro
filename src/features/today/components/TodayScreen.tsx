@@ -1,5 +1,5 @@
 import { formatMonthName, formatWeekdayDate } from '../../../shared/lib/format/intl';
-import { dayReference } from '../../../shared/selectors/monthMargin';
+import { dayReference, usesTodayReference } from '../../../shared/selectors/monthMargin';
 import { useFinanceSelector } from '../../../shared/state/hooks';
 import {
   selectToday,
@@ -90,7 +90,7 @@ export function TodayScreen({
             daily={daily}
             plan={margin.perDayPlan}
             day={margin.d}
-            todayRef={margin.tense === 'current' ? dayReference(margin, margin.d) : null}
+            todayRef={usesTodayReference(margin, margin.d) ? dayReference(margin, margin.d) : null}
             projection={projection}
           />
         ) : null}

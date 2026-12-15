@@ -89,7 +89,7 @@ export const todayPtBR = {
   'upcoming.bill': 'Fatura {name}',
   'upcoming.moreCount': '+{count} · ver compromissos',
   'upcoming.empty': 'Nada vence até o dia {last}.',
-  'chart.title': 'Fixas e gastos por categoria',
+  'chart.title': 'Contas fixas e gastos por categoria',
   'chart.hint': 'Contas fixas e gastos do mês (sem parcelas).',
   'chart.empty': 'Sem gastos com categoria neste mês.',
   'chart.label': 'Gráfico de gastos por categoria',

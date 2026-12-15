@@ -3,7 +3,7 @@ import { formatBRL, splitBRL } from '../../../shared/lib/format/currency';
 import { formatMonthName } from '../../../shared/lib/format/intl';
 import { normalizeCardName } from '../../../shared/lib/i18n';
 import type { CardBillGap } from '../../../shared/selectors/cardCycle';
-import type { MonthMargin } from '../../../shared/selectors/monthMargin';
+import { shownStatus, todayOver, type MonthMargin } from '../../../shared/selectors/monthMargin';
 import { PaceChip, Ruler } from '../../../shared/ui/pace';
 import { RichText } from '../../../shared/ui/RichText';
 import { t } from '../i18n';
@@ -231,13 +231,14 @@ export function PaceHero({
   const cota = margin.cota ?? 0;
   const leftToday = margin.leftToday ?? 0;
   const lastDay = ahead <= 0;
-  // DADOS-28: hoje passou do que podia: cor, selo e número negativo mudam juntos.
-  const todayOver = !lastDay && leftToday < 0;
-  const tone = todayOver && margin.status === 'ok' ? 'warn' : margin.status;
-  const chipNote = chipNoteOf(margin);
+  // DADOS-28: hoje passou do que podia: cor, selo e número negativo mudam juntos (o menu
+  // lateral usa o mesmo `shownStatus`). O "a menos que o previsto" sai para não contradizer.
+  const passedToday = todayOver(margin);
+  const tone = shownStatus(margin);
+  const chipNote = passedToday && margin.diff < 0 ? null : chipNoteOf(margin);
   const todayPct = cota > 0 ? Math.min(100, Math.max(0, (margin.Vday / cota) * 100)) : 100;
   const firstMonth = margin.startDay > 1;
-  const spentLine = t(todayOver ? 'hero.todayOverLine' : 'hero.todayLine', {
+  const spentLine = t(passedToday ? 'hero.todayOverLine' : 'hero.todayLine', {
     cota: formatBRL(cota),
     spent: formatBRL(margin.Vday),
   });
@@ -258,7 +259,7 @@ export function PaceHero({
         ) : null}
       </>
     );
-  } else if (todayOver) {
+  } else if (passedToday) {
     foot = (
       <RichText text={t('hero.tomorrow', { perDay: formatBRL(margin.Q ?? 0), last: margin.D })} />
     );
@@ -269,17 +270,17 @@ export function PaceHero({
   return (
     <section className={`hero cota ${tone}`} aria-label={t('screen.title')}>
       <div className="hero-state">
-        <PaceChip status={tone} label={todayOver ? t('hero.todayOverChip') : undefined} />
+        <PaceChip status={tone} label={passedToday ? t('hero.todayOverChip') : undefined} />
         {chipNote ? <span className="hero-note">{chipNote}</span> : null}
       </div>
       <h2 className="lbl">
         {lastDay
           ? t('hero.lastDayLabel')
-          : todayOver
+          : passedToday
             ? t('hero.todayOverLabel')
             : t('hero.todayLabel')}
       </h2>
-      <Amount value={leftToday} tone={todayOver ? 'over' : undefined} />
+      <Amount value={leftToday} tone={passedToday ? 'over' : undefined} />
       <p className="say">
         <RichText
           text={lastDay ? t('hero.lastDayLine', { spent: formatBRL(margin.Vday) }) : spentLine}

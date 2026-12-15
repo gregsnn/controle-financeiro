@@ -78,6 +78,7 @@ export const appPtBR = {
   'side.overBy': 'Falta no mês',
   'side.gap': 'Fatura do {names} acima do lançado',
   'side.today': 'Pode gastar hoje: {amount}',
+  'side.todayOverChip': 'Passou hoje',
   'side.todayOver': 'Hoje passou {amount} do que podia',
   'side.noRevenue': 'Cadastre uma receita para ver o ritmo do mês.',
   'toast.dismiss': 'Fechar aviso',

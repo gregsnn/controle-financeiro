@@ -55,7 +55,7 @@ export function buildCaptureSuggestions(
     suggestions.push({
       id: 'make-fixed',
       label: 'Tornar conta fixa',
-      detail: 'Usar quando a despesa se repete',
+      detail: 'Use quando o gasto se repete todo mês',
       draft: withDraftPatch(draft, {
         intent: 'fixedExpense',
         confidence: 'medium',

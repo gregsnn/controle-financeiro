@@ -326,6 +326,25 @@ export function simulateSpend(margin: MonthMargin, amount: number): MonthMargin 
 }
 
 /**
+ * Hoje passou do que podia gastar (antes do último dia, com o mês ainda com sobra). O herói
+ * e o menu lateral trocam juntos o selo e a cor para "apertando" (DADOS-28).
+ */
+export function todayOver(margin: MonthMargin): boolean {
+  return (
+    margin.tense === 'current' &&
+    margin.S >= 0 &&
+    margin.dr > 1 &&
+    margin.leftToday !== null &&
+    margin.leftToday < 0
+  );
+}
+
+/** Estado mostrado no selo: "no ritmo" vira "apertando" quando hoje passou (DADOS-28). */
+export function shownStatus(margin: MonthMargin): MarginStatus {
+  return todayOver(margin) && margin.status === 'ok' ? 'warn' : margin.status;
+}
+
+/**
  * Régua do dia (DADOS-21): a mesma no Mapa do mês e em Lançamentos. Até 80% da régua é
  * "dentro"; de 80% até a régua, "quase no limite"; passou da régua, "acima" (USO-20: quem
  * passou nunca é "perto").
@@ -341,11 +360,18 @@ export function dayLevel(value: number, reference: number): DayLevel {
 }
 
 /**
+ * Hoje a régua é o que dava para gastar hoje (a cota). No último dia a cota é a sobra
+ * inteira do mês (DADOS-29), então a régua volta a ser o plano do dia.
+ */
+export function usesTodayReference(margin: MonthMargin, day: number): boolean {
+  return margin.tense === 'current' && day === margin.d && margin.dr > 1 && margin.cota !== null;
+}
+
+/**
  * A régua de um dia (`day` de 1 a D): hoje, o que dava para gastar hoje ao começar o dia
  * (a cota, que já conta o que sobrou dos outros dias); nos outros dias, o plano do dia.
  * `null` quando não há plano (sem livre).
  */
 export function dayReference(margin: MonthMargin, day: number): number | null {
-  if (margin.tense === 'current' && day === margin.d && margin.cota !== null) return margin.cota;
-  return margin.perDayPlan;
+  return usesTodayReference(margin, day) ? margin.cota : margin.perDayPlan;
 }
