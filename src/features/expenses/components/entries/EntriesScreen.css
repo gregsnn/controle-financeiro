@@ -133,3 +133,260 @@
   font-weight: 600;
   color: var(--over);
 }
+
+/* ---------- Novo visual: filtros, categorias e cartões de dia ---------- */
+.entries-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.entries-head {
+  align-items: flex-start;
+}
+
+.entry-filters {
+  margin-top: 0;
+}
+
+.cat-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.cat-summary.panel {
+  border-radius: 20px;
+  padding: 14px 16px;
+  gap: 10px;
+}
+
+.cat-summary h3 {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.cat-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--touch);
+  margin: -12px -14px -6px;
+  padding: 0 14px;
+  font-size: var(--t-14);
+  font-weight: 600;
+  color: var(--ink);
+  text-align: left;
+}
+
+.cat-more {
+  color: var(--brand-text);
+}
+
+.cat-bar {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.panel .cat-bar {
+  height: 12px;
+  border-radius: 6px;
+}
+
+.cat-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: var(--t-12);
+  color: var(--ink-2);
+}
+
+.cat-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cat-legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.cat-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cat-rows li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--divider);
+  font-size: var(--t-14);
+}
+
+.cat-rows li > span:not(.cat-tile) {
+  flex: 1;
+}
+
+.cat-rows b {
+  font-weight: 600;
+}
+
+[class*='seg-'] {
+  background: var(--cat-outro);
+}
+
+.seg-mercado {
+  background: var(--cat-mercado);
+}
+
+.seg-alimentacao {
+  background: var(--cat-alimentacao);
+}
+
+.seg-transporte {
+  background: var(--cat-transporte);
+}
+
+.seg-saude {
+  background: var(--cat-saude);
+}
+
+.seg-lazer {
+  background: var(--cat-lazer);
+}
+
+.seg-compras {
+  background: var(--cat-compras);
+}
+
+.seg-casa {
+  background: var(--cat-casa);
+}
+
+.seg-outro {
+  background: var(--cat-outro);
+}
+
+.day-card {
+  border-radius: 20px;
+}
+
+.day-head {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 12px 14px 10px;
+}
+
+.day-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.day-line h3 {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.day-line .tot {
+  font-size: var(--t-14);
+  white-space: nowrap;
+}
+
+.day-line .tot b {
+  font-weight: 700;
+}
+
+.day-line .tot .of {
+  color: var(--ink-3);
+}
+
+.day-card .day-bar {
+  flex: none;
+  height: 8px;
+  border-radius: 4px;
+}
+
+.day-card .day-bar span {
+  border-radius: 4px;
+}
+
+.day-card .day-warn {
+  flex: none;
+  font-size: var(--t-13);
+  font-weight: 600;
+}
+
+.day-card.ok .tot b,
+.day-card.ok .day-warn {
+  color: var(--ok);
+}
+
+.day-card.ok .day-bar span {
+  background: var(--bar-ok);
+}
+
+.day-card.near .tot b,
+.day-card.near .day-warn {
+  color: var(--due-soon);
+}
+
+.day-card.near .day-bar span {
+  background: var(--bar-warn);
+}
+
+.day-card.over .tot b,
+.day-card.over .day-warn {
+  color: var(--due-late);
+}
+
+.day-card.over .day-bar span {
+  background: var(--bar-over);
+}
+
+.day-card .row .tile:has(> .cat-tile) {
+  background: transparent;
+}
+
+.day-card .tx .tags {
+  display: flex;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.day-card .val {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.entries-side {
+  position: sticky;
+  top: var(--s-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.entries-side .detail {
+  position: static;
+}
+
+.detail-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}

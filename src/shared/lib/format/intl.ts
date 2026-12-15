@@ -60,3 +60,12 @@ export function formatDayMonth(date: string): string {
   const [year, month, day] = date.split('-').map(Number);
   return getDateFormat({ day: 'numeric', month: 'long' }).format(new Date(year, month - 1, day));
 }
+
+/** Dia da semana curto, sem "-feira": "segunda", "sábado". */
+export function formatWeekdayShort(date: string): string {
+  const [year, month, day] = date.split('-').map(Number);
+  return getDateFormat({ weekday: 'long' })
+    .format(new Date(year, month - 1, day))
+    .replace(/-feira$/, '')
+    .toLowerCase();
+}
