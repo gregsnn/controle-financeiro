@@ -339,20 +339,15 @@ export function CardBillDetail({
             <button type="button" className="btn btn-ghost" onClick={onEdit}>
               {t('bill.edit')}
             </button>
-            <button
-              type="button"
-              className="btn btn-danger"
-              onClick={onDelete}
-              disabled={Boolean(deleteReason)}
-              aria-describedby={deleteReason ? `${headingId}-blocked` : undefined}
-            >
-              {t('bill.delete')}
-            </button>
+            {/* Bloqueado: só o motivo, sem um botão apagado que não faz nada. */}
+            {deleteReason ? null : (
+              <button type="button" className="btn btn-danger" onClick={onDelete}>
+                {t('bill.delete')}
+              </button>
+            )}
           </div>
           {deleteReason ? (
-            <p className="cap" id={`${headingId}-blocked`}>
-              {t('bill.deleteBlocked', { reason: deleteReason })}
-            </p>
+            <p className="cap">{t('bill.deleteBlocked', { reason: deleteReason })}</p>
           ) : null}
         </section>
       </div>

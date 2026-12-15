@@ -99,7 +99,7 @@
 .ccard .meter {
   height: 8px;
   border-radius: 2px;
-  background: var(--track);
+  background: var(--bar-empty);
   margin: 4px 0 var(--s-2);
   position: relative;
   overflow: hidden;
