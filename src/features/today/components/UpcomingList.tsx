@@ -1,40 +1,60 @@
 import { formatBRL } from '../../../shared/lib/format/currency';
+import { formatDayMonth } from '../../../shared/lib/format/intl';
 import type { MonthMargin } from '../../../shared/selectors/monthMargin';
 import { useFinanceSelector } from '../../../shared/state/hooks';
-import { selectMonthFixedExpenses } from '../../../shared/state/selectors';
+import {
+  selectCardProjections,
+  selectMonthFixedExpenses,
+  selectToday,
+  selectViewMonth,
+} from '../../../shared/state/selectors';
+import { Icon } from '../../../shared/ui/icons/Icon';
+import { dayDiff } from '../../../shared/ui/cardFace/faceModel';
 import { t } from '../i18n';
+import { selectUpcoming, type UpcomingItem } from './upcoming';
 
+/** Quantas contas a vencer aparecem (as atrasadas aparecem todas). */
 const LIMIT = 3;
 
-/** Próximos vencimentos: fixas ainda não pagas, a partir de hoje. */
+/**
+ * Próximos vencimentos (TELAS-01): atrasadas primeiro, em vermelho, depois o que vence,
+ * com as faturas dos cartões junto. Fixas pagas no cartão ficam de fora (vêm na fatura).
+ * Cada linha abre o item: a fixa em Compromissos, a fatura em Cartões.
+ */
 export function UpcomingList({
   margin,
   onOpenCommitments,
+  onOpenCards,
 }: {
   margin: MonthMargin;
-  onOpenCommitments: () => void;
+  onOpenCommitments: (itemId?: string) => void;
+  onOpenCards: (cardId?: string) => void;
 }) {
   const fixed = useFinanceSelector(selectMonthFixedExpenses);
-  const fromDay = margin.tense === 'current' ? margin.d : 1;
-  // Dia 31 em fevereiro vence no último dia do mês (como a fatura do cartão faz).
-  const dueOf = (item: { dueDay?: number | null }) => Math.min(item.dueDay ?? 0, margin.D);
-  const next = fixed
-    .filter((item) => !item.paid && dueOf(item) >= fromDay)
-    .sort((a, b) => dueOf(a) - dueOf(b))
-    .slice(0, LIMIT);
+  const projections = useFinanceSelector(selectCardProjections);
+  const monthKey = useFinanceSelector(selectViewMonth);
+  const today = useFinanceSelector(selectToday);
+  const all = selectUpcoming(fixed, projections, monthKey, today);
+  const late = all.filter((item) => item.late);
+  const next = [...late, ...all.filter((item) => !item.late).slice(0, LIMIT)];
+  const more = all.length - next.length;
 
-  const when = (day: number) => {
-    if (margin.tense === 'current' && day === margin.d) return t('upcoming.today');
-    if (margin.tense === 'current' && day === margin.d + 1) return t('upcoming.tomorrow');
-    return t('upcoming.day', { day });
+  const when = (item: UpcomingItem) => {
+    const days = dayDiff(today, item.date);
+    if (item.late) return days === -1 ? t('upcoming.lateOne') : t('upcoming.late', { days: -days });
+    if (margin.tense === 'current' && days === 0) return t('upcoming.today');
+    if (margin.tense === 'current' && days === 1) return t('upcoming.tomorrow');
+    return item.date.slice(0, 7) === monthKey
+      ? t('upcoming.day', { day: Number(item.date.slice(8, 10)) })
+      : t('upcoming.date', { date: formatDayMonth(item.date) });
   };
 
   return (
-    <section aria-labelledby="upcoming-title">
+    <section aria-labelledby="upcoming-title" className="upcoming">
       <div className="sec">
         <h3 id="upcoming-title">{t('upcoming.title')}</h3>
-        <button type="button" className="more" onClick={onOpenCommitments}>
-          {t('upcoming.more')}
+        <button type="button" className="more" onClick={() => onOpenCommitments()}>
+          {more > 0 ? t('upcoming.moreCount', { count: more }) : t('upcoming.more')}
         </button>
       </div>
       <div className="list">
@@ -42,15 +62,28 @@ export function UpcomingList({
           <p className="empty">{t('upcoming.empty', { last: margin.D })}</p>
         ) : (
           next.map((item) => (
-            <div className="row" key={item.id}>
-              <span className="tile" aria-hidden="true">
-                {dueOf(item)}
-              </span>
-              <span className="tx">
-                <b>{item.name}</b>
-                <span>{when(dueOf(item))}</span>
-              </span>
-              <span className="val">{formatBRL(item.amount)}</span>
+            <div className={`row${item.late ? ' late' : ''}`} key={item.key}>
+              <button
+                type="button"
+                className="row-main"
+                onClick={() =>
+                  item.kind === 'bill'
+                    ? onOpenCards(item.targetId)
+                    : onOpenCommitments(item.targetId)
+                }
+              >
+                <span className="tile" aria-hidden="true">
+                  {Number(item.date.slice(8, 10))}
+                </span>
+                <span className="tx">
+                  <b>
+                    {item.kind === 'bill' ? t('upcoming.bill', { name: item.name }) : item.name}
+                  </b>
+                  <span>{when(item)}</span>
+                </span>
+                <span className="val">{formatBRL(item.amount)}</span>
+                <Icon name="chev" className="upcoming-chev" />
+              </button>
             </div>
           ))
         )}

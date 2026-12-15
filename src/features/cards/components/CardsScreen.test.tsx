@@ -9,7 +9,8 @@ describe('CardsScreen', () => {
     await renderWithStore(<CardsScreen />, {
       now: TODAY,
       data: {
-        cards: [card()],
+        // Cadastrado em dezembro: a fatura de novembro não é cobrada.
+        cards: [card({ createdOn: '2026-12-01' })],
         installments: [installment()],
         variableExpenses: [
           variable(),
@@ -33,7 +34,7 @@ describe('CardsScreen', () => {
     await renderWithStore(<CardsScreen />, {
       now: TODAY,
       data: {
-        cards: [card()],
+        cards: [card({ createdOn: '2026-12-01' })],
         variableExpenses: [variable()],
         monthOverrides: [
           {
@@ -47,7 +48,8 @@ describe('CardsScreen', () => {
       },
     });
     const nubank = screen.getByRole('article', { name: 'Nubank' });
-    expect(within(nubank).getByText('Fatura informada')).toBeInTheDocument();
+    expect(within(nubank).getByText('Fatura aberta')).toBeInTheDocument();
+    expect(within(nubank).getByText(/Fatura informada: R\$\s1\.000,00/)).toBeInTheDocument();
     expect(within(nubank).getByText('R$ 1.000,00')).toBeInTheDocument();
     expect(
       within(nubank).getByRole('img', { name: /Lançado R\$\s.* de R\$\s1\.000,00 informados/ })
@@ -114,10 +116,17 @@ describe('CardsScreen', () => {
   it('marca a fatura como paga e propaga para as parcelas do cartão', async () => {
     const { store } = await renderWithStore(<CardsScreen />, {
       now: TODAY,
-      data: { cards: [card()], installments: [installment()] },
+      data: { cards: [card({ createdOn: '2026-12-01' })], installments: [installment()] },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Marcar fatura como paga: Nubank' }));
+    // Fatura ainda aberta (fecha dia 20): só marca depois de confirmar (DADOS-17).
+    fireEvent.click(screen.getByRole('button', { name: 'Paguei antes de fechar: Nubank' }));
+    expect(store.getState().data.monthOverrides).toHaveLength(0);
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: /Marcar R\$\s350,00 como pagos/,
+      })
+    );
 
     const types = store.getState().data.monthOverrides.map((override) => override.type);
     expect(types).toEqual(expect.arrayContaining(['cardBillPayment', 'installmentPayment']));
@@ -143,7 +152,7 @@ describe('CardsScreen', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Adicionar' }));
 
     const nubank = screen.getByRole('article', { name: 'Nubank' });
-    expect(within(nubank).getByText(/R\$ 1\.500,00/)).toBeInTheDocument();
+    expect(within(nubank).getByText(/Fatura informada: R\$\s1\.500,00/)).toBeInTheDocument();
     expect(within(nubank).getByLabelText('Valor da fatura no banco (opcional)')).toHaveValue(
       '1.500,00'
     );
@@ -162,7 +171,7 @@ describe('CardsScreen', () => {
     fireEvent.change(input, { target: { value: '987,65' } });
     fireEvent.blur(input);
 
-    expect(within(nubank).getByText(/R\$ 987,65/)).toBeInTheDocument();
+    expect(within(nubank).getByText(/Fatura informada: R\$\s987,65/)).toBeInTheDocument();
     const [override] = store.getState().data.monthOverrides;
     expect(override).toMatchObject({ type: 'cardBillAmount', monthKey: '2027-01', amount: 987.65 });
   });

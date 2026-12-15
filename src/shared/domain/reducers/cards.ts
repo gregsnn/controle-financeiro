@@ -5,6 +5,7 @@ function normalizeCard(card: CardBillItem, order: number): Card {
   if (card.color) normalized.color = card.color;
   if (card.dueDay !== undefined) normalized.dueDay = card.dueDay;
   if (card.closingDay !== undefined) normalized.closingDay = card.closingDay;
+  if (card.createdOn) normalized.createdOn = card.createdOn;
   return normalized;
 }
 
@@ -14,6 +15,7 @@ function sameCard(a: Card, b: Card): boolean {
     a.color === b.color &&
     a.dueDay === b.dueDay &&
     a.closingDay === b.closingDay &&
+    a.createdOn === b.createdOn &&
     a.order === b.order
   );
 }

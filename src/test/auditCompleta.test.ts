@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OverflowMenu } from '../app/components/OverflowMenu';
@@ -30,6 +30,30 @@ import { buildExportData } from '../shared/persistence/backup/exportData';
 import { emptyFinanceData } from '../shared/persistence/schema';
 import { CATEGORIES } from '../shared/ui/constants';
 import { card, fixed, installment, revenue, TODAY, variable } from './fixtures';
+import { renderWithStore } from './renderWithStore';
+import type { Card } from '../shared/domain/types';
+import { CardsScreen } from '../features/cards';
+import { createCard } from '../features/cards/components/cardForm';
+import { FixedCommitments } from '../features/expenses';
+import { TodayScreen } from '../features/today';
+import { selectUpcoming } from '../features/today/components/upcoming';
+import { savedText } from '../features/capture/components/captureView';
+import {
+  planRevenueEdit,
+  revenueOverridesToMove,
+} from '../features/revenues/components/revenueEdit';
+import { effectiveDay } from '../shared/lib/dates';
+import {
+  billStatus,
+  projectCardBill,
+  selectCycleForMonth,
+  selectEarlierBills,
+  selectOpenCycle,
+  type CardBillData,
+} from '../shared/selectors/cardCycle';
+import { selectCardProjections, type CardProjection } from '../shared/state/selectors';
+import { planInstallmentSettle } from '../shared/state/useUndoableRemoval';
+import { billLabel, faceModel } from '../shared/ui/cardFace/faceModel';
 
 /** Regressões do teste completo de 15/12/2026 (correções, etapa 1). */
 
@@ -443,5 +467,532 @@ describe('TELAS-02: menu ⋮ abre dentro da tela', () => {
     expect(left).toBeGreaterThanOrEqual(8);
     expect(left + 276).toBeLessThanOrEqual(320 - 8);
     vi.restoreAllMocks();
+  });
+});
+
+/* ---------------------------------------------------------------------------------------
+ * Etapa 2 · Faturas e contas certas
+ * ------------------------------------------------------------------------------------- */
+
+const DEC_15 = () => new Date(2026, 11, 15, 12);
+const JAN_1 = () => new Date(2027, 0, 1, 9);
+const nubankCard = (over: Partial<Card> = {}) => card({ ...over });
+const santanderCard = (over: Partial<Card> = {}) =>
+  card({ id: 'card_san', name: 'Santander', closingDay: 3, dueDay: 10, ...over });
+const interCard = (over: Partial<Card> = {}) =>
+  card({ id: 'card_inter', name: 'Inter', closingDay: null, dueDay: null, ...over });
+
+const billData = (over: Partial<CardBillData> = {}): CardBillData => ({
+  fixedExpenses: [],
+  variableExpenses: [],
+  installments: [],
+  monthOverrides: [],
+  ...over,
+});
+
+const faceOf = (projection: CardProjection, today: string, viewMonth: string) =>
+  faceModel({
+    cycle: projection.cycle,
+    bill: projection.bill,
+    status: projection.status,
+    earlier: projection.earlier,
+    today,
+    viewMonth,
+  });
+
+describe('DADOS-19: fatura vencida e não paga continua visível nos meses seguintes', () => {
+  it('em 01/01, as faturas de dezembro não pagas aparecem como vencidas, no topo', async () => {
+    const { store } = await createTestStore({
+      now: JAN_1,
+      data: {
+        cards: [nubankCard(), santanderCard(), interCard()],
+        variableExpenses: [
+          variable({ id: 'v_nu', amount: 758.6, date: '2026-12-14', monthKey: '2026-12' }),
+          variable({
+            id: 'v_san',
+            card: 'card_san',
+            amount: 619.89,
+            date: '2026-11-25',
+            monthKey: '2026-11',
+          }),
+          variable({
+            id: 'v_inter',
+            card: 'card_inter',
+            amount: 399.9,
+            date: '2026-12-12',
+            monthKey: '2026-12',
+          }),
+        ],
+      },
+    });
+    const state = store.getState();
+    expect(state.viewMonth).toBe('2027-01');
+    const faces = Object.fromEntries(
+      selectCardProjections(state).map((projection) => [
+        projection.card.id,
+        faceOf(projection, state.today, state.viewMonth),
+      ])
+    );
+    expect([faces.card_nu.which, faces.card_nu.value, faces.card_nu.status]).toEqual([
+      'earlier',
+      758.6,
+      'Vencida há 5 dias',
+    ]);
+    expect([faces.card_san.value, faces.card_san.status]).toEqual([619.89, 'Vencida há 22 dias']);
+    // Sem fechamento: a fatura de dezembro (mês-calendário) também continua.
+    expect([faces.card_inter.which, faces.card_inter.value]).toEqual(['earlier', 399.9]);
+  });
+
+  it('paga, sai da lista; a vencida aparece em Cartões com "Marcar fatura como paga"', async () => {
+    const { store } = await renderWithStore(createElement(CardsScreen), {
+      now: JAN_1,
+      data: {
+        cards: [santanderCard()],
+        variableExpenses: [
+          variable({ card: 'card_san', amount: 200, date: '2026-11-25', monthKey: '2026-11' }),
+        ],
+      },
+    });
+    const santander = screen.getByRole('article', { name: 'Santander' });
+    expect(within(santander).getAllByText('Vencida há 22 dias').length).toBeGreaterThan(0);
+    fireEvent.click(
+      within(santander).getByRole('button', {
+        name: /Marcar fatura como paga: Santander, Fatura fechada em 3 de dezembro/,
+      })
+    );
+    const state = store.getState();
+    expect(selectCardProjections(state)[0].earlier).toHaveLength(0);
+  });
+});
+
+describe('DADOS-17: fatura aberta paga antes de fechar', () => {
+  it('pede confirmação; compra depois do pagamento fica a pagar (não some)', async () => {
+    const { store } = await renderWithStore(createElement(CardsScreen), {
+      now: DEC_15,
+      data: {
+        cards: [nubankCard({ createdOn: '2026-12-01' })],
+        variableExpenses: [variable({ amount: 758.6, date: '2026-12-10' })],
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Paguei antes de fechar: Nubank' }));
+    expect(store.getState().data.monthOverrides).toHaveLength(0);
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/ainda está aberta/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: /Marcar R\$\s758,60 como pagos/ }));
+    expect(store.getState().data.monthOverrides[0]).toMatchObject({
+      type: 'cardBillPayment',
+      paid: true,
+      amount: 758.6,
+    });
+    expect(selectCardProjections(store.getState())[0].status.state).toBe('paid');
+
+    store.actions.add('variableExpenses', {
+      ...variable({ id: 'v_depois', amount: 500, date: '2026-12-15' }),
+    });
+    const [projection] = selectCardProjections(store.getState());
+    expect(projection.status).toMatchObject({ state: 'open', afterPayment: 500, remaining: 500 });
+    const face = faceOf(projection, '2026-12-15', '2026-12');
+    expect(face.value).toBe(500);
+    expect(face.note).toMatch(/R\$\s500,00 depois do pagamento/);
+  });
+
+  it('pagamento antigo (sem valor gravado) continua valendo a fatura inteira', () => {
+    const cycle = selectCycleForMonth(nubankCard(), '2026-11');
+    const status = billStatus(
+      nubankCard(),
+      cycle,
+      { launched: 300, items: [], manual: null },
+      [{ id: 'o', type: 'cardBillPayment', itemId: 'card_nu', monthKey: '2026-11', paid: true }],
+      '2026-12-15'
+    );
+    expect(status.state).toBe('paid');
+  });
+});
+
+describe('DADOS-30: informado menor que o lançado não esconde o lançado', () => {
+  it('mostra o maior e avisa quanto o lançado passou', () => {
+    const cycle = selectOpenCycle(nubankCard(), '2026-12-15');
+    const bill = { launched: 758.6, items: [], manual: 500 };
+    const status = billStatus(nubankCard(), cycle, bill, [], '2026-12-15');
+    expect(status).toMatchObject({ total: 758.6, launchedAboveInformed: 258.6 });
+    const face = faceModel({
+      cycle,
+      bill,
+      status,
+      earlier: [],
+      today: '2026-12-15',
+      viewMonth: '2026-12',
+    });
+    expect(face.value).toBe(758.6);
+    expect(face.note).toMatch(/Lançado passou do informado em R\$\s258,60/);
+  });
+});
+
+describe('DADOS-04 / USO-18: "paguei …" só marca o que foi nomeado e diz o que marcou', () => {
+  const payContext: CaptureContext = {
+    ...context,
+    cards: [{ id: 'card_inter', name: 'Inter' }],
+    paymentTargets: [
+      {
+        id: 'card_inter',
+        label: 'Inter',
+        type: 'cardBill',
+        amount: 399.9,
+        detail: 'Fatura fechada',
+      },
+      { id: 'fix_net', label: 'Internet', type: 'fixedExpense', amount: 119.9, done: false },
+      { id: 'fix_luz', label: 'Luz', type: 'fixedExpense', amount: 180, done: false },
+    ],
+  };
+
+  it('"paguei internet" marca a conta Internet, não a fatura do Inter', async () => {
+    const { draft } = parseCaptureInput('paguei internet', payContext);
+    expect(draft.fields).toMatchObject({
+      paymentTarget: 'fix_net',
+      paymentTargetType: 'fixedExpense',
+    });
+    expect(draft.fields.card).toBeUndefined();
+    const { calls, actions } = recordingActions();
+    await executeCaptureDraft(draft, payContext, actions);
+    expect(calls).toEqual([['setFixedExpensePaid', 'fix_net', true]]);
+    expect(savedText(draft, payContext, '')).toBe('Conta Internet, R$ 119,90, marcada como paga');
+  });
+
+  it('"paguei inter" marca a fatura e diz qual e quanto', () => {
+    const { draft } = parseCaptureInput('paguei inter', payContext);
+    expect(draft.fields).toMatchObject({ paymentTargetType: 'cardBill' });
+    expect(savedText(draft, payContext, '')).toBe(
+      'Fatura fechada do Inter, R$ 399,90, marcada como paga'
+    );
+  });
+
+  it('conta e cartão com o mesmo nome vão para a conferência', () => {
+    const { draft } = parseCaptureInput('paguei inter', {
+      ...payContext,
+      paymentTargets: [
+        ...(payContext.paymentTargets ?? []),
+        { id: 'fix_inter', label: 'Inter', type: 'fixedExpense', amount: 50 },
+      ],
+    });
+    expect(draft.fields.paymentTarget).toBeUndefined();
+    expect(draft.fields.card).toBeUndefined();
+    expect(draft.missingFields).toContain('target');
+  });
+});
+
+describe('DADOS-16: encerrar parcelamento não mexe em fatura fechada; Quitar', () => {
+  const geladeira = () =>
+    installment({
+      id: 'inst_gel',
+      name: 'Geladeira',
+      card: 'card_san',
+      installmentValue: 320.89,
+      startMonth: '2026-06',
+    });
+
+  it('encerrar em dezembro mantém a parcela da fatura que fechou dia 3', async () => {
+    const { store } = await createTestStore({
+      now: DEC_15,
+      data: { cards: [santanderCard()], installments: [geladeira()] },
+    });
+    const undo = createUndoableRemoval(store).close('installments', 'inst_gel');
+    const data = store.getState().data;
+    expect(data.installments[0].closedAt).toBe('2026-12');
+    const closed = selectCycleForMonth(santanderCard(), '2026-12');
+    expect(projectCardBill(santanderCard(), closed, data).launched).toBe(320.89);
+    const next = selectCycleForMonth(santanderCard(), '2027-01');
+    expect(projectCardBill(santanderCard(), next, data).launched).toBe(0);
+    undo();
+    expect(store.getState().data.installments[0].closedAt).toBeNull();
+  });
+
+  it('Quitar lança o restante como gasto de hoje no cartão (e tem Desfazer)', async () => {
+    const { store } = await createTestStore({
+      now: DEC_15,
+      data: { cards: [santanderCard()], installments: [geladeira()] },
+    });
+    expect(planInstallmentSettle(geladeira(), santanderCard(), '2026-12-15')).toEqual({
+      closedAt: '2026-12',
+      count: 3,
+      amount: 962.67,
+    });
+    const undo = createUndoableRemoval(store).settle('inst_gel', (count) => `Quitação (${count})`);
+    let data = store.getState().data;
+    expect(data.installments[0].closedAt).toBe('2026-12');
+    expect(data.variableExpenses).toEqual([
+      expect.objectContaining({
+        name: 'Quitação (3)',
+        amount: 962.67,
+        date: '2026-12-15',
+        card: 'card_san',
+        paymentMethod: 'cartao',
+      }),
+    ]);
+    undo?.();
+    data = store.getState().data;
+    expect(data.installments[0].closedAt).toBeNull();
+    expect(data.variableExpenses).toHaveLength(0);
+  });
+});
+
+describe('DADOS-25: "Fatura aberta" só quando está aberta; nada antes do cadastro', () => {
+  it('mês passado: a fatura que fechou e venceu é "Fatura fechada", "Vencida há 35 dias"', () => {
+    const cycle = selectCycleForMonth(santanderCard(), '2026-11');
+    const bill = { launched: 419.89, items: [], manual: null };
+    const status = billStatus(santanderCard(), cycle, bill, [], '2026-12-15');
+    const face = faceModel({
+      cycle,
+      bill,
+      status,
+      earlier: [],
+      today: '2026-12-15',
+      viewMonth: '2026-11',
+    });
+    expect([face.label, face.status]).toEqual(['Fatura fechada', 'Vencida há 35 dias']);
+    const open = selectOpenCycle(santanderCard(), '2026-12-15');
+    expect(billLabel(open, billStatus(santanderCard(), open, bill, [], '2026-12-15'))).toBe(
+      'Fatura aberta'
+    );
+  });
+
+  it('cartão cadastrado hoje não cobra faturas que venceram antes', () => {
+    const fresh = santanderCard({ createdOn: '2026-12-15' });
+    const nov = selectCycleForMonth(fresh, '2026-11');
+    const status = billStatus(
+      fresh,
+      nov,
+      { launched: 100, items: [], manual: null },
+      [],
+      '2026-12-15'
+    );
+    expect(status.state).toBe('beforeCard');
+    expect(
+      selectEarlierBills(
+        fresh,
+        billData({
+          variableExpenses: [
+            variable({ card: 'card_san', amount: 50, date: '2026-11-20', monthKey: '2026-11' }),
+          ],
+        }),
+        '2026-12-15'
+      )
+    ).toHaveLength(0);
+    expect(
+      createCard({ name: 'C6', dueDay: 12, closingDay: 5, initialBill: null }, '2026-12-15')
+    ).toMatchObject({ createdOn: '2026-12-15' });
+  });
+});
+
+describe('DADOS-31: dia 31 em fevereiro é o último dia do mês', () => {
+  it('Compromissos mostra "vence dia 28" para a fixa do dia 31', async () => {
+    expect(effectiveDay(31, '2027-02')).toBe(28);
+    expect(effectiveDay(31, '2028-02')).toBe(29);
+    await renderWithStore(createElement(FixedCommitments), {
+      now: () => new Date(2027, 1, 10, 12),
+      data: { fixedExpenses: [fixed({ id: 'fix_cond', name: 'Condomínio', dueDay: 31 })] },
+    });
+    expect(screen.getByText(/vence dia 28/)).toBeInTheDocument();
+    expect(screen.queryByText(/vence dia 31/)).not.toBeInTheDocument();
+  });
+});
+
+describe('DADOS-32: receita não vira "recebida" sozinha', () => {
+  it('depois do dia fica a confirmar; a sobra não muda', async () => {
+    const { buildMonthView } = await import('../shared/selectors/buildMonth');
+    const { selectMonthMargin } = await import('../shared/selectors/monthMargin');
+    const { parseMonthKey } = await import('../shared/lib/dates');
+    const freela = revenue({
+      id: 'rev_freela',
+      name: 'Freela',
+      baseAmount: 1200,
+      paymentDay: 20,
+      recurring: false,
+      startMonth: '2026-12',
+    });
+    const state = {
+      fixedExpenses: [],
+      installments: [],
+      monthOverrides: [],
+      revenues: [freela],
+      today: '2026-12-21',
+    };
+    const view = buildMonthView(state, parseMonthKey('2026-12'));
+    expect(view.revenues[0]).toMatchObject({ received: false, toConfirm: true });
+    const confirmed = buildMonthView(
+      {
+        ...state,
+        monthOverrides: [
+          {
+            id: 'o',
+            type: 'revenuePayment',
+            itemId: 'rev_freela',
+            monthKey: '2026-12',
+            paid: true,
+          },
+        ],
+      },
+      parseMonthKey('2026-12')
+    );
+    const margin = (v: typeof view) =>
+      selectMonthMargin({ monthView: v, monthKey: '2026-12', today: '2026-12-21' });
+    expect(margin(view).S).toBe(margin(confirmed).S);
+    expect(margin(view).toReceive).toBe(1200);
+  });
+});
+
+describe('Receita: editar o valor pergunta "só este mês / daqui em diante"', () => {
+  const fields = {
+    name: 'Salário',
+    amount: 8000,
+    startMonth: '2026-01',
+    paymentDay: 5,
+    recurring: true,
+  };
+
+  it('daqui em diante encerra a receita antiga; só este mês vira valor do mês', () => {
+    const plan = planRevenueEdit(revenue(), fields, '2026-12', 'forward', 'rev_new');
+    expect(plan).toMatchObject({
+      kind: 'split',
+      closeOld: { endMonth: '2026-11' },
+      next: { id: 'rev_new', baseAmount: 8000, startMonth: '2026-12' },
+    });
+    expect(planRevenueEdit(revenue(), fields, '2026-12', 'month', 'x')).toEqual({
+      kind: 'monthOnly',
+      patch: { name: 'Salário' },
+      amount: 8000,
+    });
+    // Mudar o dia não deixa escolher "só este mês".
+    expect(
+      planRevenueEdit(revenue(), { ...fields, paymentDay: 10 }, '2026-12', 'month', 'y').kind
+    ).toBe('split');
+    // Receita que começa no mês visto: grava no próprio registro.
+    expect(
+      planRevenueEdit(
+        revenue({ startMonth: '2026-12' }),
+        { ...fields, startMonth: '2026-12' },
+        '2026-12',
+        'forward',
+        'z'
+      ).kind
+    ).toBe('inPlace');
+  });
+
+  it('o recebimento de dezembro passa para a receita nova', () => {
+    const { move } = revenueOverridesToMove(
+      [
+        { id: 'a', type: 'revenuePayment', itemId: 'rev_salario', monthKey: '2026-12', paid: true },
+        { id: 'b', type: 'revenuePayment', itemId: 'rev_salario', monthKey: '2026-11', paid: true },
+      ],
+      'rev_salario',
+      '2026-12'
+    );
+    expect(move.map((item) => item.id)).toEqual(['a']);
+  });
+});
+
+describe('TELAS-01 / DADOS-26: Próximos vencimentos', () => {
+  it('atrasadas primeiro, faturas junto, sem fixa paga no cartão', () => {
+    const projections: CardProjection[] = [santanderCard()].map((item) => {
+      const data = billData({
+        variableExpenses: [
+          variable({ card: 'card_san', amount: 200, date: '2026-11-25', monthKey: '2026-11' }),
+        ],
+      });
+      const cycle = selectOpenCycle(item, '2026-12-15');
+      const bill = projectCardBill(item, cycle, data);
+      return {
+        card: item,
+        cycle,
+        bill,
+        status: billStatus(item, cycle, bill, [], '2026-12-15'),
+        earlier: selectEarlierBills(item, data, '2026-12-15'),
+      };
+    });
+    const fixedItems = [
+      { ...fixed(), paid: false },
+      { ...fixed({ id: 'fix_luz', name: 'Luz', dueDay: 18 }), paid: false },
+      {
+        ...fixed({
+          id: 'fix_acad',
+          name: 'Academia',
+          dueDay: 28,
+          paymentMethod: 'cartao',
+          card: 'card_san',
+        }),
+        paid: false,
+      },
+    ];
+    const items = selectUpcoming(fixedItems, projections, '2026-12', '2026-12-15');
+    expect(items.map((item) => [item.name, item.late])).toEqual([
+      ['Aluguel', true],
+      ['Santander', true],
+      ['Luz', false],
+    ]);
+  });
+
+  it('cada linha abre o item', async () => {
+    const onOpenCommitments = vi.fn();
+    const onOpenCards = vi.fn();
+    await renderWithStore(
+      createElement(TodayScreen, {
+        onAddRevenue: vi.fn(),
+        onOpenCards,
+        onOpenCommitments,
+      }),
+      {
+        now: DEC_15,
+        data: {
+          revenues: [revenue()],
+          fixedExpenses: [fixed()],
+          cards: [santanderCard()],
+          variableExpenses: [
+            variable({ card: 'card_san', amount: 200, date: '2026-11-25', monthKey: '2026-11' }),
+          ],
+        },
+      }
+    );
+    const list = screen.getByRole('region', { name: 'Próximos vencimentos' });
+    expect(within(list).getByText('Atrasada há 10 dias')).toBeInTheDocument();
+    fireEvent.click(within(list).getByRole('button', { name: /Aluguel/ }));
+    expect(onOpenCommitments).toHaveBeenCalledWith('fix_aluguel');
+    fireEvent.click(within(list).getByRole('button', { name: /Fatura Santander/ }));
+    expect(onOpenCards).toHaveBeenCalledWith('card_san');
+  });
+});
+
+describe('TELAS-12 / DADOS-42: Hoje → Cartões abre a fatura clicada; nenhum cartão some', () => {
+  it('a face abre a fatura daquele cartão; o terceiro aparece como "+1 cartão"', async () => {
+    const onOpenCards = vi.fn();
+    await renderWithStore(
+      createElement(TodayScreen, {
+        onAddRevenue: vi.fn(),
+        onOpenCards,
+        onOpenCommitments: vi.fn(),
+      }),
+      {
+        now: DEC_15,
+        data: { cards: [nubankCard(), santanderCard(), interCard()] },
+      }
+    );
+    const bills = screen.getByRole('region', { name: 'Faturas' });
+    expect(within(bills).getByText('2 de 3 cartões · ver todos')).toBeInTheDocument();
+    // O que não cabe aparece com o nome (aqui o Santander, que só vence em janeiro).
+    expect(
+      within(bills).getByRole('button', { name: /\+1 cartão · Santander/ })
+    ).toBeInTheDocument();
+    fireEvent.click(within(bills).getByRole('button', { name: /^Nubank/ }));
+    expect(onOpenCards).toHaveBeenCalledWith('card_nu');
+  });
+
+  it('Cartões abre já com a fatura pedida', async () => {
+    await renderWithStore(createElement(CardsScreen, { focusCardId: 'card_san' }), {
+      now: DEC_15,
+      data: { cards: [nubankCard(), santanderCard()] },
+    });
+    const open = screen
+      .getAllByRole('article')
+      .filter((article) => article.querySelector('details')?.open)
+      .map((article) => article.getAttribute('aria-labelledby'));
+    expect(open).toEqual(['card-card_san']);
   });
 });

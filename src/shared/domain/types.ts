@@ -163,6 +163,8 @@ export interface MonthViewRevenue extends Revenue {
   /** Valor do mês (override de `revenueAmount` ou `baseAmount`). */
   amount: number;
   received: boolean;
+  /** O dia já chegou (mês corrente) e o recebimento ainda não foi confirmado (DADOS-32). */
+  toConfirm?: boolean;
 }
 
 export interface MonthView {
@@ -193,4 +195,9 @@ export interface CardBillItem {
   color?: string;
   dueDay?: number | null;
   closingDay?: number | null;
+  /**
+   * Dia do cadastro (`YYYY-MM-DD`). Faturas que venceram antes dele não são cobradas
+   * (já foram pagas no banco). Cartões antigos não têm.
+   */
+  createdOn?: string;
 }

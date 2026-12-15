@@ -3,10 +3,11 @@ import { DEFAULT_CARD_ID, OVERRIDE_TYPES } from '../domain/constants';
 import { createOverrideMutations } from '../domain/overrides/facade';
 import type { FixedExpense, MonthView, OverrideType } from '../domain/types';
 import {
+  billTotal,
   cycleBillMonth,
   projectCardBill,
   selectCardCycle,
-  selectPayableCycle,
+  selectPayableBill,
   type OpenCycle,
 } from '../selectors/cardCycle';
 import { getExpenseCard } from '../selectors/summarySelectors';
@@ -46,11 +47,13 @@ export interface MonthOverrideActions {
    */
   setShownCardBill: (card: string, amount: number | null) => void;
   /**
-   * Marca a fatura de um ciclo como paga, no mês do fechamento, e propaga para as fixas
-   * (no mês do vencimento de cada uma) e parcelas que estão nessa fatura.
+   * Marca a fatura de um ciclo como paga, no mês do fechamento, com o valor pago (o total
+   * de agora, se não for dado), e propaga para as fixas (no mês do vencimento de cada uma)
+   * e parcelas que estão nessa fatura. Compras lançadas depois no mesmo ciclo reabrem a
+   * fatura com o que entrou depois do pagamento (DADOS-17).
    */
-  setCardBillPaidForCycle: (card: string, cycle: OpenCycle, paid: boolean) => void;
-  /** Igual, para a fatura a pagar agora (a fechada no mês, ou a do ciclo mostrado). */
+  setCardBillPaidForCycle: (card: string, cycle: OpenCycle, paid: boolean, amount?: number) => void;
+  /** Igual, para a fatura a pagar agora (a anterior mais antiga não paga, ou a mostrada). */
   setPayableCardBillPaid: (card: string, paid: boolean) => void;
   setMonthFixedExpenseAmount: (fixedExpenseId: string, amount: number | null) => void;
   setMonthRevenueAmount: (revenueId: string, amount: number | null) => void;
@@ -68,18 +71,32 @@ export function createMonthOverrideActions(store: FinanceStore): MonthOverrideAc
     createOverrideMutations(monthKey, { upsertMonthOverride, clearMonthOverride });
   const mutations = () => mutationsFor(store.getState().viewMonth);
 
-  const payableCycle = (cardId: string) => {
-    const { data, viewMonth, today } = store.getState();
-    const card = data.cards.find((item) => item.id === cardId);
-    return card ? selectPayableCycle(card, viewMonth, today) : null;
-  };
-
-  const setCardBillPaidForCycle = (cardId: string, cycle: OpenCycle, paid: boolean) => {
+  const setCardBillPaidForCycle = (
+    cardId: string,
+    cycle: OpenCycle,
+    paid: boolean,
+    amount?: number
+  ) => {
     const { data } = store.getState();
     const card = data.cards.find((item) => item.id === cardId) ?? { id: cardId, name: cardId };
     const billMonth = cycleBillMonth(cycle);
-    mutationsFor(billMonth).setPaid(OVERRIDE_TYPES.CARD_BILL_PAYMENT, cardId, paid);
-    projectCardBill(card, cycle, data).items.forEach((item) => {
+    const bill = projectCardBill(card, cycle, data);
+    if (paid) {
+      upsertMonthOverride({
+        type: OVERRIDE_TYPES.CARD_BILL_PAYMENT,
+        itemId: cardId,
+        monthKey: billMonth,
+        paid: true,
+        amount: amount ?? billTotal(bill),
+      });
+    } else {
+      clearMonthOverride({
+        type: OVERRIDE_TYPES.CARD_BILL_PAYMENT,
+        itemId: cardId,
+        monthKey: billMonth,
+      });
+    }
+    bill.items.forEach((item) => {
       if (item.kind === 'fixed') {
         mutationsFor((item.date ?? billMonth).slice(0, 7)).setPaid(
           OVERRIDE_TYPES.FIXED_EXPENSE_PAYMENT,
@@ -104,9 +121,14 @@ export function createMonthOverrideActions(store: FinanceStore): MonthOverrideAc
     },
     setCardBillPaidForCycle,
     setPayableCardBillPaid: (card, paid) => {
-      const cycle = payableCycle(card);
-      if (cycle) setCardBillPaidForCycle(card, cycle, paid);
-      else mutations().setPaid(OVERRIDE_TYPES.CARD_BILL_PAYMENT, card, paid);
+      const { data, viewMonth, today } = store.getState();
+      const stored = data.cards.find((item) => item.id === card);
+      if (!stored) {
+        mutations().setPaid(OVERRIDE_TYPES.CARD_BILL_PAYMENT, card, paid);
+        return;
+      }
+      const payable = selectPayableBill(stored, data, viewMonth, today);
+      setCardBillPaidForCycle(card, payable.cycle, paid, payable.status.total);
     },
     setMonthFixedExpenseAmount: (id, amount) => mutations().setFixedExpenseAmount(id, amount),
     setMonthRevenueAmount: (id, amount) => mutations().setRevenueAmount(id, amount),

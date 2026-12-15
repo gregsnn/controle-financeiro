@@ -226,9 +226,19 @@ export function buildParsedRows(draft: CaptureDraft, context: CaptureContext): P
   }
 
   if (intent === 'markAsPaid') {
-    const target = context.paymentTargets?.find((item) => item.id === fields.paymentTarget);
+    const target = paidTarget(draft, context);
     const card = fields.card ? cardNames(context)[String(fields.card)] : undefined;
-    row('target', t('field.target'), target?.label ?? card ?? null);
+    row(
+      'target',
+      t('field.target'),
+      target ? targetText(target) : (card ?? null),
+      target?.type === 'cardBill' && target.open
+        ? target.closesDay
+          ? t('reason.billOpen', { day: target.closesDay })
+          : t('reason.billOpenMonth')
+        : undefined,
+      target?.type === 'cardBill' ? { cardId: target.id } : {}
+    );
   } else if (intent !== 'revenue') {
     const needsCard = missing.has('card');
     row(
@@ -290,6 +300,10 @@ export function savedText(draft: CaptureDraft, context: CaptureContext, fallback
       amount: formatBRL(Number(fields.amount)),
     });
   }
+  if (intent === 'markAsPaid' && !fields.existingLabel) {
+    const target = paidTarget(draft, context);
+    if (target) return paidText(target);
+  }
   if (intent === 'markAsPaid' && fields.existingLabel) {
     const name = String(fields.existingLabel);
     const base = t(
@@ -333,4 +347,47 @@ export function savedText(draft: CaptureDraft, context: CaptureContext, fallback
         })()
       : t('impact.savedSimple', { name, amount: formatBRL(Number(fields.amount)) });
   return via ? `${base}${t('impact.via', { method: via })}` : base;
+}
+
+/** O item que "paguei …" vai marcar: o alvo nomeado ou, só com o cartão, a fatura dele. */
+export function paidTarget(
+  draft: CaptureDraft,
+  context: CaptureContext
+): CapturePaymentTarget | undefined {
+  const { fields } = draft;
+  const targets = context.paymentTargets ?? [];
+  if (fields.paymentTarget) {
+    return targets.find(
+      (item) =>
+        item.id === fields.paymentTarget &&
+        (!fields.paymentTargetType || item.type === fields.paymentTargetType)
+    );
+  }
+  if (fields.card) {
+    return targets.find((item) => item.type === 'cardBill' && item.id === fields.card);
+  }
+  return undefined;
+}
+
+const KIND_KEYS = {
+  cardBill: 'target.cardBill',
+  fixedExpense: 'target.fixedExpense',
+  installment: 'target.installment',
+  revenue: 'target.revenue',
+} as const;
+
+/** "Fatura fechada do Inter, R$ 399,90" / "Conta Internet, R$ 119,90" (USO-18). */
+export function targetText(target: CapturePaymentTarget): string {
+  const what = t(KIND_KEYS[target.type], {
+    name: target.label,
+    detail: target.detail ?? t('target.billDefault'),
+  });
+  return target.amount !== undefined ? `${what}, ${formatBRL(target.amount)}` : what;
+}
+
+/** Confirmação depois de salvar: o item, o valor e o que foi marcado (USO-18). */
+export function paidText(target: CapturePaymentTarget): string {
+  return t(target.type === 'revenue' ? 'impact.markedReceived' : 'impact.markedPaid', {
+    what: targetText(target),
+  });
 }

@@ -3,6 +3,7 @@ import { OVERRIDE_TYPES } from '../../../../shared/domain/constants';
 import type { MonthViewFixedExpense } from '../../../../shared/domain/types';
 import { formatBRL } from '../../../../shared/lib/format/currency';
 import { formatMonthName } from '../../../../shared/lib/format/intl';
+import { effectiveDay } from '../../../../shared/lib/dates';
 import { createFinanceId } from '../../../../shared/lib/ids';
 import { selectMonthFixedExpenseAmounts } from '../../../../shared/selectors/monthOverrideSelectors';
 import { useFinanceActions, useFinanceSelector } from '../../../../shared/state/hooks';
@@ -102,7 +103,7 @@ const GROUPS_OTHER: CommitmentGroup[] = [
  * Fixas do mês em Compromissos, agrupadas por urgência (atrasadas, próximos 7 dias, na
  * fatura, mais tarde, pagas), com o círculo de pago e o CRUD.
  */
-export function FixedCommitments() {
+export function FixedCommitments({ focusId }: { focusId?: string }) {
   const items = useFinanceSelector(selectMonthFixedExpenses);
   const rawItems = useFinanceSelector(selectFixedExpenses);
   const monthOverrides = useFinanceSelector(selectMonthOverrides);
@@ -111,8 +112,12 @@ export function FixedCommitments() {
   const today = useFinanceSelector(selectToday);
   const current = monthKey === today.slice(0, 7);
   const todayDay = Number(today.slice(8, 10));
-  const daysUntil = (item: MonthViewFixedExpense) =>
-    current && item.dueDay ? item.dueDay - todayDay : null;
+  // DADOS-31: o dia 31 em fevereiro vence no último dia do mês, como no Hoje e na fatura.
+  const dueOf = (item: MonthViewFixedExpense) => effectiveDay(item.dueDay, monthKey);
+  const daysUntil = (item: MonthViewFixedExpense) => {
+    const day = dueOf(item);
+    return current && day ? day - todayDay : null;
+  };
   const groupOf = (item: MonthViewFixedExpense) => {
     if (getExpenseCard(item)) return 'card';
     if (item.paid) return 'done';
@@ -185,6 +190,7 @@ export function FixedCommitments() {
     <CommitmentList<MonthViewFixedExpense, FixedExpenseFormState, FixedExpensePayload>
       labels={LABELS}
       items={sorted}
+      focusId={focusId}
       total={t('fixed.total', {
         amount: formatBRL(total),
         paid: paidCount,
@@ -234,8 +240,8 @@ export function FixedCommitments() {
             <>
               {onCard
                 ? t('fixed.onCard')
-                : item.dueDay
-                  ? t('fixed.dueShort', { day: item.dueDay })
+                : dueOf(item)
+                  ? t('fixed.dueShort', { day: dueOf(item) ?? 0 })
                   : t('fixed.noDue')}
               <span className="tags">
                 {!onCard && !item.paid && days !== null ? <DueTag days={days} /> : null}

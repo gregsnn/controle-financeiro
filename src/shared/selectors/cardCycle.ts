@@ -152,14 +152,6 @@ export function selectClosedCycle(
   };
 }
 
-/**
- * A fatura a pagar agora: a que já fechou no mês (se houver); senão, a do ciclo mostrado.
- * É a que "fatura nubank paga" marca na captura.
- */
-export function selectPayableCycle(card: CardBillItem, viewMonth: string, today: string) {
-  return selectClosedCycle(card, viewMonth, today) ?? selectCardCycle(card, viewMonth, today);
-}
-
 /** Fatura do ciclo marcada como paga (o pagamento vive no mês do fechamento). */
 export function isCardBillPaid(
   overrides: MonthOverride[],
@@ -175,6 +167,35 @@ export function isCardBillPaid(
       override.monthKey === month &&
       override.paid === true
   );
+}
+
+/** Pagamento gravado da fatura do ciclo: se foi marcada e, quando houver, quanto foi pago. */
+export interface CardBillPaymentInfo {
+  paid: boolean;
+  /** Valor pago (DADOS-17). `null` em pagamentos antigos, sem valor: vale a fatura inteira. */
+  amount: number | null;
+}
+
+export function cardBillPayment(
+  overrides: MonthOverride[],
+  cardId: string,
+  cycle: OpenCycle
+): CardBillPaymentInfo {
+  const month = cycleBillMonth(cycle);
+  const found = overrides.find(
+    (override) =>
+      !override.deletedAt &&
+      override.type === OVERRIDE_TYPES.CARD_BILL_PAYMENT &&
+      override.itemId === cardId &&
+      override.monthKey === month &&
+      override.paid === true
+  );
+  if (!found) return { paid: false, amount: null };
+  const amount = Number(found.amount);
+  return {
+    paid: true,
+    amount: Number.isFinite(amount) && found.amount !== undefined ? amount : null,
+  };
 }
 
 /**
@@ -296,4 +317,148 @@ export function selectCardBillGaps(
     });
   });
   return gaps;
+}
+
+/** Valor da fatura: o maior entre o informado e o lançado (DADOS-30). */
+export function billTotal(bill: Pick<ProjectedCardBill, 'launched' | 'manual'>): number {
+  return Math.max(bill.manual ?? 0, bill.launched);
+}
+
+/**
+ * Situação da fatura de um ciclo, em relação a hoje (DADOS-25):
+ * - `open`: o ciclo ainda não fechou;
+ * - `closed`: fechou e ainda não venceu (ou o vencimento não é conhecido);
+ * - `late`: venceu e não foi paga;
+ * - `paid`: paga (inteira; o que entrou depois do pagamento reabre);
+ * - `beforeCard`: venceu antes do cadastro do cartão, então já foi paga no banco;
+ * - `empty`: fechou sem nada a pagar.
+ */
+export type BillState = 'open' | 'closed' | 'late' | 'paid' | 'beforeCard' | 'empty';
+
+export interface BillStatus {
+  state: BillState;
+  /** `billTotal`: o maior entre o informado e o lançado. */
+  total: number;
+  /** Valor gravado no pagamento; `null` sem pagamento ou pagamento antigo sem valor. */
+  paidAmount: number | null;
+  /** Lançado depois do pagamento (compra no ciclo depois de pagar a fatura aberta). */
+  afterPayment: number;
+  /** O que falta pagar desta fatura. */
+  remaining: number;
+  /** Lançado acima do informado (o informado ficou para trás). */
+  launchedAboveInformed: number;
+}
+
+const toCents = (value: number) => Math.round(value * 100);
+
+/** O ciclo já fechou em `today`? Sem fechamento, o ciclo é o mês-calendário. */
+export const cycleHasClosed = (cycle: OpenCycle, today: string) =>
+  (cycle.closingDate ?? cycle.end) < today;
+
+export function billStatus(
+  card: CardBillItem,
+  cycle: OpenCycle,
+  bill: ProjectedCardBill,
+  overrides: MonthOverride[],
+  today: string
+): BillStatus {
+  const total = billTotal(bill);
+  const payment = cardBillPayment(overrides, card.id, cycle);
+  const afterCents =
+    payment.paid && payment.amount !== null
+      ? Math.max(0, toCents(total) - toCents(payment.amount))
+      : 0;
+  const aboveCents =
+    bill.manual !== null ? Math.max(0, toCents(bill.launched) - toCents(bill.manual)) : 0;
+  const base = {
+    total,
+    paidAmount: payment.paid ? payment.amount : null,
+    afterPayment: afterCents / 100,
+    launchedAboveInformed: aboveCents / 100,
+  };
+  if (payment.paid && afterCents === 0) return { ...base, state: 'paid', remaining: 0 };
+  const remaining = payment.paid ? afterCents / 100 : total;
+  const due = cycle.dueDate ?? cycle.end;
+  if (card.createdOn && due < card.createdOn) {
+    return { ...base, state: 'beforeCard', remaining: 0 };
+  }
+  if (!cycleHasClosed(cycle, today)) return { ...base, state: 'open', remaining };
+  if (toCents(remaining) === 0) return { ...base, state: 'empty', remaining: 0 };
+  const late = cycle.dueDate !== null && cycle.dueDate < today;
+  return { ...base, state: late ? 'late' : 'closed', remaining };
+}
+
+/** Ciclo anterior a `cycle` (o que fechou no fechamento anterior). */
+export function previousCycle(card: CardBillItem, cycle: OpenCycle): OpenCycle {
+  return selectCycleForMonth(card, addMonths(cycle.end.slice(0, 7), -1));
+}
+
+export interface CardCycleBill {
+  cycle: OpenCycle;
+  bill: ProjectedCardBill;
+  status: BillStatus;
+}
+
+/** Até quantos ciclos para trás uma fatura não paga continua aparecendo. */
+export const EARLIER_LOOKBACK = 12;
+
+/**
+ * Faturas de ciclos anteriores ao aberto hoje que ainda pedem atenção (DADOS-19): fechadas
+ * ou vencidas e não pagas continuam aparecendo nos meses seguintes, até serem pagas. A que
+ * fechou neste mês aparece mesmo paga, para dar para desmarcar.
+ *
+ * Até onde olhar: desde o cadastro do cartão (`createdOn`, no máximo 12 ciclos). Cartões
+ * antigos, sem data de cadastro, olham até as faturas que venceram no mês anterior, para
+ * não cobrar um histórico que nunca foi marcado no app. Mais antiga primeiro.
+ */
+export function selectEarlierBills(
+  card: CardBillItem,
+  data: CardBillData,
+  today: string
+): CardCycleBill[] {
+  const month = today.slice(0, 7);
+  const windowStart = card.createdOn ?? `${addMonths(month, -1)}-01`;
+  const found: CardCycleBill[] = [];
+  let cycle = previousCycle(card, selectOpenCycle(card, today));
+  for (let index = 0; index < EARLIER_LOOKBACK; index += 1) {
+    if ((cycle.dueDate ?? cycle.end) < windowStart) break;
+    const bill = projectCardBill(card, cycle, data);
+    const status = billStatus(card, cycle, bill, data.monthOverrides, today);
+    const pending = status.state === 'closed' || status.state === 'late';
+    const closedThisMonth = index === 0 && cycle.end.slice(0, 7) === month;
+    if (pending || (closedThisMonth && status.state === 'paid')) {
+      found.push({ cycle, bill, status });
+    }
+    cycle = previousCycle(card, cycle);
+  }
+  return found.reverse();
+}
+
+/**
+ * A fatura a pagar agora ("paguei nubank"): no mês corrente, a anterior mais antiga ainda
+ * não paga; senão, a do ciclo mostrado (que pode estar aberta: quem chama confirma).
+ */
+export function selectPayableBill(
+  card: CardBillItem,
+  data: CardBillData,
+  viewMonth: string,
+  today: string
+): CardCycleBill {
+  if (viewMonth === today.slice(0, 7)) {
+    const pending = selectEarlierBills(card, data, today).find(
+      (item) => item.status.state === 'closed' || item.status.state === 'late'
+    );
+    if (pending) return pending;
+  }
+  const cycle = selectCardCycle(card, viewMonth, today);
+  const bill = projectCardBill(card, cycle, data);
+  return { cycle, bill, status: billStatus(card, cycle, bill, data.monthOverrides, today) };
+}
+
+/**
+ * Mês da última fatura já fechada do cartão em `today` (o fechamento já passou). Parcelas
+ * até esse mês estão numa fatura fechada e não podem sair dela (DADOS-16).
+ */
+export function lastClosedBillMonth(card: CardBillItem, today: string): string {
+  return cycleBillMonth(previousCycle(card, selectOpenCycle(card, today)));
 }

@@ -69,7 +69,7 @@ export const expensesPtBR = {
   'entries.filter.cartoes': 'Cartões',
   'entries.filter.pix': 'Pix',
   'entries.filterEmpty': 'Nenhum gasto com esse filtro neste mês.',
-  'categories.title': 'Por categoria',
+  'categories.title': 'Gastos por categoria',
   'categories.more': 'ver tudo',
   'categories.less': 'fechar',
   'categories.bar': 'Gastos do mês por categoria: {list}',

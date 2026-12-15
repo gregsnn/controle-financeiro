@@ -539,7 +539,7 @@ describe('buildMonthView', () => {
     expect(result.fixedExpenses[0].paid).toBe(true);
   });
 
-  it('receita recebida por padrão usa o hoje informado, não o relógio', () => {
+  it('receita do mês corrente fica a confirmar no dia (hoje informado, não o relógio)', () => {
     const state = {
       ...emptyFinanceData(),
       revenues: [
@@ -557,7 +557,12 @@ describe('buildMonthView', () => {
       ],
     };
     const may = new Date(2030, 4, 1);
-    expect(buildMonthView({ ...state, today: '2030-05-19' }, may).revenues[0].received).toBe(false);
-    expect(buildMonthView({ ...state, today: '2030-05-20' }, may).revenues[0].received).toBe(true);
+    const before = buildMonthView({ ...state, today: '2030-05-19' }, may).revenues[0];
+    const onDay = buildMonthView({ ...state, today: '2030-05-20' }, may).revenues[0];
+    expect([before.received, before.toConfirm]).toEqual([false, false]);
+    // DADOS-32: chegar o dia não confirma o recebimento.
+    expect([onDay.received, onDay.toConfirm]).toEqual([false, true]);
+    // Mês passado continua recebido por padrão (histórico de quem já usa não muda).
+    expect(buildMonthView({ ...state, today: '2030-06-02' }, may).revenues[0].received).toBe(true);
   });
 });

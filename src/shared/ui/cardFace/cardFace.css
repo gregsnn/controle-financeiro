@@ -111,3 +111,26 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.cface-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+/* Seta de "abre": mesma cor do texto da face (branco), nunca escura sobre a cor do banco. */
+.cface-chev {
+  width: 18px;
+  height: 18px;
+  color: var(--on-face);
+  transition: transform 0.15s ease;
+}
+
+.cface-chev.down {
+  transform: rotate(90deg);
+}
+
+details[open] > summary .cface-chev.down {
+  transform: rotate(-90deg);
+}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   applyMoneyMaskPreservingCaret,
   formatMoneyInput,
@@ -7,11 +7,19 @@ import {
 import { formatBRL } from '../../../shared/lib/format/currency';
 import { formatDayMonth, formatMonthName } from '../../../shared/lib/format/intl';
 import { normalizeCardName } from '../../../shared/lib/i18n';
+import type { CardCycleBill } from '../../../shared/selectors/cardCycle';
 import type { CardProjection } from '../../../shared/state/selectors';
 import { PaidStatus } from '../../../shared/ui/crud/PaidStatus';
 import { t } from '../i18n';
 import { CardFaceContent, faceStyle, hasAccent } from '../../../shared/ui/cardFace/CardFaceView';
-import { dayDiff, faceModel } from '../../../shared/ui/cardFace/faceModel';
+import {
+  billLabel,
+  billNote,
+  billShownValue,
+  billStatusText,
+  dayDiff,
+  faceModel,
+} from '../../../shared/ui/cardFace/faceModel';
 import { ClosingDayPrompt } from './ClosingDayPrompt';
 
 interface CardBillCardProps {
@@ -20,12 +28,11 @@ interface CardBillCardProps {
   today: string;
   /** Mês visto: decide se o vencimento precisa dizer o mês. */
   viewMonth: string;
-  paid: boolean;
-  /** Fatura fechada no mês (se houver) já paga. */
-  closedPaid: boolean;
+  /** Abre já com os detalhes (vindo de um clique na fatura em Hoje, TELAS-12). */
+  defaultOpen?: boolean;
   deleteReason?: string;
-  onTogglePaid: (paid: boolean) => void;
-  onToggleClosedPaid: (paid: boolean) => void;
+  /** Marca ou desmarca a fatura de um ciclo (o mostrado ou um anterior). */
+  onTogglePaid: (entry: CardCycleBill, paid: boolean) => void;
   onSaveClosingDay: (day: number) => void;
   onSetManual: (amount: number | null) => void;
   onEdit: () => void;
@@ -50,46 +57,63 @@ export function CardBillCard({
   projection,
   today,
   viewMonth,
-  paid,
-  closedPaid,
+  defaultOpen = false,
   deleteReason,
   onTogglePaid,
-  onToggleClosedPaid,
   onSaveClosingDay,
   onSetManual,
   onEdit,
   onDelete,
 }: CardBillCardProps) {
-  const { card, cycle, bill, closed } = projection;
+  const { card, cycle, bill, status, earlier } = projection;
   const name = normalizeCardName(card.name);
   const [manualInput, setManualInput] = useState(
     formatMoneyInput(bill.manual, { hideNonPositive: true })
   );
+  const articleRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (defaultOpen) articleRef.current?.scrollIntoView?.({ block: 'start' });
+  }, [defaultOpen]);
   const cycleLength = dayDiff(cycle.start, cycle.end) + 1;
   const elapsed = Math.min(cycleLength, Math.max(0, dayDiff(cycle.start, today) + 1));
   const dueSameMonth = cycle.dueDate?.slice(0, 7) === viewMonth;
   const missing = bill.manual !== null ? bill.manual - bill.launched : 0;
   const headingId = `card-${card.id}`;
-  const model = faceModel({ cycle, bill, closed, paid, closedPaid, today, viewMonth });
+  const model = faceModel({ cycle, bill, status, earlier, today, viewMonth });
 
   return (
-    <article className="ccard" aria-labelledby={headingId} style={faceStyle(card.color, card.name)}>
-      <details className="ccard-panel">
+    <article
+      ref={articleRef}
+      className="ccard"
+      aria-labelledby={headingId}
+      style={faceStyle(card.color, card.name)}
+    >
+      <details className="ccard-panel" open={defaultOpen || undefined}>
         <summary className={`cface${hasAccent(card.color, card.name) ? ' has-accent' : ''}`}>
-          <CardFaceContent name={name} headingId={headingId} model={model} />
+          <CardFaceContent name={name} headingId={headingId} model={model} opens="down" />
         </summary>
 
         <div className="ccard-body">
-          {model.which === 'closed' ? (
+          {earlier.map((entry) => (
+            <EarlierBill
+              key={entry.cycle.end}
+              entry={entry}
+              name={name}
+              today={today}
+              onTogglePaid={(paid) => onTogglePaid(entry, paid)}
+            />
+          ))}
+          {model.which === 'earlier' ? (
             <p className="cap num ccard-next">
               {t('panel.next', {
-                amount: formatBRL(bill.launched),
+                label: billLabel(cycle, status),
+                amount: formatBRL(billShownValue(status)),
                 closes: cycle.closingDate
                   ? t('bill.closesValue', {
                       day: dayNumber(cycle.closingDate),
                       when: closesWhen(cycle.closingDate, today),
                     })
-                  : t('bill.closesUnknown'),
+                  : t('pay.closesUnknown'),
               })}
             </p>
           ) : null}
@@ -113,45 +137,24 @@ export function CardBillCard({
               {t('bill.cycleMonth', { month: formatMonthName(cycle.start.slice(0, 7)) })}
             </p>
           ) : null}
-          {closed ? (
-            <section
-              className="ccard-closed"
-              aria-label={t('closed.title', { date: formatDayMonth(closed.cycle.end) })}
-            >
-              <p className="cap">
-                {t('closed.title', { date: formatDayMonth(closed.cycle.end) })}
-                {closed.cycle.dueDate
-                  ? `, ${t('closed.due', { date: formatDayMonth(closed.cycle.dueDate) })}`
-                  : ''}
-                :{' '}
-                <span className="num">{formatBRL(closed.bill.manual ?? closed.bill.launched)}</span>
-              </p>
-              <PaidStatus
-                paid={closedPaid}
-                paidLabel={t('bill.paid')}
-                todoLabel={t('bill.markPaid')}
-                name={`${name}, ${t('closed.title', { date: formatDayMonth(closed.cycle.end) })}`}
-                onChange={onToggleClosedPaid}
-              />
-              {closed.bill.items.length > 0 ? (
-                <details className="ccard-more">
-                  <summary>{t('closed.items')}</summary>
-                  <ul className="ccard-items">
-                    {closed.bill.items.map((item) => (
-                      <li key={`${item.kind}-${item.id}`}>
-                        <span>{item.name}</span>
-                        <span className="num">{formatBRL(item.amount)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              ) : null}
-            </section>
-          ) : null}
           {bill.manual !== null ? (
             <p className="cap num">
               {t('bill.manual', { amount: formatBRL(bill.manual) })}{' '}
               {missing > 0.005 ? t('bill.missing', { amount: formatBRL(missing) }) : null}
+              {status.launchedAboveInformed > 0
+                ? t('bill.aboveInformed', {
+                    amount: formatBRL(status.launchedAboveInformed),
+                    launched: formatBRL(bill.launched),
+                  })
+                : null}
+            </p>
+          ) : null}
+          {status.paidAmount !== null && status.afterPayment > 0 ? (
+            <p className="cap num ccard-after" role="note">
+              {t('bill.afterPayment', {
+                paid: formatBRL(status.paidAmount),
+                after: formatBRL(status.afterPayment),
+              })}
             </p>
           ) : null}
 
@@ -182,15 +185,19 @@ export function CardBillCard({
             </div>
           </dl>
 
-          <div className="ccard-acts">
-            <PaidStatus
-              paid={paid}
-              paidLabel={t('bill.paid')}
-              todoLabel={t('bill.markPaid')}
-              name={name}
-              onChange={onTogglePaid}
-            />
-          </div>
+          {status.state !== 'beforeCard' ? (
+            <div className="ccard-acts">
+              <PaidStatus
+                paid={status.state === 'paid'}
+                paidLabel={t('bill.paid')}
+                todoLabel={status.state === 'open' ? t('bill.markPaidEarly') : t('bill.markPaid')}
+                name={name}
+                onChange={(paid) => onTogglePaid({ cycle, bill, status }, paid)}
+              />
+            </div>
+          ) : (
+            <p className="cap">{t('bill.beforeCard')}</p>
+          )}
 
           <section className="ccard-more" aria-label={t('face.details')}>
             <h4 className="ccard-items-title">
@@ -225,8 +232,12 @@ export function CardBillCard({
                   const next = parseMoneyInput(manualInput, { allowZero: false });
                   if (next !== bill.manual) onSetManual(next);
                 }}
+                aria-describedby={`${headingId}-manual-hint`}
               />
             </label>
+            <p className="cap ccard-manual-hint" id={`${headingId}-manual-hint`}>
+              {t('bill.manualHint')}
+            </p>
             <div className="ccard-edit">
               <button type="button" className="btn btn-ghost" onClick={onEdit}>
                 {t('bill.edit')}
@@ -253,5 +264,58 @@ export function CardBillCard({
         <ClosingDayPrompt cardName={name} onSave={onSaveClosingDay} />
       ) : null}
     </article>
+  );
+}
+
+/** Fatura de um ciclo anterior (fechada, vencida ou paga neste mês), com o "Marcar como paga". */
+function EarlierBill({
+  entry,
+  name,
+  today,
+  onTogglePaid,
+}: {
+  entry: CardCycleBill;
+  name: string;
+  today: string;
+  onTogglePaid: (paid: boolean) => void;
+}) {
+  const { cycle, bill, status } = entry;
+  const title = cycle.needsClosingDay
+    ? billLabel(cycle, status)
+    : t('closed.title', { date: formatDayMonth(cycle.end) });
+  const badge = billStatusText(cycle, status, today);
+  const note = billNote(status);
+  return (
+    <section className={`ccard-closed ${badge.tone}`} aria-label={title}>
+      <p className="cap">
+        {title}
+        {cycle.dueDate
+          ? `, ${t(cycle.dueDate < today ? 'closed.dueWas' : 'closed.due', { date: formatDayMonth(cycle.dueDate) })}`
+          : ''}
+        : <span className="num">{formatBRL(billShownValue(status))}</span>{' '}
+        <span className={`ccard-badge ${badge.tone}`}>{badge.text}</span>
+      </p>
+      {note ? <p className="cap num">{note}</p> : null}
+      <PaidStatus
+        paid={status.state === 'paid'}
+        paidLabel={t('bill.paid')}
+        todoLabel={t('bill.markPaid')}
+        name={`${name}, ${title}`}
+        onChange={onTogglePaid}
+      />
+      {bill.items.length > 0 ? (
+        <details className="ccard-more">
+          <summary>{t('closed.items')}</summary>
+          <ul className="ccard-items">
+            {bill.items.map((item) => (
+              <li key={`${item.kind}-${item.id}`}>
+                <span>{item.name}</span>
+                <span className="num">{formatBRL(item.amount)}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+    </section>
   );
 }

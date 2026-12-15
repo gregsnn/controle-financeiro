@@ -18,8 +18,10 @@ import './TodayScreen.css';
 
 interface TodayScreenProps {
   onAddRevenue: () => void;
-  onOpenCards: () => void;
-  onOpenCommitments: () => void;
+  /** Abre Cartões; com `cardId`, já com a fatura daquele cartão aberta. */
+  onOpenCards: (cardId?: string) => void;
+  /** Abre Compromissos; com `itemId`, já com aquela fixa aberta. */
+  onOpenCommitments: (itemId?: string) => void;
 }
 
 /** Hoje: a cota do dia primeiro (número, frase e cor), depois o mapa do mês e a conta. */
@@ -49,7 +51,7 @@ export function TodayScreen({ onAddRevenue, onOpenCards, onOpenCommitments }: To
           monthKey={monthKey}
           gaps={gaps}
           onAddRevenue={onAddRevenue}
-          onOpenCommitments={onOpenCommitments}
+          onOpenCommitments={() => onOpenCommitments()}
         />
         {showMap && margin.perDayPlan !== null ? (
           <MonthMap daily={daily} plan={margin.perDayPlan} day={margin.d} projection={projection} />
@@ -61,7 +63,11 @@ export function TodayScreen({ onAddRevenue, onOpenCards, onOpenCommitments }: To
       </div>
       {/* No computador fica sob o Mapa do mês, para as duas colunas terem a mesma altura. */}
       <div className="today-extra">
-        <UpcomingList margin={margin} onOpenCommitments={onOpenCommitments} />
+        <UpcomingList
+          margin={margin}
+          onOpenCommitments={onOpenCommitments}
+          onOpenCards={onOpenCards}
+        />
         <CategoryBreakdown />
       </div>
     </div>

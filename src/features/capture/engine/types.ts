@@ -33,6 +33,12 @@ export interface CapturePaymentTarget {
   amount?: number;
   /** Já recebida/paga no mês visto. */
   done?: boolean;
+  /** Fatura: qual será marcada ("Fatura fechada", "Fatura aberta"...). */
+  detail?: string;
+  /** Fatura ainda aberta: a prévia avisa antes de marcar (DADOS-17). */
+  open?: boolean;
+  /** Fatura ainda aberta: dia em que fecha. */
+  closesDay?: number;
 }
 
 export interface CaptureDraft {

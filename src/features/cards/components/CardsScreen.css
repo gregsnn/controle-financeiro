@@ -157,7 +157,7 @@
 }
 
 .ccard-manual {
-  margin-bottom: var(--s-3);
+  margin-bottom: 0;
 }
 
 .ccard-edit {
@@ -168,4 +168,40 @@
 
 .ccard-edit .btn {
   flex: 1;
+}
+
+/* Selo de prazo das faturas anteriores (DADOS-19): vencida em vermelho. */
+.ccard-badge {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ccard-badge.late {
+  color: var(--due-late);
+}
+
+.ccard-badge.soon {
+  color: var(--due-soon);
+}
+
+.ccard-badge.paid {
+  color: var(--ok);
+}
+
+.ccard-closed.late {
+  box-shadow: inset 3px 0 0 var(--due-late);
+}
+
+.ccard-after {
+  color: var(--due-soon);
+  font-weight: 600;
+}
+
+.ccard-manual-hint {
+  margin: 4px 0 var(--s-3);
+}
+
+/* Aberto a partir de Hoje (TELAS-12): a face fica visível abaixo da barra do topo. */
+.ccard {
+  scroll-margin-top: 96px;
 }

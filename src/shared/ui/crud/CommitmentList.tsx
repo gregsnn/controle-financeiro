@@ -93,6 +93,8 @@ interface CommitmentListProps<
   canErase?: (item: TItem) => boolean;
   /** Exclui de vez; devolve a função que desfaz. */
   onErase?: (id: string) => UndoRemoval;
+  /** Abre e mostra este item ao montar (linha clicada em Hoje, TELAS-01). */
+  focusId?: string;
 }
 
 /**
@@ -113,10 +115,19 @@ export function CommitmentList<TItem extends { id: string; name: string }, TForm
   modalIcon,
   canErase,
   onErase,
+  focusId,
   ...crudOptions
 }: CommitmentListProps<TItem, TForm, TPayload>) {
   const crud = useEntityCrud<TItem, TForm, TPayload>(crudOptions);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(focusId ?? null);
+  const listRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!focusId) return;
+    const rows = listRef.current?.querySelectorAll<HTMLElement>('[data-row-id]') ?? [];
+    Array.from(rows)
+      .find((row) => row.dataset.rowId === focusId)
+      ?.scrollIntoView?.({ block: 'center' });
+  }, [focusId]);
   const [eraseTarget, setEraseTarget] = useState<TItem | null>(null);
   const autoCreated = useRef(false);
   const { openCreate } = crud;
@@ -133,6 +144,8 @@ export function CommitmentList<TItem extends { id: string; name: string }, TForm
   const renderItem = ({ item, view }: (typeof views)[number]) => (
     <ExpandableRow
       key={item.id}
+      rowId={item.id}
+      selected={item.id === focusId}
       tile={view.tile}
       title={item.name}
       subtitle={view.subtitle}
@@ -172,7 +185,11 @@ export function CommitmentList<TItem extends { id: string; name: string }, TForm
   const grand = filled.reduce((total, { total: value }) => total + value, 0);
 
   return (
-    <section aria-labelledby={headingId} className={groups ? 'clist grouped' : 'clist'}>
+    <section
+      ref={listRef}
+      aria-labelledby={headingId}
+      className={groups ? 'clist grouped' : 'clist'}
+    >
       <div className={groups ? 'sec sr-only' : 'sec'}>
         <h3 id={headingId}>{labels.title}</h3>
         <span className="tot">{total}</span>

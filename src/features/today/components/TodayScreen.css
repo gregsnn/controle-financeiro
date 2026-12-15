@@ -296,7 +296,7 @@
   }
 }
 
-/* ---------- Faturas deste mês ---------- */
+/* ---------- Faturas ---------- */
 .bills-faces {
   display: flex;
   flex-direction: column;
@@ -607,4 +607,56 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Cartões que não couberam em Hoje (TELAS-12): a contagem e os nomes, abrindo Cartões. */
+.bills-hidden {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--touch);
+  margin-top: var(--s-2);
+  padding: 0 var(--s-3);
+  border: 1px dashed var(--divider);
+  border-radius: 14px;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--t-13);
+  text-align: left;
+  cursor: pointer;
+}
+
+.bills-hidden:hover {
+  color: var(--brand-text);
+}
+
+/* Próximos vencimentos (TELAS-01): linha inteira abre o item; atrasada em vermelho. */
+.upcoming .row-main {
+  padding-right: var(--s-2);
+}
+
+.upcoming .row-main .val {
+  padding-right: 0;
+}
+
+.upcoming-chev {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--ink-3);
+}
+
+.upcoming .row.late .tile {
+  background: var(--due-late-bg);
+  color: var(--due-late);
+}
+
+.upcoming .row.late .tx span,
+.upcoming .row.late .val {
+  color: var(--due-late);
+}
+
+.upcoming .row.late .tx span {
+  font-weight: 600;
 }

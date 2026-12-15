@@ -23,7 +23,8 @@ export const OVERRIDE_FIELDS: Record<OverrideType, readonly OverrideField[]> = {
   fixedExpensePayment: ['paid'],
   revenuePayment: ['paid'],
   installmentPayment: ['paid'],
-  cardBillPayment: ['paid'],
+  // `amount` no pagamento da fatura: quanto foi pago (DADOS-17); o que entrar depois fica em aberto.
+  cardBillPayment: ['paid', 'amount'],
   revenueAmount: ['amount'],
   cardBillAmount: ['amount'],
 };

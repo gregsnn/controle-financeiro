@@ -1,10 +1,8 @@
 import { formatDayMonth } from '../../../shared/lib/format/intl';
 import { normalizeCardName } from '../../../shared/lib/i18n';
-import { isCardBillPaid } from '../../../shared/selectors/cardCycle';
 import { useFinanceSelector } from '../../../shared/state/hooks';
 import {
   selectCardProjections,
-  selectMonthOverrides,
   selectToday,
   selectViewMonth,
 } from '../../../shared/state/selectors';
@@ -35,38 +33,41 @@ export function closingText(closingDate: string | null, today: string): string {
 /** Quantas faces a tela Hoje mostra: as mais urgentes; o resto fica em Cartões. */
 const PREVIEW_COUNT = 2;
 
-/** Faturas deste mês na tela Hoje: as faces dos cartões mais urgentes, na cor do banco. */
-export function BillsPreview({ onOpenCards }: { onOpenCards: () => void }) {
+/**
+ * Faturas na tela Hoje: as faces dos cartões mais urgentes, na cor do banco. Cada face abre
+ * Cartões com aquela fatura aberta; os cartões que não cabem aparecem como "+1 cartão"
+ * (TELAS-12, DADOS-42), para a soma não parecer diferente da de Cartões.
+ */
+export function BillsPreview({ onOpenCards }: { onOpenCards: (cardId?: string) => void }) {
   const projections = useFinanceSelector(selectCardProjections);
   const today = useFinanceSelector(selectToday);
   const viewMonth = useFinanceSelector(selectViewMonth);
-  const overrides = useFinanceSelector(selectMonthOverrides);
 
-  const faces = projections
+  const sorted = projections
     .map((projection, index) => ({
       projection,
       index,
       model: faceModel({
         cycle: projection.cycle,
         bill: projection.bill,
-        closed: projection.closed,
-        paid: isCardBillPaid(overrides, projection.card.id, projection.cycle),
-        closedPaid: projection.closed
-          ? isCardBillPaid(overrides, projection.card.id, projection.closed.cycle)
-          : false,
+        status: projection.status,
+        earlier: projection.earlier,
         today,
         viewMonth,
       }),
     }))
-    .sort((a, b) => a.model.sortDate.localeCompare(b.model.sortDate) || a.index - b.index)
-    .slice(0, PREVIEW_COUNT);
+    .sort((a, b) => a.model.sortDate.localeCompare(b.model.sortDate) || a.index - b.index);
+  const faces = sorted.slice(0, PREVIEW_COUNT);
+  const hidden = sorted.length - faces.length;
 
   return (
     <section className="bills" aria-labelledby="bills-title">
       <div className="sec">
         <h3 id="bills-title">{t('bills.thisMonth')}</h3>
-        <button type="button" className="more" onClick={onOpenCards}>
-          {t('bills.more')}
+        <button type="button" className="more" onClick={() => onOpenCards()}>
+          {hidden > 0
+            ? t('bills.someOf', { shown: faces.length, count: sorted.length })
+            : t('bills.more')}
         </button>
       </div>
       {faces.length === 0 ? <p className="empty">{t('bills.empty')}</p> : null}
@@ -79,13 +80,23 @@ export function BillsPreview({ onOpenCards }: { onOpenCards: () => void }) {
               key={card.id}
               className={`cface${hasAccent(card.color, card.name) ? ' has-accent' : ''}`}
               style={faceStyle(card.color, card.name)}
-              onClick={onOpenCards}
+              onClick={() => onOpenCards(card.id)}
             >
-              <CardFaceContent name={name} model={model} level={4} />
+              <CardFaceContent name={name} model={model} level={4} opens="right" />
             </button>
           );
         })}
       </div>
+      {hidden > 0 ? (
+        <button type="button" className="bills-hidden" onClick={() => onOpenCards()}>
+          {hidden === 1 ? t('bills.hiddenOne') : t('bills.hidden', { count: hidden })}
+          {' · '}
+          {sorted
+            .slice(PREVIEW_COUNT)
+            .map(({ projection }) => normalizeCardName(projection.card.name))
+            .join(', ')}
+        </button>
+      ) : null}
     </section>
   );
 }

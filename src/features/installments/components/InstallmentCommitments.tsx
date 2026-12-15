@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { DEFAULT_CARD_ID, OVERRIDE_TYPES } from '../../../shared/domain/constants';
 import type { MonthViewInstallment } from '../../../shared/domain/types';
 import { formatBRL } from '../../../shared/lib/format/currency';
@@ -14,7 +14,13 @@ import {
   selectViewMonth,
 } from '../../../shared/state/selectors';
 import { useMonthOverridesActions } from '../../../shared/state/useMonthOverridesActions';
-import { canEraseCommitment, useUndoableRemoval } from '../../../shared/state/useUndoableRemoval';
+import {
+  canEraseCommitment,
+  planInstallmentSettle,
+  useUndoableRemoval,
+} from '../../../shared/state/useUndoableRemoval';
+import { ConfirmModal } from '../../../shared/ui/modals';
+import { showToast } from '../../../shared/ui/Toast';
 import { CommitmentList } from '../../../shared/ui/crud/CommitmentList';
 import {
   FORM_MESSAGES,
@@ -124,89 +130,140 @@ export function InstallmentCommitments() {
     ] as const;
   };
   const { toggleMonthPaid } = useMonthOverridesActions();
+  const [settleId, setSettleId] = useState<string | null>(null);
+  const settleItem = settleId ? rawItems.find((item) => item.id === settleId) : undefined;
+  const settleCard = settleItem ? cards.find((card) => card.id === settleItem.card) : undefined;
+  const settlePlan = settleItem ? planInstallmentSettle(settleItem, settleCard, today) : null;
+  const settleCardName = settleCard ? normalizeCardName(settleCard.name) : t('card.none');
   const cardNames = useMemo(
     () => Object.fromEntries(cards.map((card) => [card.id, normalizeCardName(card.name)])),
     [cards]
   );
   const total = items.reduce((sum, item) => sum + Number(item.installmentValue || 0), 0);
 
+  const confirmSettle = () => {
+    const item = settleItem;
+    const plan = settlePlan;
+    setSettleId(null);
+    if (!item || !plan) return;
+    const undo = removal.settle(item.id, (count) =>
+      t('settle.expenseName', { name: item.name, count })
+    );
+    if (!undo) {
+      showToast({ text: t('settle.nothing') });
+      return;
+    }
+    showToast({
+      text: t('settle.done', {
+        name: item.name,
+        amount: formatBRL(plan.amount),
+        card: settleCardName,
+      }),
+      action: { label: t('delete.undo'), onClick: undo },
+    });
+  };
+
   return (
-    <CommitmentList<MonthViewInstallment, InstallmentFormState, InstallmentPayload>
-      labels={LABELS}
-      items={items}
-      total={t('section.total', {
-        amount: formatBRL(total),
-        paid: items.filter((item) => item.paid).length,
-        count: items.length,
-      })}
-      actions={{
-        add: (payload) => add('installments', payload),
-        update: (id, payload) => update('installments', id, payload),
-        remove: (id) => removal.close('installments', id),
-      }}
-      canErase={(item) => canEraseCommitment(item, today)}
-      onErase={(id) => removal.erase('installments', id)}
-      emptyForm={() => createInstallmentEmptyForm(cards[0]?.id ?? '')}
-      toForm={createInstallmentEditForm}
-      fromForm={buildInstallmentPayload}
-      validate={(form) =>
-        firstPending([
-          [hasText(form.name), FORM_MESSAGES.name],
-          moneyCheck(form.installmentValue),
-          [isIntegerIn(form.totalInstallments, 1, 999), FORM_MESSAGES.totalInstallments],
-          [hasText(form.startMonth), FORM_MESSAGES.startMonth],
-          totalCheck(form),
-        ])
-      }
-      renderForm={(form, setForm) => (
-        <InstallmentForm form={form} setForm={setForm} cards={cards} />
-      )}
-      groups={GROUPS}
-      summaryNote={t('group.note', { amount: formatBRL(total) })}
-      summaryTotal={t('group.totalTile')}
-      renderRow={(item) => {
-        const left = item.totalInstallments - item.currentInstallment;
-        const cardName =
-          cardNames[item.card] ??
-          (item.card && item.card !== DEFAULT_CARD_ID
-            ? normalizeCardName(item.card)
-            : t('card.none'));
-        return {
-          group: item.paid ? 'done' : left <= ENDING_WITHIN ? 'ending' : 'ongoing',
-          amount: Number(item.installmentValue || 0),
-          tile: <CategoryTile category={item.category} />,
-          subtitle: (
-            <>
-              {t('row.of', {
-                card: cardName,
-                current: item.currentInstallment,
-                total: item.totalInstallments,
-              })}
-              <span className="tags">
-                <span className="tag brand">
-                  {left <= 0
-                    ? t('row.last')
-                    : t('row.ends', { month: monthShort(addMonths(monthKey, left)) })}
+    <>
+      <CommitmentList<MonthViewInstallment, InstallmentFormState, InstallmentPayload>
+        labels={LABELS}
+        items={items}
+        total={t('section.total', {
+          amount: formatBRL(total),
+          paid: items.filter((item) => item.paid).length,
+          count: items.length,
+        })}
+        actions={{
+          add: (payload) => add('installments', payload),
+          update: (id, payload) => update('installments', id, payload),
+          remove: (id) => removal.close('installments', id),
+        }}
+        canErase={(item) => canEraseCommitment(item, today)}
+        onErase={(id) => removal.erase('installments', id)}
+        emptyForm={() => createInstallmentEmptyForm(cards[0]?.id ?? '')}
+        toForm={createInstallmentEditForm}
+        fromForm={buildInstallmentPayload}
+        validate={(form) =>
+          firstPending([
+            [hasText(form.name), FORM_MESSAGES.name],
+            moneyCheck(form.installmentValue),
+            [isIntegerIn(form.totalInstallments, 1, 999), FORM_MESSAGES.totalInstallments],
+            [hasText(form.startMonth), FORM_MESSAGES.startMonth],
+            totalCheck(form),
+          ])
+        }
+        renderForm={(form, setForm) => (
+          <InstallmentForm form={form} setForm={setForm} cards={cards} />
+        )}
+        groups={GROUPS}
+        summaryNote={t('group.note', { amount: formatBRL(total) })}
+        summaryTotal={t('group.totalTile')}
+        renderRow={(item) => {
+          const left = item.totalInstallments - item.currentInstallment;
+          const cardName =
+            cardNames[item.card] ??
+            (item.card && item.card !== DEFAULT_CARD_ID
+              ? normalizeCardName(item.card)
+              : t('card.none'));
+          return {
+            group: item.paid ? 'done' : left <= ENDING_WITHIN ? 'ending' : 'ongoing',
+            amount: Number(item.installmentValue || 0),
+            tile: <CategoryTile category={item.category} />,
+            subtitle: (
+              <>
+                {t('row.of', {
+                  card: cardName,
+                  current: item.currentInstallment,
+                  total: item.totalInstallments,
+                })}
+                <span className="tags">
+                  <span className="tag brand">
+                    {left <= 0
+                      ? t('row.last')
+                      : t('row.ends', { month: monthShort(addMonths(monthKey, left)) })}
+                  </span>
                 </span>
-              </span>
-              <Progress current={item.currentInstallment} total={item.totalInstallments} />
-            </>
-          ),
-          value: formatBRL(item.installmentValue),
-          trailing: (
-            <PaidStatus
-              variant="circle"
-              paid={item.paid}
-              paidLabel={t('row.paid')}
-              todoLabel={t('row.markPaid')}
-              name={item.name}
-              onChange={(paid) =>
-                toggleMonthPaid(OVERRIDE_TYPES.INSTALLMENT_PAYMENT, item.id, paid)
-              }
-            />
-          ),
-        };
-      }}
-    />
+                <Progress current={item.currentInstallment} total={item.totalInstallments} />
+              </>
+            ),
+            value: formatBRL(item.installmentValue),
+            extra: (
+              <button type="button" className="btn btn-ghost" onClick={() => setSettleId(item.id)}>
+                {t('settle.action')}
+              </button>
+            ),
+            trailing: (
+              <PaidStatus
+                variant="circle"
+                paid={item.paid}
+                paidLabel={t('row.paid')}
+                todoLabel={t('row.markPaid')}
+                name={item.name}
+                onChange={(paid) =>
+                  toggleMonthPaid(OVERRIDE_TYPES.INSTALLMENT_PAYMENT, item.id, paid)
+                }
+              />
+            ),
+          };
+        }}
+      />
+      <ConfirmModal
+        open={settleId !== null}
+        title={t('settle.title', { name: settleItem?.name ?? '' })}
+        message={
+          settlePlan
+            ? t('settle.message', {
+                amount: formatBRL(settlePlan.amount),
+                count: settlePlan.count,
+                card: settleCardName,
+              })
+            : t('settle.nothing')
+        }
+        confirmLabel={t('settle.confirm', { amount: formatBRL(settlePlan?.amount ?? 0) })}
+        cancelLabel={t('delete.cancel')}
+        onConfirm={confirmSettle}
+        onCancel={() => setSettleId(null)}
+      />
+    </>
   );
 }

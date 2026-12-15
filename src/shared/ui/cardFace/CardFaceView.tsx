@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { cardFace } from '../../lib/bankColors';
 import { formatBRL } from '../../lib/format/currency';
+import { Icon } from '../icons/Icon';
 import type { FaceModel } from './faceModel';
 import { t } from './i18n';
 import './cardFace.css';
@@ -23,19 +24,30 @@ interface CardFaceContentProps {
   model: FaceModel;
   /** Nível do título do cartão na página. */
   level?: 3 | 4;
+  /** Seta de "abre" (TELAS-12): a face leva aos detalhes. */
+  opens?: 'down' | 'right';
 }
 
 /**
  * Conteúdo da face do cartão (nome, selo de prazo, fatura e rodapé). O contêiner (summary
  * em Cartões, botão em Hoje) põe a classe `cface` e o estilo de `faceStyle`.
  */
-export function CardFaceContent({ name, headingId, model, level = 3 }: CardFaceContentProps) {
+export function CardFaceContent({
+  name,
+  headingId,
+  model,
+  level = 3,
+  opens,
+}: CardFaceContentProps) {
   const Heading = level === 3 ? 'h3' : 'h4';
   return (
     <>
       <span className="cface-top">
         <Heading id={headingId}>{name}</Heading>
-        <span className={`cface-status ${model.tone}`}>{model.status}</span>
+        <span className="cface-badges">
+          <span className={`cface-status ${model.tone}`}>{model.status}</span>
+          {opens ? <Icon name="chev" className={`cface-chev ${opens}`} /> : null}
+        </span>
       </span>
       <span className="cface-mid">
         <span className="cface-label">{model.label}</span>
@@ -55,9 +67,14 @@ export function CardFaceContent({ name, headingId, model, level = 3 }: CardFaceC
           </span>
         ) : null}
         <span className="cface-dates num">
-          {model.launchedShare !== null
-            ? `${t('face.launchedHere', { amount: formatBRL(model.bill.launched) })}${model.dates ? ` · ${model.dates}` : ''}`
-            : model.dates}
+          {[
+            model.launchedShare !== null
+              ? t('face.launchedHere', { amount: formatBRL(model.bill.launched) })
+              : model.note,
+            model.dates,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </span>
       </span>
     </>

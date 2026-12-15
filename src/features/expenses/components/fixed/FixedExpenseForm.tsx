@@ -1,9 +1,14 @@
-import { useId, type ChangeEvent, type Dispatch, type SetStateAction } from 'react';
+import { type ChangeEvent, type Dispatch, type SetStateAction } from 'react';
 import type { CardBillItem } from '../../../../shared/domain/types';
 import { normalizeCardName } from '../../../../shared/lib/i18n';
 import { MoneyInput } from '../../../../shared/ui/inputs/MoneyInput';
 import { categoryOptions } from '../../../../shared/ui/constants';
 import { Input } from '../../../../shared/ui/inputs';
+import {
+  ScopeField,
+  type ScopeChoice,
+  type ScopeLabels,
+} from '../../../../shared/ui/crud/ScopeField';
 import { t } from '../../i18n';
 import type { FixedEditScope } from './fixedEdit';
 
@@ -22,71 +27,22 @@ export type FixedExpenseFormState = {
 };
 
 /** Pergunta "só este mês / daqui em diante", quando a edição mexeria em meses passados. */
-export interface FixedScopeChoice {
-  month: string;
-  /** "Só este mês" só vale quando muda apenas o valor. */
-  monthOnlyAllowed: boolean;
-}
+export type FixedScopeChoice = ScopeChoice;
+
+const SCOPE_LABELS: ScopeLabels = {
+  label: t('fixed.scopeLabel'),
+  month: (month) => t('fixed.scopeMonth', { month }),
+  forward: (month) => t('fixed.scopeForward', { month }),
+  monthHint: (month) => t('fixed.scopeMonthHint', { month }),
+  forwardHint: (month) => t('fixed.scopeForwardHint', { month }),
+  forwardOnlyHint: (month) => t('fixed.scopeForwardOnlyHint', { month }),
+};
 
 interface FixedExpenseFormProps {
   form: FixedExpenseFormState;
   setForm: Dispatch<SetStateAction<FixedExpenseFormState>>;
   cards: CardBillItem[];
   scopeChoice?: FixedScopeChoice | null;
-}
-
-function ScopeField({
-  choice,
-  scope,
-  onChange,
-}: {
-  choice: FixedScopeChoice;
-  scope: FixedEditScope;
-  onChange: (scope: FixedEditScope) => void;
-}) {
-  const labelId = useId();
-  const effective = choice.monthOnlyAllowed ? scope : 'forward';
-  const options: FixedEditScope[] = ['month', 'forward'];
-  return (
-    <div className="field">
-      <span id={labelId}>{t('fixed.scopeLabel')}</span>
-      <div
-        className="segmented"
-        role="radiogroup"
-        aria-labelledby={labelId}
-        onKeyDown={(event) => {
-          if (!choice.monthOnlyAllowed) return;
-          if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
-            event.preventDefault();
-            onChange(effective === 'month' ? 'forward' : 'month');
-          }
-        }}
-      >
-        {options.map((option) => (
-          <button
-            key={option}
-            type="button"
-            role="radio"
-            aria-checked={effective === option}
-            tabIndex={effective === option ? 0 : -1}
-            disabled={option === 'month' && !choice.monthOnlyAllowed}
-            onClick={() => onChange(option)}
-          >
-            {t(option === 'month' ? 'fixed.scopeMonth' : 'fixed.scopeForward', {
-              month: choice.month,
-            })}
-          </button>
-        ))}
-      </div>
-      <p className="field-hint">
-        {effective === 'month'
-          ? t('fixed.scopeMonthHint', { month: choice.month })
-          : choice.monthOnlyAllowed
-            ? t('fixed.scopeForwardHint', { month: choice.month })
-            : t('fixed.scopeForwardOnlyHint', { month: choice.month })}
-      </p>
-    </div>
-  );
 }
 
 function buildPaymentOptions(cards: CardBillItem[], selectedPaymentMethod: string) {
@@ -212,6 +168,7 @@ export function FixedExpenseForm({ form, setForm, cards, scopeChoice }: FixedExp
         <ScopeField
           choice={scopeChoice}
           scope={form.scope ?? 'forward'}
+          labels={SCOPE_LABELS}
           onChange={(scope) => setForm((prev) => ({ ...prev, scope }))}
         />
       ) : null}

@@ -14,6 +14,20 @@ export function closeRevenue(item: Revenue, viewMonth: string): Revenue {
   return softDeleteItem(item, parseMonthKey(viewMonth), 'endMonth');
 }
 
-export function closeInstallment(item: Installment, viewMonth: string): Installment {
-  return softDeleteItem(item, parseMonthKey(viewMonth), 'closedAt');
+/**
+ * Encerra a parcela no mês anterior ao visto, mas nunca antes de `keepThrough`: a parcela
+ * que já está numa fatura fechada continua nela (DADOS-16). Um fim já menor fica.
+ */
+export function closeInstallment(
+  item: Installment,
+  viewMonth: string,
+  keepThrough?: string | null
+): Installment {
+  const closed = softDeleteItem(item, parseMonthKey(viewMonth), 'closedAt');
+  if (!keepThrough || !closed.closedAt || keepThrough <= closed.closedAt) return closed;
+  const current = item.closedAt;
+  return {
+    ...closed,
+    closedAt: typeof current === 'string' && current < keepThrough ? current : keepThrough,
+  };
 }

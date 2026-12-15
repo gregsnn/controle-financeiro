@@ -193,11 +193,6 @@ export async function executeCaptureDraft(
     return { executed: true };
   }
 
-  if (draft.intent === 'markAsPaid' && draft.fields.card) {
-    await actions.setCardBillPaid(String(draft.fields.card), true);
-    return { executed: true };
-  }
-
   if (draft.intent === 'markAsPaid' && draft.fields.paymentTarget) {
     const targetId = String(draft.fields.paymentTarget);
     // "Usar este valor só neste mês" num item que já existe (DADOS-02).
@@ -224,6 +219,12 @@ export async function executeCaptureDraft(
       await actions.setRevenueReceived(targetId, true);
       return { executed: true };
     }
+  }
+
+  // Só o cartão nomeado (sem outro item): marca a fatura a pagar dele.
+  if (draft.intent === 'markAsPaid' && draft.fields.card) {
+    await actions.setCardBillPaid(String(draft.fields.card), true);
+    return { executed: true };
   }
 
   return { executed: false, reason: 'unsupported-draft' };

@@ -1,7 +1,9 @@
 import { useMemo } from 'react';
-import type { MonthOverride } from '../domain/types';
-import { idCreatedAt } from '../lib/ids';
-import { toMonthKey } from '../lib/dates';
+import { OVERRIDE_TYPES } from '../domain/constants';
+import type { Installment, MonthOverride } from '../domain/types';
+import { createFinanceId, idCreatedAt } from '../lib/ids';
+import { addMonths, monthDiff, toMonthKey } from '../lib/dates';
+import { lastClosedBillMonth } from '../selectors/cardCycle';
 import type { CrudEntity, FinanceStore } from './financeStore';
 import { useFinanceStore } from './hooks';
 
@@ -13,6 +15,43 @@ export interface UndoableRemoval {
   close: (entity: CommitmentEntity, id: string) => () => void;
   /** Exclui de todos os meses (cadastro feito por engano); devolve a função que desfaz. */
   erase: (entity: CommitmentEntity, id: string) => () => void;
+  /**
+   * Quita um parcelamento (DADOS-16): lança as parcelas que ainda não estão numa fatura
+   * fechada como um gasto de hoje no cartão e encerra o parcelamento na última fatura
+   * fechada. Devolve a função que desfaz, ou `null` se não há o que antecipar.
+   */
+  settle: (id: string, expenseName: (count: number) => string) => (() => void) | null;
+}
+
+export interface SettlePlan {
+  /** Último mês que fica no parcelamento (o da última fatura já fechada). */
+  closedAt: string;
+  /** Parcelas antecipadas. */
+  count: number;
+  /** Valor antecipado, em reais. */
+  amount: number;
+}
+
+/** O que "Quitar" antecipa: as parcelas depois da última fatura fechada do cartão. */
+export function planInstallmentSettle(
+  item: Installment,
+  card: Parameters<typeof lastClosedBillMonth>[0] | undefined,
+  today: string
+): SettlePlan | null {
+  const keep = card ? lastClosedBillMonth(card, today) : addMonths(today.slice(0, 7), -1);
+  const current = Number(item.currentInstallment || 1);
+  const total = Number(item.totalInstallments || 1);
+  const atKeep = current + monthDiff(item.startMonth, keep);
+  const through = Math.min(total, Math.max(current - 1, atKeep));
+  const ended = item.closedAt ? current + monthDiff(item.startMonth, item.closedAt) : total;
+  const count = Math.min(total, ended) - through;
+  if (count <= 0) return null;
+  const amount = (count * Math.round(Number(item.installmentValue || 0) * 100)) / 100;
+  return {
+    closedAt: keep < item.startMonth ? addMonths(item.startMonth, -1) : keep,
+    count,
+    amount,
+  };
 }
 
 /**
@@ -52,6 +91,48 @@ export function createUndoableRemoval(store: FinanceStore): UndoableRemoval {
         );
       store.actions.discard(entity, id);
       return undo;
+    },
+    settle(id, expenseName) {
+      const { data, today } = store.getState();
+      const item = data.installments.find((entry) => entry.id === id);
+      if (!item) return null;
+      const card = data.cards.find((entry) => entry.id === item.card);
+      const plan = planInstallmentSettle(item, card, today);
+      if (!plan) return null;
+      const undoInstallment = snapshot('installments', id);
+      const expenseId = createFinanceId('var');
+      store.actions.update('installments', id, { closedAt: plan.closedAt });
+      data.monthOverrides
+        .filter(
+          (override) =>
+            override.itemId === id &&
+            !override.deletedAt &&
+            override.type === OVERRIDE_TYPES.INSTALLMENT_PAYMENT &&
+            override.monthKey > plan.closedAt
+        )
+        .forEach((override) =>
+          store.actions.clearMonthOverride({
+            type: override.type,
+            itemId: id,
+            monthKey: override.monthKey,
+          })
+        );
+      store.actions.add('variableExpenses', {
+        id: expenseId,
+        name: expenseName(plan.count),
+        amount: plan.amount,
+        date: today,
+        monthKey: today.slice(0, 7),
+        category: item.category || 'outro',
+        paymentMethod: 'cartao',
+        card: item.card,
+        paid: false,
+        notes: '',
+      });
+      return () => {
+        undoInstallment();
+        store.actions.remove('variableExpenses', expenseId);
+      };
     },
   };
 }

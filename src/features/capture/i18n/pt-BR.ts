@@ -98,6 +98,17 @@ export const capturePtBR = {
   'impact.titleReceived': 'Recebimento anotado',
   'impact.savedReceived': 'Recebimento de {name}',
   'impact.savedPaid': 'Pagamento de {name}',
+  'impact.markedPaid': '{what}, marcada como paga',
+  'impact.markedReceived': '{what}, marcada como recebida',
+  'target.cardBill': '{detail} do {name}',
+  'target.billDefault': 'Fatura',
+  'target.fixedExpense': 'Conta {name}',
+  'target.installment': 'Parcela {name}',
+  'target.revenue': 'Receita {name}',
+  'reason.billOpen':
+    'A fatura ainda está aberta (fecha dia {day}): compras até lá entram nela. O que entrar depois fica a pagar.',
+  'reason.billOpenMonth':
+    'A fatura deste mês ainda está aberta: compras até o fim do mês entram nela.',
   'impact.savedMonthAmount': ', com {amount} em {month}',
   'impact.savedCardBill': 'Fatura do {card}, {amount}',
   'impact.savedRevenue': '{name}, {amount}',

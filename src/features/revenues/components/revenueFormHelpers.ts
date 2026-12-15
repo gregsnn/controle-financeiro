@@ -32,6 +32,8 @@ const revenueFormHelpers = createFormHelpers<
     startMonth: item.startMonth || _currentMonthKey,
     paymentDay: item.paymentDay ? String(item.paymentDay) : '',
     recurring: item.recurring !== false,
+    editingId: item.id,
+    scope: 'forward',
   }),
   buildPayload: (currentForm, currentMonthKey) => {
     const amount = parseMoneyInput(currentForm.amount, { allowZero: false });
@@ -64,14 +66,5 @@ export function toRevenueCreateItem(payload: RevenuePayload) {
     active: true,
     endMonth: null,
     notes: '',
-  };
-}
-
-export function toRevenueEditItem(payload: RevenuePayload) {
-  return {
-    ...payload,
-    baseAmount: payload.amount,
-    paymentDay: payload.paymentDay,
-    recurring: payload.recurring,
   };
 }

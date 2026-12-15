@@ -8,8 +8,13 @@ import { parseInstallment } from './installmentParser';
 import { detectCaptureIntent } from './intentDetector';
 import { parsePaymentMethod } from './paymentParser';
 import { applyCapturePreferences } from './preferences';
-import { matchPaymentTarget } from './paymentTargetMatcher';
+import { findPaymentTarget } from './paymentTargetMatcher';
 import { parseRecurrence } from './recurrenceParser';
+import { hasPaymentStatusSignal } from './paymentLanguage';
+import { normalizeCaptureText } from './tokenizer';
+
+const hasPaymentSignal = (text: string) =>
+  hasPaymentStatusSignal(` ${normalizeCaptureText(text)} `);
 import type { CaptureContext, CaptureDraft, CaptureResult } from './types';
 
 const UNKNOWN_DESTINATION_LABEL = 'Revisar lançamento';
@@ -49,7 +54,8 @@ export function parseCaptureInput(rawText: string, context: CaptureContext): Cap
   });
   const installment = parseInstallment(draft.rawText, { hasCard: Boolean(card) });
   const paymentMethod = parsePaymentMethod(draft.rawText, context.paymentMethods);
-  const paymentTarget = matchPaymentTarget(draft.rawText, context);
+  const targetMatch = findPaymentTarget(draft.rawText, context);
+  const paymentTarget = targetMatch.target;
   const category = classifyCategory(draft.rawText, context.categories);
   const description = parseDescription(draft.rawText, context.cards);
 
@@ -80,6 +86,12 @@ export function parseCaptureInput(rawText: string, context: CaptureContext): Cap
   if (card) draft.fields.card = card.id;
   if (category) draft.fields.category = category;
   draft.fields = applyCapturePreferences(draft.rawText, draft.fields, context);
+  // "paguei …" só marca o que foi nomeado (DADOS-04): um cartão aprendido pelo histórico
+  // não vira fatura paga; nome de conta e de cartão empatados vão para a conferência.
+  if (hasPaymentSignal(draft.rawText)) {
+    if (!card || targetMatch.ambiguous) delete draft.fields.card;
+    if (paymentTarget && paymentTarget.type !== 'cardBill') delete draft.fields.card;
+  }
   draft.confidence = inferBaseConfidence(draft.fields);
   const detection = detectCaptureIntent(draft, context);
   draft.intent = detection.intent;

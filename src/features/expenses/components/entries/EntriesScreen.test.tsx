@@ -58,7 +58,7 @@ describe('EntriesScreen', () => {
   it('Por categoria mostra a barra e abre a lista com os valores', async () => {
     await renderWithStore(<EntriesScreen />, { now: TODAY, data });
 
-    const toggle = screen.getByRole('button', { name: /Por categoria/ });
+    const toggle = screen.getByRole('button', { name: /Gastos por categoria/ });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');

@@ -2,9 +2,9 @@ import { useState } from 'react';
 import type { CardBillItem } from '../../../shared/domain/types';
 import {
   cycleBillMonth,
-  isCardBillPaid,
   projectCardBill,
   selectCardCycle,
+  type CardCycleBill,
 } from '../../../shared/selectors/cardCycle';
 import {
   useFinanceActions,
@@ -14,7 +14,6 @@ import {
 import { showToast } from '../../../shared/ui/Toast';
 import {
   selectCardProjections,
-  type CardProjection,
   selectCards,
   selectFixedExpenses,
   selectInstallments,
@@ -38,9 +37,10 @@ import { Icon } from '../../../shared/ui/icons/Icon';
 import { ConfirmModal } from '../../../shared/ui/modals';
 import { useCardDeleteReasons } from '../hooks/useCardDeleteReasons';
 import { t } from '../i18n';
-import { faceModel } from '../../../shared/ui/cardFace/faceModel';
+import { billLabel, faceModel } from '../../../shared/ui/cardFace/faceModel';
 import { formatBRL } from '../../../shared/lib/format/currency';
 import { formatMonthName } from '../../../shared/lib/format/intl';
+import { normalizeCardName } from '../../../shared/lib/i18n';
 import { CardBillCard } from './CardBillCard';
 import { CardFormFields } from './CardFormFields';
 import {
@@ -60,8 +60,16 @@ const MODAL_LABELS = {
   edit: { title: t('modal.editTitle'), submitLabel: t('modal.editSubmit') },
 };
 
-/** Cartões: a fatura de cada um no ciclo aberto, com fechamento e vencimento. */
-export function CardsScreen() {
+interface PendingPayment {
+  card: CardBillItem;
+  entry: CardCycleBill;
+}
+
+/**
+ * Cartões: a fatura de cada um no ciclo aberto, com fechamento e vencimento. `focusCardId`
+ * abre já a fatura daquele cartão (clique em Hoje, TELAS-12).
+ */
+export function CardsScreen({ focusCardId }: { focusCardId?: string }) {
   const cards = useFinanceSelector(selectCards);
   // Gravação parte dos cartões como estão salvos: a cor do banco derivada é só de exibição.
   const storedCards = useFinanceSelector(selectStoredCards);
@@ -76,6 +84,7 @@ export function CardsScreen() {
   const store = useFinanceStore();
   const { setCardBillForMonth, setCardBillPaidForCycle } = useMonthOverridesActions();
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [confirmPay, setConfirmPay] = useState<PendingPayment | null>(null);
   const deleteReasons = useCardDeleteReasons({
     cardBills: cards,
     fixedExpenses,
@@ -117,7 +126,7 @@ export function CardsScreen() {
   const crud = useEntityCrud<CardBillItem, CardFormState, CardFormPayload>({
     actions: {
       add: (payload) => {
-        const card = createCard(payload);
+        const card = createCard(payload, today);
         setCardBills([...storedCards, card]);
         if (payload.initialBill !== null) {
           setCardBillForMonth(card.id, billMonthOf(card), payload.initialBill);
@@ -174,12 +183,33 @@ export function CardsScreen() {
     if (previous) saveCard(previous, { ...previous, closingDay });
   };
 
-  const paidOf = (projection: CardProjection) =>
-    isCardBillPaid(monthOverrides, projection.card.id, projection.cycle);
-  const closedPaidOf = (projection: CardProjection) =>
-    projection.closed
-      ? isCardBillPaid(monthOverrides, projection.card.id, projection.closed.cycle)
-      : false;
+  /** Marca ou desmarca a fatura de um ciclo, com aviso e Desfazer. */
+  const applyPayment = (card: CardBillItem, entry: CardCycleBill, paid: boolean) => {
+    setCardBillPaidForCycle(card.id, entry.cycle, paid, paid ? entry.status.total : undefined);
+    const label = billLabel(entry.cycle, entry.status);
+    const name = normalizeCardName(card.name);
+    showToast({
+      text: paid
+        ? t('pay.done', { label, name, amount: formatBRL(entry.status.total) })
+        : t('pay.undone', { label, name }),
+      action: {
+        label: t('pay.undo'),
+        onClick: () =>
+          setCardBillPaidForCycle(
+            card.id,
+            entry.cycle,
+            !paid,
+            !paid ? (entry.status.paidAmount ?? entry.status.total) : undefined
+          ),
+      },
+    });
+  };
+  /** DADOS-17: fatura ainda aberta só é marcada como paga depois de confirmar. */
+  const togglePaid = (card: CardBillItem, entry: CardCycleBill, paid: boolean) => {
+    if (paid && entry.status.state === 'open') setConfirmPay({ card, entry });
+    else applyPayment(card, entry, paid);
+  };
+
   // A mais urgente primeiro (vencida, depois a que vence antes); empate mantém a ordem do usuário.
   const ordered = projections
     .map((projection, index) => ({
@@ -188,15 +218,16 @@ export function CardsScreen() {
       model: faceModel({
         cycle: projection.cycle,
         bill: projection.bill,
-        closed: projection.closed,
-        paid: paidOf(projection),
-        closedPaid: closedPaidOf(projection),
+        status: projection.status,
+        earlier: projection.earlier,
         today,
         viewMonth: monthKey,
       }),
     }))
     .sort((a, b) => a.model.sortDate.localeCompare(b.model.sortDate) || a.index - b.index);
-  const total = ordered.reduce((sum, item) => sum + Math.round(item.model.value * 100), 0) / 100;
+  const total = ordered.reduce((sum, item) => sum + Math.round(item.model.toPay * 100), 0) / 100;
+  const isCurrent = monthKey === today.slice(0, 7);
+  const pay = confirmPay?.entry;
 
   return (
     <div className="cards-screen">
@@ -205,7 +236,11 @@ export function CardsScreen() {
           <h2>{t('screen.title')}</h2>
           <p>
             {ordered.length > 0
-              ? t('screen.subtitle', { month: formatMonthName(monthKey), total: formatBRL(total) })
+              ? t(isCurrent ? 'screen.subtitle' : 'screen.subtitleOther', {
+                  month: formatMonthName(monthKey),
+                  total: formatBRL(total),
+                  count: ordered.length,
+                })
               : t('screen.subtitleEmpty')}
           </p>
         </div>
@@ -232,16 +267,9 @@ export function CardsScreen() {
               projection={projection}
               today={today}
               viewMonth={monthKey}
-              paid={paidOf(projection)}
-              closedPaid={closedPaidOf(projection)}
+              defaultOpen={projection.card.id === focusCardId}
               deleteReason={deleteReasons[projection.card.id]}
-              onTogglePaid={(paid) =>
-                setCardBillPaidForCycle(projection.card.id, projection.cycle, paid)
-              }
-              onToggleClosedPaid={(paid) => {
-                if (projection.closed)
-                  setCardBillPaidForCycle(projection.card.id, projection.closed.cycle, paid);
-              }}
+              onTogglePaid={(entry, paid) => togglePaid(projection.card, entry, paid)}
               onSaveClosingDay={(day) => saveClosingDay(projection.card.id, day)}
               onSetManual={(amount) =>
                 setCardBillForMonth(projection.card.id, cycleBillMonth(projection.cycle), amount)
@@ -263,6 +291,29 @@ export function CardsScreen() {
       >
         <CardFormFields mode={crud.mode} form={crud.form} setForm={crud.setForm} />
       </EntityFormModal>
+
+      <ConfirmModal
+        open={confirmPay !== null}
+        title={t('pay.title', { name: normalizeCardName(confirmPay?.card.name ?? '') })}
+        message={
+          pay
+            ? t('pay.message', {
+                closes: pay.cycle.closingDate
+                  ? t('pay.closesDay', { day: Number(pay.cycle.closingDate.slice(8, 10)) })
+                  : t('pay.closesUnknown'),
+                amount: formatBRL(pay.status.total),
+              })
+            : ''
+        }
+        confirmLabel={t('pay.confirm', { amount: formatBRL(pay?.status.total ?? 0) })}
+        cancelLabel={t('pay.cancel')}
+        onConfirm={() => {
+          const target = confirmPay;
+          setConfirmPay(null);
+          if (target) applyPayment(target.card, target.entry, true);
+        }}
+        onCancel={() => setConfirmPay(null)}
+      />
 
       <ConfirmModal
         open={crud.deleteTarget !== null}

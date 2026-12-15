@@ -41,6 +41,9 @@ export function normalizeCards(value: unknown): Card[] {
     if (typeof record.closingDay === 'number' && Number.isFinite(record.closingDay)) {
       normalized.closingDay = record.closingDay;
     }
+    if (typeof record.createdOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(record.createdOn)) {
+      normalized.createdOn = record.createdOn;
+    }
     normalized.order =
       typeof record.order === 'number' && Number.isFinite(record.order) ? record.order : index;
     if (typeof record.updatedAt === 'string') normalized.updatedAt = record.updatedAt;

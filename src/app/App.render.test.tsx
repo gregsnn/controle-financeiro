@@ -62,7 +62,7 @@ describe('App ligado ao store', () => {
     expect(await screen.findByRole('heading', { name: 'dezembro de 2026' })).toBeInTheDocument();
     expect(screen.getByText(/Ainda pode gastar hoje|Hoje passou da cota/)).toBeInTheDocument();
     expect(container.querySelector('canvas')).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Faturas deste mês' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Faturas' })).toBeInTheDocument();
     expect(screen.getAllByText('Fecha em 6 dias').length).toBeGreaterThan(0);
   });
 

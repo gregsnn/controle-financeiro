@@ -11,7 +11,7 @@ import type {
   Revenue,
   VariableExpense,
 } from '../domain/types';
-import { monthDiff, toLocalDate } from '../lib/dates';
+import { effectiveDay, monthDiff, toLocalDate } from '../lib/dates';
 import { isMonthInRange, monthKey } from '../lib/utils';
 
 interface OverrideWithHidden extends MonthOverride {
@@ -153,10 +153,11 @@ export function buildMonthView(state: BuildMonthParams, monthDate: Date | null =
     );
 
     const revenueAmount = monthRevenueAmounts?.[item.id];
-    const paymentDay = item.paymentDay || 1;
-    const defaultReceived =
-      currentMonthKey < realMonthKey ||
-      (currentMonthKey === realMonthKey && paymentDay <= todayDay);
+    // DADOS-32: no mês corrente a receita não vira "recebida" sozinha quando chega o dia;
+    // fica "a confirmar" (`toConfirm`) até a pessoa marcar. Meses passados continuam
+    // recebidos por padrão, como sempre foram (o histórico de quem já usa não muda).
+    const paymentDay = effectiveDay(item.paymentDay || 1, currentMonthKey) ?? 1;
+    const defaultReceived = currentMonthKey < realMonthKey;
     const paymentOverride = overridesMap[OVERRIDE_TYPES.REVENUE_PAYMENT]?.get(item.id);
     const received =
       paymentOverride && typeof paymentOverride.paid === 'boolean'
@@ -167,6 +168,7 @@ export function buildMonthView(state: BuildMonthParams, monthDate: Date | null =
       ...overridden,
       amount: revenueAmount !== undefined ? revenueAmount : item.baseAmount,
       received,
+      toConfirm: !received && currentMonthKey === realMonthKey && paymentDay <= todayDay,
     } as MonthViewRevenue & { hidden?: boolean };
 
     // Skip hidden revenue items (but apply overrides to others)

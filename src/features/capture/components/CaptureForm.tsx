@@ -231,7 +231,9 @@ export function CaptureForm({
                     </span>
                   ) : null}
                   {alert ? <Icon name="warn" /> : null}
-                  <span>{card ? normalizeCardName(card.name) : row.value}</span>
+                  <span>
+                    {card && row.key !== 'target' ? normalizeCardName(card.name) : row.value}
+                  </span>
                   {alert ? <span className="pchip-check">{t('field.checkShort')}</span> : null}
                 </button>
               );

@@ -13,6 +13,12 @@ import {
 } from '../../../shared/lib/format/moneyInput';
 import { FORM_MESSAGES } from '../../../shared/ui/crud/formValidation';
 import { Input } from '../../../shared/ui/inputs';
+import {
+  ScopeField,
+  type EditScope,
+  type ScopeChoice,
+  type ScopeLabels,
+} from '../../../shared/ui/crud/ScopeField';
 import { t } from '../i18n';
 
 export type RevenueFormState = {
@@ -21,15 +27,30 @@ export type RevenueFormState = {
   startMonth: string;
   paymentDay: string;
   recurring: boolean;
+  /** Id da receita em edição (para saber se ela já valia em meses passados). */
+  editingId?: string;
+  /** A partir de quando vale a mudança; padrão: deste mês em diante. */
+  scope?: EditScope;
 };
 
 interface RevenueFormProps {
   form: RevenueFormState;
   setForm: Dispatch<SetStateAction<RevenueFormState>>;
+  /** Pergunta "só este mês / daqui em diante" quando a edição mexeria em meses passados. */
+  scopeChoice?: ScopeChoice | null;
 }
 
+const SCOPE_LABELS: ScopeLabels = {
+  label: t('form.scopeLabel'),
+  month: (month) => t('form.scopeMonth', { month }),
+  forward: (month) => t('form.scopeForward', { month }),
+  monthHint: (month) => t('form.scopeMonthHint', { month }),
+  forwardHint: (month) => t('form.scopeForwardHint', { month }),
+  forwardOnlyHint: (month) => t('form.scopeForwardOnlyHint', { month }),
+};
+
 /** Nova receita: valor grande no topo verde, nome, dia e "Todo mês / Só {mês}". */
-export function RevenueForm({ form, setForm }: RevenueFormProps) {
+export function RevenueForm({ form, setForm, scopeChoice }: RevenueFormProps) {
   const month = form.startMonth ? formatMonthName(form.startMonth) : '';
   const day = Number(form.paymentDay);
   const hasDay = Number.isInteger(day) && day >= 1 && day <= 31;
@@ -136,6 +157,15 @@ export function RevenueForm({ form, setForm }: RevenueFormProps) {
         </div>
         <p className="field-hint">{hint}</p>
       </div>
+      {scopeChoice ? (
+        <ScopeField
+          choice={scopeChoice}
+          scope={form.scope ?? 'forward'}
+          labels={SCOPE_LABELS}
+          tone="receita"
+          onChange={(scope) => setForm((prev) => ({ ...prev, scope }))}
+        />
+      ) : null}
     </>
   );
 }

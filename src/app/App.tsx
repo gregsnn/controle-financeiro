@@ -131,19 +131,19 @@ export default function App() {
         return (
           <CommitmentsScreen
             initialSegment={route.params.novo === 'receita' ? 'receitas' : undefined}
-            fixed={<FixedCommitments />}
+            fixed={<FixedCommitments focusId={route.params.item} />}
             installments={<InstallmentCommitments />}
             revenues={<RevenueCommitments autoCreate={route.params.novo === 'receita'} />}
           />
         );
       case 'cartoes':
-        return <CardsScreen />;
+        return <CardsScreen focusCardId={route.params.cartao} />;
       default:
         return (
           <TodayScreen
             onAddRevenue={() => goTo('compromissos', { novo: 'receita' })}
-            onOpenCards={() => goTo('cartoes')}
-            onOpenCommitments={() => goTo('compromissos')}
+            onOpenCards={(cardId) => goTo('cartoes', cardId ? { cartao: cardId } : {})}
+            onOpenCommitments={(itemId) => goTo('compromissos', itemId ? { item: itemId } : {})}
           />
         );
     }

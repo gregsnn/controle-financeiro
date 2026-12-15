@@ -1,6 +1,9 @@
 export const cardsPtBR = {
   'screen.title': 'Cartões',
-  'screen.subtitle': 'Faturas de {month}: {total}, da mais urgente para a menos.',
+  'screen.subtitle':
+    'A pagar: {total}, somando faturas vencidas, fechadas e abertas. A mais urgente primeiro.',
+  'screen.subtitleOther':
+    'Faturas que fecham em {month}: {total} a pagar em {count} cartões, da mais urgente para a menos.',
   'screen.subtitleEmpty': 'Quanto cada fatura já tem lançado até o fechamento',
   'screen.add': 'Cartão',
   'screen.empty': 'Nenhum cartão ainda. Cadastre um para acompanhar as faturas.',
@@ -18,6 +21,7 @@ export const cardsPtBR = {
   'bill.closed': 'fechada',
   'closed.title': 'Fatura fechada em {date}',
   'closed.due': 'vence {date}',
+  'closed.dueWas': 'venceu {date}',
   'closed.items': 'Ver lançamentos da fatura fechada',
   'form.duplicate': 'Já existe um cartão com esse nome.',
   'bill.closesUnknown': 'não informado',
@@ -27,6 +31,23 @@ export const cardsPtBR = {
   'bill.dueUnknown': 'não informado',
   'bill.paid': 'Fatura paga',
   'bill.markPaid': 'Marcar fatura como paga',
+  'bill.markPaidEarly': 'Paguei antes de fechar',
+  'bill.afterPayment':
+    'Você pagou {paid}. {after} entraram depois do pagamento e ainda vão ser cobrados.',
+  'bill.aboveInformed':
+    'O lançado aqui ({launched}) passou do informado em {amount}; a fatura mostra o lançado.',
+  'bill.manualHint': 'O valor que o banco mostra para esta fatura.',
+  'bill.beforeCard': 'Venceu antes do cadastro do cartão: não entra nas contas a pagar.',
+  'pay.title': 'A fatura do {name} ainda está aberta',
+  'pay.message':
+    'Ela fecha {closes}, e compras até lá ainda entram nela. Marcar {amount} como pagos agora? O que for lançado depois aparece como saldo a pagar.',
+  'pay.closesUnknown': 'no fim do mês',
+  'pay.closesDay': 'dia {day}',
+  'pay.confirm': 'Marcar {amount} como pagos',
+  'pay.cancel': 'Agora não',
+  'pay.done': '{label} do {name} ({amount}) marcada como paga.',
+  'pay.undone': '{label} do {name} desmarcada.',
+  'pay.undo': 'Desfazer',
   'bill.items': '{count} lançamentos neste ciclo',
   'bill.itemsOne': '1 lançamento neste ciclo',
   'bill.itemInstallment': 'parcela',
@@ -61,5 +82,5 @@ export const cardsPtBR = {
   'form.detectedColor': 'Cor detectada automaticamente para',
   'form.colorTitle': 'Cor do cartão',
   'face.details': 'Detalhes da fatura',
-  'panel.next': 'Próxima fatura: {amount} lançados, {closes}.',
+  'panel.next': 'Ciclo atual ({label}): {amount}, fecha {closes}.',
 } as const;
