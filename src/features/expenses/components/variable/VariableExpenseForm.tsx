@@ -17,6 +17,11 @@ interface VariableExpenseFormProps {
    * a pessoa não escolher outra (TELAS-09 / USO-07).
    */
   suggestCategory?: (name: string) => string;
+  /**
+   * Corrigir um gasto (USO-15): o foco vai direto para o valor, o campo que mais se corrige;
+   * o nome já está certo na maioria das vezes.
+   */
+  editing?: boolean;
 }
 
 const BASE_PAYMENT_OPTIONS = PAYMENT_METHODS.map((value) => ({
@@ -29,6 +34,7 @@ export function VariableExpenseForm({
   setForm,
   cards,
   suggestCategory,
+  editing = false,
 }: VariableExpenseFormProps) {
   const paymentOptions = withCurrentOption(BASE_PAYMENT_OPTIONS, form.paymentMethod);
   const update =
@@ -51,12 +57,13 @@ export function VariableExpenseForm({
             );
           }}
           placeholder={t('form.descriptionPlaceholder')}
-          autoFocus
+          autoFocus={!editing}
         />
         <MoneyInput
           label={t('form.amount')}
           value={form.amount}
           onChange={(value) => setForm((prev) => ({ ...prev, amount: value }))}
+          autoFocusTarget={editing}
         />
       </div>
       <div className="form-grid tri">

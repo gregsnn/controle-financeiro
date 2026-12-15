@@ -13,6 +13,8 @@ interface MoneyInputProps {
   placeholder?: string;
   className?: string;
   inputClassName?: string;
+  /** Primeiro foco do diálogo (ex.: ao corrigir um gasto, USO-15). */
+  autoFocusTarget?: boolean;
 }
 
 /**
@@ -27,6 +29,7 @@ export function MoneyInput({
   placeholder = 'Ex.: 25,90',
   className = 'field',
   inputClassName,
+  autoFocusTarget = false,
 }: MoneyInputProps) {
   const hintId = useId();
   const problem = moneyProblem(value);
@@ -45,6 +48,7 @@ export function MoneyInput({
           type="text"
           inputMode="decimal"
           autoComplete="off"
+          data-autofocus={autoFocusTarget ? '' : undefined}
           placeholder={placeholder}
           value={value}
           aria-invalid={warning ? true : undefined}

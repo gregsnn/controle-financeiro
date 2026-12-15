@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
-import { ModalShell } from '../modals';
+import { isAnyModalOpen, ModalShell } from '../modals';
 import { t } from './i18n';
 import './detail.css';
 
@@ -52,6 +52,20 @@ export function DetailPanel({
     opener.current = null;
     if (back && document.contains(back)) back.focus();
   };
+  const closeRef = useRef(close);
+  closeRef.current = close;
+
+  // USO-15: Esc fecha o painel mesmo com o foco fora dele (ex.: depois de salvar a correção,
+  // quando o foco volta para a página). Com um diálogo aberto, o Esc é dele.
+  useEffect(() => {
+    if (!desktop || key === null) return undefined;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || isAnyModalOpen()) return;
+      closeRef.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [desktop, key]);
 
   if (!desktop) {
     return (

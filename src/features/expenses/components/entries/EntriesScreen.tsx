@@ -37,6 +37,7 @@ import { CategoryTile, categoryKey } from '../../../../shared/ui/category/Catego
 import { PayTag } from '../../../../shared/ui/category/Tags';
 import { useIsDesktop } from '../../../../shared/ui/hooks/useMediaQuery';
 import { ExpandableRow } from '../../../../shared/ui/list/ExpandableRow';
+import { isAnyModalOpen } from '../../../../shared/ui/modals';
 import { showToast } from '../../../../shared/ui/Toast';
 import { t } from '../../i18n';
 import { VariableExpenseForm } from '../variable/VariableExpenseForm';
@@ -121,7 +122,7 @@ export function EntriesScreen({ onOpenCapture, onOpenCommitment }: EntriesScreen
     // No computador, "/" leva à busca (fora de campos de texto e de diálogos).
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
-      if (isTyping(event.target) || document.querySelector('[role="dialog"]')) return;
+      if (isTyping(event.target) || isAnyModalOpen()) return;
       event.preventDefault();
       searchRef.current?.focus();
     };
@@ -249,6 +250,19 @@ export function EntriesScreen({ onOpenCapture, onOpenCommitment }: EntriesScreen
   const selected = sorted.find((item) => item.id === openId) ?? null;
   const selectedParcel: MonthViewInstallment | null =
     monthParcels.find((item) => `parcela:${item.id}` === openId) ?? null;
+  // USO-15: no computador, "E" abre Editar do gasto aberto (fora de campos e diálogos).
+  const openEdit = crud.openEdit;
+  useEffect(() => {
+    if (!isDesktop || !selected) return undefined;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'e' || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (isTyping(event.target) || isAnyModalOpen()) return;
+      event.preventDefault();
+      openEdit(selected);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isDesktop, selected, openEdit]);
 
   const deleteItem = (item: VariableExpense) => {
     remove('variableExpenses', item.id);
@@ -575,7 +589,12 @@ export function EntriesScreen({ onOpenCapture, onOpenCommitment }: EntriesScreen
         onSubmit={crud.submit}
         error={crud.error}
       >
-        <VariableExpenseForm form={crud.form} setForm={crud.setForm} cards={cards} />
+        <VariableExpenseForm
+          form={crud.form}
+          setForm={crud.setForm}
+          cards={cards}
+          editing={crud.mode === 'edit'}
+        />
       </EntityFormModal>
     </div>
   );

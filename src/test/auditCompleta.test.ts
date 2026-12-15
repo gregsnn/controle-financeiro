@@ -2379,4 +2379,31 @@ describe('Etapa 7 · Conforto do dia a dia', () => {
     fireEvent.click(pick);
     expect(names()).toHaveLength(3);
   });
+
+  it('USO-15: corrigir um gasto em 2 toques: foco no valor, salvar e Esc fecha o detalhe', async () => {
+    await withDesktop(async () => {
+      await renderWithStore(createElement(EntriesScreen), { now: DEC_15, data: etapa4Data() });
+      fireEvent.click(screen.getByRole('button', { name: /Jantar/ }));
+      const panel = screen.getByRole('complementary', { name: 'Jantar' });
+      fireEvent.click(within(panel).getByRole('button', { name: 'Editar' }));
+      const dialog = screen.getByRole('dialog', { name: 'Editar gasto' });
+      expect(document.activeElement).toBe(within(dialog).getByLabelText('Valor'));
+      fireEvent.change(within(dialog).getByLabelText('Valor'), { target: { value: '280' } });
+      await act(async () => {
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar alterações' }));
+      });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      act(() => {
+        (document.activeElement as HTMLElement | null)?.blur();
+        fireEvent.keyDown(document.body, { key: 'Escape' });
+      });
+      expect(screen.queryByRole('complementary', { name: 'Jantar' })).toBeNull();
+      // "E" abre Editar do gasto aberto.
+      fireEvent.click(screen.getByRole('button', { name: /Jantar/ }));
+      act(() => {
+        fireEvent.keyDown(document.body, { key: 'e' });
+      });
+      expect(screen.getByRole('dialog', { name: 'Editar gasto' })).toBeInTheDocument();
+    });
+  });
 });
