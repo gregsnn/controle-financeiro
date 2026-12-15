@@ -171,7 +171,13 @@ export function OverflowMenu({ onExport, onDownload, onImportFile, onReset }: Ov
             >
               {item('share', t('menu.export'), onExport, false, t('menu.exportHint'))}
               {item('download', t('menu.download'), onDownload)}
-              {item('file', t('menu.import'), () => fileRef.current?.click())}
+              {item(
+                'file',
+                t('menu.import'),
+                () => fileRef.current?.click(),
+                false,
+                t('menu.importHint')
+              )}
               {item('trash', t('menu.reset'), onReset, true)}
             </div>,
             document.body

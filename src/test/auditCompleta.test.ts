@@ -2406,4 +2406,23 @@ describe('Etapa 7 · Conforto do dia a dia', () => {
       expect(screen.getByRole('dialog', { name: 'Editar gasto' })).toBeInTheDocument();
     });
   });
+
+  it('USO-23: "Copiar link" avisa antes e depois que quem tiver o link vê tudo; as dicas aparecem', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    window.location.hash = '#/hoje';
+    await renderWithStore(createElement(App), { now: DEC_15, data: etapa4Data() });
+    fireEvent.click(screen.getAllByRole('button', { name: /^Mais opções/ })[0]);
+    const link = screen.getByRole('menuitem', { name: /Copiar link para outro aparelho/ });
+    expect(link).toHaveTextContent('Quem tiver o link vê todos os seus dados');
+    expect(screen.getByRole('menuitem', { name: /Restaurar backup/ })).toHaveTextContent(
+      'Troca os dados daqui pelos do arquivo .json'
+    );
+    await act(async () => {
+      fireEvent.click(link);
+    });
+    expect(writeText).toHaveBeenCalled();
+    expect(await screen.findByText(/não envie para ninguém/)).toBeInTheDocument();
+    window.history.replaceState(null, '', '/');
+  });
 });
