@@ -11,10 +11,13 @@ describe('RevenueCommitments', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar receita' }));
     fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Freelance' } });
     fireEvent.change(screen.getByLabelText('Valor'), { target: { value: '1.200,00' } });
-    fireEvent.change(screen.getByLabelText('Dia de recebimento'), { target: { value: '12' } });
-    fireEvent.change(screen.getByLabelText('Recorrente'), { target: { value: 'nao' } });
+    fireEvent.change(screen.getByLabelText('Dia em que recebe'), { target: { value: '12' } });
     const dialog = screen.getByRole('dialog', { name: 'Nova receita' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Adicionar receita' }));
+    expect(within(dialog).getByRole('radio', { name: 'Todo mês' })).toBeChecked();
+    expect(within(dialog).getByText(/Entra todo mês no dia 12/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Só dezembro' }));
+    expect(within(dialog).getByText('Entra só em dezembro, no dia 12.')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar receita' }));
 
     expect(store.getState().data.revenues[0]).toMatchObject({
       name: 'Freelance',
@@ -31,7 +34,9 @@ describe('RevenueCommitments', () => {
       data: { revenues: [revenue({ paymentDay: 30 })] },
     });
 
+    expect(screen.getByRole('region', { name: 'A receber, 1' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Marcar como recebido: Salário' }));
+    expect(screen.getByRole('region', { name: 'Recebidas, 1' })).toBeInTheDocument();
 
     expect(store.getState().data.monthOverrides).toEqual([
       expect.objectContaining({ type: 'revenuePayment', itemId: 'rev_salario', paid: true }),

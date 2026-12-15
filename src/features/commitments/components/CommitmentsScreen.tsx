@@ -1,13 +1,17 @@
 import { useState, type ReactNode } from 'react';
 import { formatBRL } from '../../../shared/lib/format/currency';
 import { useFinanceSelector } from '../../../shared/state/hooks';
-import { selectViewMonthMargin } from '../../../shared/state/selectors';
+import {
+  selectMonthFixedExpenses,
+  selectMonthInstallments,
+  selectMonthRevenues,
+  selectViewMonthMargin,
+} from '../../../shared/state/selectors';
 import { t } from '../i18n';
 
-export type CommitmentSegment = 'tudo' | 'fixas' | 'parcelas' | 'receitas';
+export type CommitmentSegment = 'fixas' | 'parcelas' | 'receitas';
 
 const SEGMENTS: Array<{ id: CommitmentSegment; label: string }> = [
-  { id: 'tudo', label: t('filter.all') },
   { id: 'fixas', label: t('filter.fixed') },
   { id: 'parcelas', label: t('filter.installments') },
   { id: 'receitas', label: t('filter.revenues') },
@@ -21,21 +25,29 @@ interface CommitmentsScreenProps {
   initialSegment?: CommitmentSegment;
 }
 
-/** Compromissos: fixas, parcelas e receitas num só lugar, com filtro por segmento. */
+/**
+ * Compromissos: abas Fixas, Parcelas e Receitas (a ativa preenchida, com a contagem do
+ * mês), e a lista de cada uma agrupada por urgência.
+ */
 export function CommitmentsScreen({
   fixed,
   installments,
   revenues,
-  initialSegment = 'tudo',
+  initialSegment = 'fixas',
 }: CommitmentsScreenProps) {
   const [segment, setSegment] = useState<CommitmentSegment>(initialSegment);
   const margin = useFinanceSelector(selectViewMonthMargin);
+  const counts: Record<CommitmentSegment, number> = {
+    fixas: useFinanceSelector(selectMonthFixedExpenses).length,
+    parcelas: useFinanceSelector(selectMonthInstallments).length,
+    receitas: useFinanceSelector(selectMonthRevenues).length,
+  };
   const committed = formatBRL(margin.F + margin.P);
-  const show = (id: CommitmentSegment) => segment === 'tudo' || segment === id;
+  const tabId = (id: CommitmentSegment) => `commit-tab-${id}`;
 
   return (
     <div className="commitments">
-      <div className="pagehead">
+      <div className="pagehead commit-head">
         <div>
           <h2>{t('screen.title')}</h2>
           <p className="num">
@@ -44,22 +56,30 @@ export function CommitmentsScreen({
               : t('screen.summaryNoRevenue', { committed })}
           </p>
         </div>
+        <div className="pills commit-tabs" role="tablist" aria-label={t('filter.label')}>
+          {SEGMENTS.map((item) => (
+            <button
+              key={item.id}
+              id={tabId(item.id)}
+              type="button"
+              role="tab"
+              aria-selected={segment === item.id}
+              aria-controls="commit-panel"
+              className={`tab-${item.id}`}
+              onClick={() => setSegment(item.id)}
+            >
+              <span className="pill-dot" aria-hidden="true" />
+              {item.label}
+              <span className="pill-count">{counts[item.id]}</span>
+            </button>
+          ))}
+        </div>
       </div>
-      <div className="seg" role="group" aria-label={t('filter.label')}>
-        {SEGMENTS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            aria-pressed={segment === item.id}
-            onClick={() => setSegment(item.id)}
-          >
-            {item.label}
-          </button>
-        ))}
+      <div id="commit-panel" role="tabpanel" aria-labelledby={tabId(segment)}>
+        {segment === 'fixas' ? fixed : null}
+        {segment === 'parcelas' ? installments : null}
+        {segment === 'receitas' ? revenues : null}
       </div>
-      {show('fixas') ? fixed : null}
-      {show('parcelas') ? installments : null}
-      {show('receitas') ? revenues : null}
     </div>
   );
 }

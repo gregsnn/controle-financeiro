@@ -1,0 +1,110 @@
+.cat-tile {
+  --cat-ink: var(--cat-outro);
+  --cat-bg: var(--cat-outro-bg);
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+  background: var(--cat-bg);
+  color: var(--cat-ink);
+}
+
+.cat-tile.k-mercado,
+.cat-tile.k-seguro {
+  --cat-ink: var(--cat-mercado);
+  --cat-bg: var(--cat-mercado-bg);
+}
+
+.cat-tile.k-alimentacao {
+  --cat-ink: var(--cat-alimentacao);
+  --cat-bg: var(--cat-alimentacao-bg);
+}
+
+.cat-tile.k-transporte,
+.cat-tile.k-telefone {
+  --cat-ink: var(--cat-transporte);
+  --cat-bg: var(--cat-transporte-bg);
+}
+
+.cat-tile.k-saude {
+  --cat-ink: var(--cat-saude);
+  --cat-bg: var(--cat-saude-bg);
+}
+
+.cat-tile.k-lazer,
+.cat-tile.k-streaming {
+  --cat-ink: var(--cat-lazer);
+  --cat-bg: var(--cat-lazer-bg);
+}
+
+.cat-tile.k-compras,
+.cat-tile.k-investimento {
+  --cat-ink: var(--cat-compras);
+  --cat-bg: var(--cat-compras-bg);
+}
+
+.cat-tile.k-casa,
+.cat-tile.k-aluguel {
+  --cat-ink: var(--cat-casa);
+  --cat-bg: var(--cat-casa-bg);
+}
+
+.cat-tile.k-receita {
+  --cat-ink: var(--cat-mercado);
+  --cat-bg: var(--cat-mercado-bg);
+}
+
+/* Chips de meio de pagamento, prazo e banco nas linhas. */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--r-full);
+  font-size: var(--t-12);
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.tag.pix {
+  background: var(--pay-pix-bg);
+  color: var(--pay-pix);
+}
+
+.tag.debito {
+  background: var(--pay-debito-bg);
+  color: var(--pay-debito);
+}
+
+.tag.boleto {
+  background: var(--pay-boleto-bg);
+  color: var(--pay-boleto);
+}
+
+.tag.receita {
+  background: var(--receita-soft);
+  color: var(--receita-soft-ink);
+}
+
+.tag.late {
+  background: var(--due-late-bg);
+  color: var(--due-late);
+}
+
+.tag.soon {
+  background: var(--due-soon-bg);
+  color: var(--due-soon);
+}
+
+.tag.brand {
+  background: var(--brand-soft);
+  color: var(--brand-soft-ink);
+}
+
+.tag.bank {
+  background: var(--face);
+  color: var(--on-face);
+}

@@ -28,6 +28,9 @@ describe('cardFace', () => {
     expect(cardFace('#820AD1').accent).toBeNull();
   });
   it('Itaú usa o azul da marca com a faixa laranja', () => {
-    expect(cardFace('#EC7000', 'Itaú Personnalité')).toEqual({ face: '#12306B', accent: '#EC7000' });
+    expect(cardFace('#EC7000', 'Itaú Personnalité')).toEqual({
+      face: '#12306B',
+      accent: '#EC7000',
+    });
   });
 });

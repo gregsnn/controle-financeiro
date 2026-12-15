@@ -31,7 +31,7 @@ describe('FixedCommitments', () => {
     expect(screen.getByText(/de 1 pagas/)).toHaveTextContent('R$ 50,00, 0 de 1 pagas');
   });
 
-  it('"Marcar como pago" vira "Pago" e o nome acessível começa pelo texto visível', async () => {
+  it('o círculo "Marcar como pago" vira "Pago"', async () => {
     await renderWithStore(<FixedCommitments />, {
       now: TODAY,
       data: { fixedExpenses: [fixed()] },
@@ -39,10 +39,8 @@ describe('FixedCommitments', () => {
 
     const button = screen.getByRole('button', { name: 'Marcar como pago: Aluguel' });
     expect(button).not.toHaveAttribute('aria-pressed');
-    expect(button).toHaveTextContent('Marcar como pago');
     fireEvent.click(button);
-    const after = screen.getByRole('button', { name: 'Pago: Aluguel' });
-    expect(after).toHaveTextContent('Pago');
+    expect(screen.getByRole('button', { name: 'Pago: Aluguel' })).toBeInTheDocument();
   });
 
   it('encerrar pede confirmação na interface e tira a fixa do mês', async () => {

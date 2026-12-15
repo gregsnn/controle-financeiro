@@ -245,7 +245,8 @@ export interface CardFace {
 export function cardFace(color: string | undefined, cardName = ''): CardFace {
   const name = normalize(cardName);
   const override = Object.entries(FACE_OVERRIDES).find(
-    ([bank]) => name === bank || new RegExp(`(^|[^a-z0-9])${escapeRegExp(bank)}($|[^a-z0-9])`).test(name)
+    ([bank]) =>
+      name === bank || new RegExp(`(^|[^a-z0-9])${escapeRegExp(bank)}($|[^a-z0-9])`).test(name)
   );
   if (override) return { ...override[1] };
   const rgb = hexToRgb(color ?? '') ?? (hexToRgb(FALLBACK_FACE) as [number, number, number]);

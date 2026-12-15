@@ -48,7 +48,9 @@ describe('selectCardBillGaps', () => {
   });
 
   it('informada igual ou menor que o lançado não muda nada', () => {
-    expect(selectCardBillGaps([SANTANDER], data([informed('2026-12', 900)]), '2026-12')).toEqual([]);
+    expect(selectCardBillGaps([SANTANDER], data([informed('2026-12', 900)]), '2026-12')).toEqual(
+      []
+    );
     expect(selectCardBillGaps([SANTANDER], data([]), '2026-12')).toEqual([]);
   });
 });

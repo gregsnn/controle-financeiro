@@ -23,7 +23,8 @@ describe('InstallmentCommitments', () => {
       data: { cards: [card()], installments: [installment()] },
     });
 
-    expect(screen.getByText('Parcela 3 de 10, Nubank')).toBeInTheDocument();
+    expect(screen.getByText(/Nubank · 3 de 10/)).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Parcela 3 de 10' })).toBeInTheDocument();
     expect(screen.getAllByText('R$ 350,00').length).toBeGreaterThan(0);
   });
 

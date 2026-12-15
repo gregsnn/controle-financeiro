@@ -6,10 +6,13 @@ import { useFinanceActions, useFinanceSelector } from '../../../shared/state/hoo
 import {
   selectMonthRevenueAmounts,
   selectMonthRevenues,
+  selectToday,
   selectViewMonth,
 } from '../../../shared/state/selectors';
 import { useMonthOverridesActions } from '../../../shared/state/useMonthOverridesActions';
-import { CommitmentList } from '../../../shared/ui/crud/CommitmentList';
+import { CommitmentList, type CommitmentGroup } from '../../../shared/ui/crud/CommitmentList';
+import { CategoryGlyph, CategoryTile } from '../../../shared/ui/category/CategoryTile';
+import { DueTag } from '../../../shared/ui/category/Tags';
 import {
   FORM_MESSAGES,
   firstPending,
@@ -49,11 +52,19 @@ const LABELS = {
   },
 };
 
+const GROUPS: CommitmentGroup[] = [
+  { id: 'pending', title: t('group.pending'), tile: t('group.pending'), tone: 'receita' },
+  { id: 'done', title: t('group.done'), tile: t('group.done'), tone: 'done' },
+];
+
 /** Receitas do mês em Compromissos: recebido/previsto, valor do mês e CRUD. */
 export function RevenueCommitments({ autoCreate = false }: { autoCreate?: boolean }) {
   const items = useFinanceSelector(selectMonthRevenues);
   const amounts = useFinanceSelector(selectMonthRevenueAmounts);
   const monthKey = useFinanceSelector(selectViewMonth);
+  const today = useFinanceSelector(selectToday);
+  const current = monthKey === today.slice(0, 7);
+  const todayDay = Number(today.slice(8, 10));
   const { add, update, remove } = useFinanceActions();
   const { setMonthRevenueReceived, setMonthRevenueAmount } = useMonthOverridesActions();
   const sorted = useMemo(
@@ -87,29 +98,50 @@ export function RevenueCommitments({ autoCreate = false }: { autoCreate?: boolea
         ])
       }
       renderForm={(form, setForm) => <RevenueForm form={form} setForm={setForm} />}
-      renderRow={(item) => ({
-        tile: item.paymentDay ?? 1,
-        subtitle: <span className="num">{formatBRL(item.amount)}</span>,
-        trailing: (
-          <PaidStatus
-            paid={item.received}
-            paidLabel={t('row.received')}
-            todoLabel={t('row.markReceived')}
-            name={item.name}
-            onChange={(value) => setMonthRevenueReceived(item.id, value)}
-          />
-        ),
-        extra: (
-          <MonthAmountField
-            item={item}
-            monthAmount={item.amount}
-            hasOverride={amounts[item.id] !== undefined}
-            label={t('row.monthAmount', { month: formatMonthName(monthKey) })}
-            restoreLabel={t('row.restoreAmount')}
-            onMonthAmount={setMonthRevenueAmount}
-          />
-        ),
-      })}
+      groups={GROUPS}
+      summaryNote={t('group.note', { amount: formatBRL(total) })}
+      summaryTotal={t('group.totalTile')}
+      modalTone="receita"
+      modalIcon={<CategoryGlyph category="receita" />}
+      renderRow={(item) => {
+        const days = current && item.paymentDay ? item.paymentDay - todayDay : null;
+        return {
+          group: item.received ? 'done' : 'pending',
+          amount: Number(item.amount || 0),
+          tile: <CategoryTile category="receita" />,
+          subtitle: (
+            <>
+              {item.paymentDay ? t('row.payDay', { day: item.paymentDay }) : t('row.noDay')}
+              {!item.received && days !== null && days >= 0 && days <= 7 ? (
+                <span className="tags">
+                  <DueTag days={days} tone="receita" />
+                </span>
+              ) : null}
+            </>
+          ),
+          value: formatBRL(item.amount),
+          trailing: (
+            <PaidStatus
+              variant="circle"
+              paid={item.received}
+              paidLabel={t('row.received')}
+              todoLabel={t('row.markReceived')}
+              name={item.name}
+              onChange={(value) => setMonthRevenueReceived(item.id, value)}
+            />
+          ),
+          extra: (
+            <MonthAmountField
+              item={item}
+              monthAmount={item.amount}
+              hasOverride={amounts[item.id] !== undefined}
+              label={t('row.monthAmount', { month: formatMonthName(monthKey) })}
+              restoreLabel={t('row.restoreAmount')}
+              onMonthAmount={setMonthRevenueAmount}
+            />
+          ),
+        };
+      }}
     />
   );
 }

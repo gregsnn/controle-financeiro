@@ -103,6 +103,8 @@
   --on-face: #ffffff;
   --on-face-track: rgba(255, 255, 255, 0.3);
   --chip-on-face: #ffffff;
+  --on-face-soft: rgba(255, 255, 255, 0.18);
+  --on-face-muted: rgba(255, 255, 255, 0.72);
   --due-late-on-white: #b42318;
   --due-soon-on-white: #7a4f00;
   --ok-on-white: #0d683c;

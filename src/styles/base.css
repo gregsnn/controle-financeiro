@@ -262,8 +262,7 @@ svg.i {
 /* ---------- Listas ---------- */
 .list {
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
+  border-radius: 20px;
   overflow: hidden;
 }
 
@@ -310,6 +309,20 @@ svg.i {
 .tx {
   flex: 1;
   min-width: 0;
+}
+
+.tile:has(> .cat-tile) {
+  background: transparent;
+}
+
+.tx .tag {
+  display: inline-flex;
+  font-size: var(--t-12);
+  line-height: 1.4;
+}
+
+.tx .tag:not(.pix):not(.debito):not(.boleto):not(.late):not(.soon):not(.brand):not(.bank) {
+  color: var(--ink);
 }
 
 .tx b {
@@ -434,6 +447,34 @@ svg.i {
 .status.todo {
   color: var(--ink);
   border: 1px solid var(--line-strong);
+}
+
+.check-circle {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  background: var(--surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--on-face);
+}
+
+.check-circle.late {
+  border-color: var(--due-late);
+}
+
+.check-circle.done {
+  border-color: transparent;
+  background: var(--bar-ok);
+}
+
+.check-circle svg.i {
+  width: 20px;
+  height: 20px;
+  stroke-width: 3;
 }
 
 /* ---------- Segmentos ---------- */
@@ -572,4 +613,336 @@ svg.i {
 .field .req {
   color: var(--ink-2);
   font-weight: 400;
+}
+
+/* ---------- Compromissos agrupados por urgência ---------- */
+.clist.grouped {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: var(--s-3);
+}
+
+.csum {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.csum-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 6px;
+}
+
+.csum-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.csum-tile span {
+  font-size: var(--t-12);
+  font-weight: 600;
+}
+
+.csum-tile b {
+  font-size: var(--t-16);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.csum-tile.late {
+  background: var(--due-late-bg);
+  color: var(--due-late);
+}
+
+.csum-tile.soon {
+  background: var(--due-soon-bg);
+  color: var(--due-soon);
+}
+
+.csum-tile.card,
+.csum-tile.brand {
+  background: var(--brand-soft);
+  color: var(--brand-soft-ink);
+}
+
+.csum-tile.receita {
+  background: var(--receita-soft);
+  color: var(--receita-soft-ink);
+}
+
+.csum-tile.done {
+  background: var(--cat-mercado-bg);
+  color: var(--cat-mercado);
+}
+
+.csum-bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--bar-empty);
+}
+
+.csum-bar span,
+.cgroup-head .dot {
+  background: var(--ink-3);
+}
+
+.csum-bar .late,
+.cgroup-head .dot.late {
+  background: var(--bar-over);
+}
+
+.csum-bar .soon,
+.cgroup-head .dot.soon {
+  background: var(--bar-warn);
+}
+
+.csum-bar .card,
+.csum-bar .brand,
+.cgroup-head .dot.card,
+.cgroup-head .dot.brand {
+  background: var(--brand);
+}
+
+.csum-bar .receita,
+.cgroup-head .dot.receita {
+  background: var(--receita);
+}
+
+.csum-bar .done,
+.cgroup-head .dot.done {
+  background: var(--bar-ok);
+}
+
+.csum-note {
+  font-size: var(--t-12);
+  color: var(--ink-3);
+}
+
+.cgroup {
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.cgroup-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 12px 14px 10px;
+}
+
+.cgroup-head .dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.cgroup-head h4 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.cgroup-count {
+  font-weight: 400;
+  color: var(--ink-3);
+}
+
+.cgroup-head .num {
+  font-size: var(--t-14);
+  font-weight: 600;
+}
+
+.row .tx .tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.row .tx .meter-seg {
+  display: flex;
+  gap: 2px;
+  max-width: 170px;
+  margin-top: 4px;
+}
+
+.row .tx .meter-seg i {
+  flex: 1;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--bar-empty);
+}
+
+.row .tx .meter-seg i.on {
+  background: var(--brand);
+}
+
+.row .card-note {
+  flex: none;
+  width: 44px;
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--ink-3);
+  text-align: center;
+}
+
+.row.done .tx b {
+  text-decoration: line-through;
+  color: var(--ink-3);
+}
+
+/* Filtros e abas em pílula: a ativa preenchida com a marca. */
+.pills {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: var(--s-3);
+}
+
+.pills button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--touch);
+  padding: 0 12px;
+  border-radius: var(--r-full);
+  border: 1px solid var(--line-soft);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--t-14);
+  font-weight: 600;
+}
+
+.pills button[aria-pressed='true'],
+.pills button[aria-selected='true'] {
+  background: var(--brand);
+  border-color: transparent;
+  color: var(--on-brand);
+}
+
+.pills .pill-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.pills .pill-count {
+  font-weight: 400;
+}
+
+.commit-tabs .tab-fixas:not([aria-selected='true']) .pill-dot {
+  background: var(--cat-casa);
+}
+
+.commit-tabs .tab-parcelas:not([aria-selected='true']) .pill-dot {
+  background: var(--brand);
+}
+
+.commit-tabs .tab-receitas:not([aria-selected='true']) .pill-dot {
+  background: var(--bar-ok);
+}
+
+.commit-head {
+  flex-wrap: wrap;
+}
+
+@media (min-width: 1024px) {
+  .commitments {
+    max-width: 980px;
+    margin: 0 auto;
+  }
+}
+
+.cgroups {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.csum-tile.total {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .cgroups {
+    display: block;
+    columns: 2;
+    column-gap: var(--s-4);
+  }
+
+  .cgroups > .cgroup {
+    break-inside: avoid;
+    margin-bottom: var(--s-3);
+  }
+
+  .csum-tiles {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+
+  .csum-tile.total {
+    display: flex;
+  }
+
+  .csum-bar,
+  .csum-note {
+    display: none;
+  }
+
+  .cgroup .tx > span {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+  }
+
+  .cgroup .row .tx .tags {
+    display: contents;
+  }
+
+  .cgroup .row .tx .meter-seg {
+    flex: 1 0 100%;
+  }
+}
+
+.cgroup .val {
+  font-size: 15px;
+  font-weight: 700;
+  padding-right: var(--s-1);
+}
+
+.cgroup .row {
+  gap: 10px;
+}
+
+.cgroup .tx {
+  min-width: 0;
+}
+
+.cgroup .tx > span {
+  font-size: var(--t-13);
+}
+
+.cgroup .tx .tag {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--t-12);
 }
