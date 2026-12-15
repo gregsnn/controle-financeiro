@@ -1,0 +1,109 @@
+/* "Por categoria" (TELAS-06): o mesmo bloco em Hoje e em Lançamentos. */
+.cat-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: var(--surface);
+}
+
+.cat-head h3 {
+  font-size: var(--t-16);
+  font-weight: 600;
+}
+
+.cat-sub {
+  font-size: var(--t-12);
+  color: var(--ink-2);
+  margin-top: 2px;
+}
+
+.cat-bar {
+  display: flex;
+  gap: 2px;
+  height: 12px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.cat-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cat-rows li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--divider);
+  font-size: var(--t-14);
+}
+
+.cat-rows li > span:not(.cat-tile, .cat-share) {
+  flex: 1;
+  min-width: 0;
+}
+
+.cat-share {
+  color: var(--ink-2);
+  font-size: var(--t-12);
+}
+
+.cat-rows b {
+  font-weight: 600;
+  min-width: 88px;
+  text-align: right;
+}
+
+.cat-more {
+  align-self: flex-start;
+  min-height: var(--touch);
+  font-size: var(--t-14);
+  font-weight: 600;
+  color: var(--brand-text);
+}
+
+/* Cor de cada categoria (a mesma família do quadrado da categoria). */
+[class*='seg-'] {
+  background: var(--cat-outro);
+}
+
+.seg-mercado,
+.seg-seguro {
+  background: var(--cat-mercado);
+}
+
+.seg-alimentacao {
+  background: var(--cat-alimentacao);
+}
+
+.seg-transporte,
+.seg-telefone {
+  background: var(--cat-transporte);
+}
+
+.seg-saude {
+  background: var(--cat-saude);
+}
+
+.seg-lazer,
+.seg-streaming {
+  background: var(--cat-lazer);
+}
+
+.seg-compras,
+.seg-investimento {
+  background: var(--cat-compras);
+}
+
+.seg-casa,
+.seg-aluguel {
+  background: var(--cat-casa);
+}
+
+.seg-outro {
+  background: var(--cat-outro);
+}

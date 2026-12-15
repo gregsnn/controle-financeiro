@@ -160,7 +160,7 @@ export const capturePtBR = {
   'impact.noteInstallment': 'Só a parcela de {amount} pesa em {month}.',
   'impact.noteLater': 'Entra em {month}; este mês não muda.',
   'impact.noRevenue':
-    'Sem receita cadastrada em {month}, não dá para dizer quanto sobra. Cadastre a receita em Compromissos.',
+    'Sem receita cadastrada em {month}, não dá para dizer quanto sobra. Cadastre a receita em Contas do mês.',
   'impact.worse': '<b>Seu mês passou de {from} para {to}.</b>',
   'impact.worseAbove': ' Você está {amount} acima do previsto até hoje.',
   'impact.undo': 'Desfazer',

@@ -1,28 +1,31 @@
+import { useMemo } from 'react';
 import { formatMonthName, formatWeekdayDate } from '../../../shared/lib/format/intl';
 import { dayReference, usesTodayReference } from '../../../shared/selectors/monthMargin';
 import { useFinanceSelector } from '../../../shared/state/hooks';
 import {
+  selectCards,
+  selectMonthView,
   selectToday,
   selectViewMonth,
   selectViewMonthBillGaps,
   selectViewMonthDailySpend,
   selectViewMonthMargin,
 } from '../../../shared/state/selectors';
+import { CategorySummary, categoryTotals } from '../../../shared/ui/category/CategorySummary';
+import { useIsDesktop } from '../../../shared/ui/hooks/useMediaQuery';
 import { t } from '../i18n';
-import { BillsPreview } from './BillsPreview';
-import { CategoryBreakdown } from './CategoryBreakdown';
+import { AttentionList } from './AttentionList';
 import { MonthMap } from './MonthMap';
 import { OpenAccount } from './OpenAccount';
 import { PaceHero } from './PaceHero';
 import { projectLeftover } from './projection';
-import { UpcomingList } from './UpcomingList';
 import './TodayScreen.css';
 
 interface TodayScreenProps {
   onAddRevenue: () => void;
   /** Abre Cartões; com `cardId`, já com a fatura daquele cartão aberta. */
   onOpenCards: (cardId?: string) => void;
-  /** Abre Compromissos; com `itemId`, já com aquela fixa aberta. */
+  /** Abre Contas do mês; com `itemId`, já com aquele item selecionado. */
   onOpenCommitments: (itemId?: string) => void;
   /** Abre o "Anotar gasto" (para anotar os gastos de antes do app, DADOS-33). */
   onOpenCapture?: () => void;
@@ -51,7 +54,15 @@ function screenTitle(tense: 'past' | 'current' | 'future', monthKey: string, tod
   return { long, short };
 }
 
-/** Hoje: a cota do dia primeiro (número, frase e cor), depois o mapa do mês e a conta. */
+/** Quantas categorias aparecem em Hoje antes do "ver todas". */
+const CATEGORY_LIMIT = 5;
+
+/**
+ * Hoje (TELAS-04): o herói ("pode gastar hoje") e, logo depois, "Precisa de atenção" (o que
+ * pagar ou conferir, com a ação na linha). Depois o mapa do mês, a conta do mês e "Por
+ * categoria" (TELAS-06). No celular, a mesma ordem, empilhada; no computador, duas colunas
+ * (herói, mapa, categorias | atenção, conta).
+ */
 export function TodayScreen({
   onAddRevenue,
   onOpenCards,
@@ -63,10 +74,73 @@ export function TodayScreen({
   const daily = useFinanceSelector(selectViewMonthDailySpend);
   const gaps = useFinanceSelector(selectViewMonthBillGaps);
   const today = useFinanceSelector(selectToday);
+  const monthView = useFinanceSelector(selectMonthView);
+  const cardCount = useFinanceSelector(selectCards).length;
+  const isDesktop = useIsDesktop();
   const showMap = margin.tense !== 'future' && margin.perDayPlan !== null;
   // Quanto sobra no fim do mês se continuar assim (só no mês corrente; DADOS-24).
   const projection = projectLeftover(margin, daily);
   const title = screenTitle(margin.tense, monthKey, today);
+  // "Tudo do mês": contas fixas, parcelas e gastos, pela categoria de cada um.
+  const categories = useMemo(
+    () =>
+      categoryTotals([
+        ...monthView.fixedExpenses,
+        ...monthView.installments.map((item) => ({
+          category: item.category,
+          amount: Number(item.installmentValue || 0),
+        })),
+        ...monthView.variableExpenses,
+      ]),
+    [monthView]
+  );
+
+  const hero = (
+    <PaceHero
+      key="hero"
+      margin={margin}
+      monthKey={monthKey}
+      gaps={gaps}
+      onAddRevenue={onAddRevenue}
+      onOpenCommitments={() => onOpenCommitments()}
+      onOpenCapture={onOpenCapture}
+    />
+  );
+  const attention = (
+    <AttentionList
+      key="attention"
+      onOpenCards={onOpenCards}
+      onOpenCommitments={onOpenCommitments}
+    />
+  );
+  const map =
+    showMap && margin.perDayPlan !== null ? (
+      <MonthMap
+        key="map"
+        daily={daily}
+        plan={margin.perDayPlan}
+        day={margin.d}
+        todayRef={usesTodayReference(margin, margin.d) ? dayReference(margin, margin.d) : null}
+        projection={projection}
+      />
+    ) : null;
+  const account = (
+    <OpenAccount
+      key="account"
+      margin={margin}
+      gaps={gaps}
+      cardCount={cardCount}
+      onOpenCards={() => onOpenCards()}
+    />
+  );
+  const cats = (
+    <CategorySummary
+      key="cats"
+      totals={categories}
+      subtitle={t('categories.subtitle')}
+      limit={CATEGORY_LIMIT}
+    />
+  );
 
   return (
     <div className="today">
@@ -76,38 +150,27 @@ export function TodayScreen({
           {title.short}
         </span>
       </h2>
-      <div className="today-main">
-        <PaceHero
-          margin={margin}
-          monthKey={monthKey}
-          gaps={gaps}
-          onAddRevenue={onAddRevenue}
-          onOpenCommitments={() => onOpenCommitments()}
-          onOpenCapture={onOpenCapture}
-        />
-        {showMap && margin.perDayPlan !== null ? (
-          <MonthMap
-            daily={daily}
-            plan={margin.perDayPlan}
-            day={margin.d}
-            todayRef={usesTodayReference(margin, margin.d) ? dayReference(margin, margin.d) : null}
-            projection={projection}
-          />
-        ) : null}
-      </div>
-      <div className="today-side">
-        <BillsPreview onOpenCards={onOpenCards} />
-        <OpenAccount margin={margin} gaps={gaps} />
-      </div>
-      {/* No computador fica sob o Mapa do mês, para as duas colunas terem a mesma altura. */}
-      <div className="today-extra">
-        <UpcomingList
-          margin={margin}
-          onOpenCommitments={onOpenCommitments}
-          onOpenCards={onOpenCards}
-        />
-        <CategoryBreakdown />
-      </div>
+      {isDesktop ? (
+        <div className="today-cols">
+          <div className="today-col">
+            {hero}
+            {map}
+            {cats}
+          </div>
+          <div className="today-col">
+            {attention}
+            {account}
+          </div>
+        </div>
+      ) : (
+        <div className="today-col">
+          {hero}
+          {attention}
+          {map}
+          {account}
+          {cats}
+        </div>
+      )}
     </div>
   );
 }

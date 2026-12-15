@@ -209,139 +209,6 @@
   margin-top: var(--s-4);
 }
 
-.breakdown {
-  margin-top: var(--s-5);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-}
-
-.breakdown summary {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-height: 60px;
-  padding: var(--s-2) var(--s-4);
-  cursor: pointer;
-  font-weight: 600;
-  border-radius: var(--r-lg);
-}
-
-.breakdown-hint {
-  font-size: var(--t-14);
-  font-weight: 400;
-  color: var(--ink-2);
-}
-
-.breakdown-canvas {
-  position: relative;
-  height: 240px;
-  padding: 0 var(--s-4) var(--s-4);
-}
-
-.today-main,
-.today-side,
-.today-extra {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-3);
-  min-width: 0;
-}
-
-.today-side,
-.today-extra {
-  margin-top: var(--s-3);
-}
-
-.today-side .sec,
-.today-extra .sec {
-  margin-top: 0;
-}
-
-@media (min-width: 1024px) {
-  .today {
-    display: grid;
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-    gap: var(--s-4);
-    align-items: start;
-    max-width: var(--page-max);
-    margin: 0 auto;
-  }
-
-  .today-main,
-  .today-side,
-  .today-extra {
-    gap: var(--s-4);
-  }
-
-  .today-title {
-    grid-row: 1;
-  }
-
-  .today-main {
-    grid-column: 1;
-    grid-row: 2;
-  }
-
-  .today-side {
-    grid-column: 2;
-    grid-row: 2 / span 2;
-    margin-top: 0;
-  }
-
-  .today-extra {
-    grid-column: 1;
-    grid-row: 3;
-    margin-top: 0;
-  }
-}
-
-/* ---------- Faturas ---------- */
-.bills-faces {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
-}
-
-.bills-faces .cface {
-  width: 100%;
-  text-align: left;
-  border: 0;
-  font: inherit;
-}
-
-@media (min-width: 1024px) {
-  .bills-faces {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .bills-faces .cface {
-    height: auto;
-    min-height: 112px;
-    gap: 6px;
-    padding: 10px 12px;
-  }
-
-  .bills-faces .cface-value {
-    font-size: 19px;
-  }
-
-  .bills-faces .cface-label {
-    display: none;
-  }
-
-  .bills-faces .cface h4 {
-    font-size: var(--t-14);
-    white-space: normal;
-    line-height: 1.25;
-  }
-
-  .bills-faces .cface-mid {
-    justify-content: flex-start;
-  }
-}
-
 /* ---------- Conta do mês ---------- */
 .account {
   background: var(--surface);
@@ -634,34 +501,73 @@
   white-space: nowrap;
 }
 
-/* Cartões que não couberam em Hoje (TELAS-12): a contagem e os nomes, abrindo Cartões. */
-.bills-hidden {
+/* ---------- Colunas (TELAS-04): a mesma ordem no celular, empilhada ---------- */
+.today-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  min-width: 0;
+}
+
+.today-col > .attention .sec,
+.today-col > section > .sec:first-child {
+  margin-top: 0;
+}
+
+@media (min-width: 1024px) {
+  .today {
+    max-width: var(--page-max);
+    margin: 0 auto;
+  }
+
+  .today-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: var(--s-4);
+    align-items: start;
+    margin-top: var(--s-4);
+  }
+
+  .today-col {
+    gap: var(--s-4);
+  }
+}
+
+/* Rodapé da conta do mês: leva às faturas de todos os cartões. */
+.account-bills {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
   width: 100%;
   min-height: var(--touch);
   margin-top: var(--s-2);
-  padding: 0 var(--s-3);
-  border: 1px dashed var(--divider);
-  border-radius: 14px;
-  background: none;
-  color: var(--ink-2);
-  font: inherit;
-  font-size: var(--t-13);
+  padding: 0;
+  border-top: 1px solid var(--divider);
+  font-size: var(--t-14);
+  color: var(--ink);
   text-align: left;
-  cursor: pointer;
 }
 
-.bills-hidden:hover {
+.account-bills-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 600;
   color: var(--brand-text);
 }
 
-/* Próximos vencimentos (TELAS-01): linha inteira abre o item; atrasada em vermelho. */
-.upcoming .row-main {
+.account-bills-go svg.i {
+  width: 18px;
+  height: 18px;
+}
+
+/* Precisa de atenção (TELAS-04): a linha abre o item; a ação fica à direita; atrasada em vermelho. */
+.attention .row-main {
   padding-right: var(--s-2);
 }
 
-.upcoming .row-main .val {
+.attention .row-main .val {
   padding-right: 0;
 }
 
@@ -672,22 +578,84 @@
   color: var(--ink-3);
 }
 
-.upcoming .row.late .tile {
+.attention .row.late .tile {
   background: var(--due-late-bg);
   color: var(--due-late);
 }
 
-.upcoming .row.late .tx span,
-.upcoming .row.late .val {
+.attention .row.late .tx > span,
+.attention .row.late .val {
   color: var(--due-late);
 }
 
-.upcoming .row.late .tx span {
+.attention .row.late .tx > span {
   font-weight: 600;
+}
+
+.attention .tx > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+
+.attention .row.attn-setup .tile {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.attention .row.attn-revenue .tile {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.attention .row.attn-revenue .val {
+  color: var(--ok);
+}
+
+.attention .row > .check-circle,
+.attn-pay {
+  margin-right: var(--s-2);
+}
+
+.attn-pay {
+  flex: none;
+  padding: 0 14px;
 }
 
 .hero-foot .hero-cta {
   display: flex;
   width: fit-content;
   margin-top: var(--s-3);
+}
+
+/* No celular o valor vai abaixo do nome (o nome inteiro cabe na linha). */
+.attention .tx b {
+  white-space: normal;
+  overflow: visible;
+}
+
+.attn-amt {
+  display: none;
+}
+
+@media (max-width: 599px) {
+  .attention .row-main > .val,
+  .attention .row-main > .upcoming-chev {
+    display: none;
+  }
+
+  .attention .tx > .attn-amt {
+    display: block;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .attention .row.late .tx > .attn-amt {
+    color: var(--due-late);
+  }
+
+  .attention .row.attn-revenue .tx > .attn-amt {
+    color: var(--ok);
+  }
 }

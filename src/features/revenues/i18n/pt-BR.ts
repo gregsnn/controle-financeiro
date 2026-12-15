@@ -11,6 +11,7 @@ export const revenuesPtBR = {
   'row.monthAmount': 'Valor só em {month}',
   'row.restoreAmount': 'Voltar ao valor de sempre',
   'modal.createTitle': 'Nova receita',
+  'create.saved': 'Receita {name} adicionada.',
   'modal.createSubmit': 'Adicionar receita',
   'modal.editTitle': 'Editar receita',
   'modal.editSubmit': 'Salvar alterações',

@@ -1,0 +1,143 @@
+/* Detalhe de um item (TELAS-08): painel fixo no computador, folha de baixo no celular. */
+.detail {
+  position: sticky;
+  top: var(--s-4);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: var(--s-5);
+}
+
+.detail-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.detail-top h3 {
+  font-size: var(--t-20);
+  font-weight: 600;
+  line-height: 1.25;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.detail-top h3:focus {
+  outline: none;
+}
+
+.detail-top h3:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.detail-close {
+  flex: none;
+}
+
+.detail-kicker {
+  font-size: var(--t-14);
+  color: var(--ink-2);
+  margin-top: 2px;
+}
+
+.detail .amt,
+.detail-sheet .amt {
+  font-size: var(--t-28);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  margin-top: var(--s-1);
+}
+
+.detail dl,
+.detail-sheet dl {
+  margin: var(--s-4) 0 0;
+}
+
+.detail dl div,
+.detail-sheet dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: 10px 0;
+  border-top: 1px solid var(--divider);
+  font-size: var(--t-14);
+}
+
+.detail dt,
+.detail-sheet dt {
+  color: var(--ink-2);
+}
+
+.detail dd,
+.detail-sheet dd {
+  font-weight: 500;
+  text-align: right;
+}
+
+.detail .weigh,
+.detail-sheet .weigh {
+  margin-top: var(--s-4);
+  padding: 14px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  font-size: var(--t-14);
+}
+
+.detail .weigh b,
+.detail-sheet .weigh b {
+  font-weight: 600;
+}
+
+.detail .acts,
+.detail-sheet .acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-top: var(--s-4);
+}
+
+.detail .acts .btn,
+.detail-sheet .acts .btn {
+  flex: 1 1 auto;
+}
+
+.detail .acts .btn-primary,
+.detail-sheet .acts .btn-primary {
+  flex-basis: 100%;
+}
+
+.detail .acts p,
+.detail-sheet .acts p {
+  flex-basis: 100%;
+  font-size: var(--t-14);
+  font-weight: 500;
+}
+
+.detail-sheet {
+  padding-bottom: var(--s-2);
+}
+
+.detail-sheet > .detail-kicker:first-child {
+  margin-top: 0;
+}
+
+/* Valor do mês com "só este mês / daqui em diante" (USO-13). */
+.detail .month-value,
+.detail-sheet .month-value {
+  margin-top: var(--s-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.detail-placeholder {
+  padding: var(--s-5);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-lg);
+  color: var(--ink-2);
+  font-size: var(--t-14);
+}

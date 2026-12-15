@@ -4,7 +4,7 @@ import { CardsScreen } from '../features/cards';
 import { CommitmentsScreen } from '../features/commitments';
 import { EntriesScreen, FixedCommitments } from '../features/expenses';
 import { InstallmentCommitments } from '../features/installments';
-import { RevenueCommitments } from '../features/revenues';
+import { RevenueCommitments, RevenueCreateModal } from '../features/revenues';
 import { TodayScreen } from '../features/today';
 import type { FinanceData } from '../shared/domain/types';
 import {
@@ -48,6 +48,8 @@ export default function App() {
     if (pendingCard) replace('cartoes');
   }, [pendingCard, replace]);
   const [captureOpen, setCaptureOpen] = useState(false);
+  // TELAS-11: "Adicionar receita" de Hoje abre por cima de Hoje, que já mostra o resultado.
+  const [revenueOpen, setRevenueOpen] = useState(false);
   const [photoRequest, setPhotoRequest] = useState(0);
   const [pendingImport, setPendingImport] = useState<ValidBackup | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -147,7 +149,7 @@ export default function App() {
       default:
         return (
           <TodayScreen
-            onAddRevenue={() => goTo('compromissos', { novo: 'receita' })}
+            onAddRevenue={() => setRevenueOpen(true)}
             onOpenCapture={() => setCaptureOpen(true)}
             onOpenCards={(cardId) => goTo('cartoes', cardId ? { cartao: cardId } : {})}
             onOpenCommitments={(itemId) => goTo('compromissos', itemId ? { item: itemId } : {})}
@@ -185,6 +187,8 @@ export default function App() {
           goTo('cartoes', { novo: name });
         }}
       />
+
+      <RevenueCreateModal open={revenueOpen} onClose={() => setRevenueOpen(false)} />
 
       <ConfirmModal
         open={pendingImport !== null}

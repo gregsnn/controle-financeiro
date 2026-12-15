@@ -228,6 +228,21 @@ svg.i {
   margin-top: 2px;
 }
 
+.pagehead-text {
+  min-width: 0;
+}
+
+/* TELAS-21: o botão de criar é o mesmo em toda tela, no cabeçalho, à direita do título. */
+.page-add {
+  flex: none;
+  padding: 0 18px 0 14px;
+}
+
+.page-add svg.i {
+  width: 18px;
+  height: 18px;
+}
+
 .sec {
   display: flex;
   justify-content: space-between;

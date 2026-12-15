@@ -1,5 +1,5 @@
 export const commitmentsPtBR = {
-  'screen.title': 'Compromissos',
+  'screen.title': 'Contas do mês',
   'screen.summary': '{committed} em contas fixas e parcelas, de {revenue} de receitas',
   'screen.summaryNoRevenue': '{committed} em contas fixas e parcelas',
   'filter.label': 'Mostrar',

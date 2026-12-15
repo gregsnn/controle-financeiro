@@ -2,6 +2,7 @@ import { formatBRL } from '../../../shared/lib/format/currency';
 import { normalizeCardName } from '../../../shared/lib/i18n';
 import type { CardBillGap } from '../../../shared/selectors/cardCycle';
 import type { MonthMargin } from '../../../shared/selectors/monthMargin';
+import { Icon } from '../../../shared/ui/icons/Icon';
 import { t } from '../i18n';
 
 interface Row {
@@ -21,9 +22,14 @@ interface Row {
 export function OpenAccount({
   margin,
   gaps = [],
+  cardCount = 0,
+  onOpenCards,
 }: {
   margin: MonthMargin;
   gaps?: readonly CardBillGap[];
+  /** Quantos cartões existem: o rodapé leva às faturas de todos (TELAS-04). */
+  cardCount?: number;
+  onOpenCards?: () => void;
 }) {
   const noRevenue = margin.reason === 'noRevenue';
   const over = margin.S < 0;
@@ -110,6 +116,15 @@ export function OpenAccount({
           </li>
         )}
       </ul>
+      {cardCount > 0 && onOpenCards ? (
+        <button type="button" className="account-bills" onClick={onOpenCards}>
+          <span>{t('calc.bills')}</span>
+          <span className="account-bills-go">
+            {cardCount === 1 ? t('calc.billsOne') : t('calc.billsCount', { count: cardCount })}
+            <Icon name="chev" />
+          </span>
+        </button>
+      ) : null}
     </section>
   );
 }

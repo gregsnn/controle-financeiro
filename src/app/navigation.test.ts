@@ -7,7 +7,7 @@ describe('navegação', () => {
     expect(DESTINATIONS.map((destination) => t(destination.labelKey))).toEqual([
       'Hoje',
       'Lançamentos',
-      'Compromissos',
+      'Contas do mês',
       'Cartões',
     ]);
   });
@@ -16,6 +16,12 @@ describe('navegação', () => {
     expect(parseRoute('#/cartoes').id).toBe('cartoes');
     expect(parseRoute('').id).toBe('hoje');
     expect(parseRoute('#/qualquer').id).toBe('hoje');
+  });
+
+  it('"Contas do mês" abre por #/contas e pelo antigo #/compromissos', () => {
+    expect(parseRoute('#/contas')).toEqual({ id: 'compromissos', params: {} });
+    expect(parseRoute('#/contas?item=fix_luz').params).toEqual({ item: 'fix_luz' });
+    expect(parseRoute('#/compromissos').id).toBe('compromissos');
   });
 
   it('ignora links de importação', () => {

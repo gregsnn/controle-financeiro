@@ -49,7 +49,10 @@ import {
   type VariableExpenseFormState,
   type VariableExpensePayload,
 } from '../variable/variableExpenseForm';
-import { CategorySummary, categoryTotals } from './CategorySummary';
+import {
+  CategorySummary,
+  categoryTotals,
+} from '../../../../shared/ui/category/CategorySummary';
 import { EntryDetail } from './EntryDetail';
 import './EntriesScreen.css';
 
@@ -242,7 +245,9 @@ export function EntriesScreen() {
         </button>
       </div>
       {sorted.length > 0 ? filters : null}
-      {!isDesktop && categories.length > 0 ? <CategorySummary totals={categories} /> : null}
+      {!isDesktop && categories.length > 0 ? (
+        <CategorySummary totals={categories} subtitle={t('categories.subtitle')} limit={5} />
+      ) : null}
       {sorted.length === 0 ? (
         <div className="list entries-empty">
           <p className="empty">
@@ -327,7 +332,9 @@ export function EntriesScreen() {
       {list}
       {isDesktop ? (
         <div className="entries-side">
-          {categories.length > 0 ? <CategorySummary totals={categories} panel /> : null}
+          {categories.length > 0 ? (
+            <CategorySummary totals={categories} subtitle={t('categories.subtitle')} />
+          ) : null}
           {selected ? (
             <EntryDetail
               item={selected}

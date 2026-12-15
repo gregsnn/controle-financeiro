@@ -20,7 +20,7 @@ interface SideNavProps {
   actions?: ReactNode;
 }
 
-/** Menu lateral do desktop: marca, mês, destinos e o resumo do ritmo. */
+/** Menu lateral do desktop: marca, mês, destinos e o resumo do ritmo (fora de Hoje). */
 export function SideNav({ current, onNavigate, capture, actions }: SideNavProps) {
   const margin = useFinanceSelector(selectViewMonthMargin);
   const gaps = useFinanceSelector(selectViewMonthBillGaps);
@@ -51,31 +51,34 @@ export function SideNav({ current, onNavigate, capture, actions }: SideNavProps)
       {capture}
       <MonthStepper className="month-boxed" />
       <SideLinks current={current} onNavigate={onNavigate} />
-      <div className={`pace ${status}`}>
-        <PaceChip status={status} label={chipLabel} />
-        {margin.reason === 'noRevenue' ? (
-          <p className="pace-note">{t('side.noRevenue')}</p>
-        ) : (
-          <>
-            <p className="pace-label">{margin.S < 0 ? t('side.overBy') : t('side.leftover')}</p>
-            <p className="pace-value">{formatBRL(Math.abs(margin.S))}</p>
-            {margin.S < 0 && gaps.length > 0 ? (
-              <p className="pace-note">
-                {t('side.gap', {
-                  names: gaps.map((gap) => normalizeCardName(gap.name)).join(', '),
-                })}
-              </p>
-            ) : null}
-            {showToday && margin.leftToday !== null ? (
-              <p className="pace-note num">
-                {margin.leftToday >= 0
-                  ? t('side.today', { amount: formatBRL(margin.leftToday) })
-                  : t('side.todayOver', { amount: formatBRL(-margin.leftToday) })}
-              </p>
-            ) : null}
-          </>
-        )}
-      </div>
+      {/* TELAS-25: em Hoje o herói e a conta do mês já mostram estes números. */}
+      {current === 'hoje' ? null : (
+        <div className={`pace ${status}`}>
+          <PaceChip status={status} label={chipLabel} />
+          {margin.reason === 'noRevenue' ? (
+            <p className="pace-note">{t('side.noRevenue')}</p>
+          ) : (
+            <>
+              <p className="pace-label">{margin.S < 0 ? t('side.overBy') : t('side.leftover')}</p>
+              <p className="pace-value">{formatBRL(Math.abs(margin.S))}</p>
+              {margin.S < 0 && gaps.length > 0 ? (
+                <p className="pace-note">
+                  {t('side.gap', {
+                    names: gaps.map((gap) => normalizeCardName(gap.name)).join(', '),
+                  })}
+                </p>
+              ) : null}
+              {showToday && margin.leftToday !== null ? (
+                <p className="pace-note num">
+                  {margin.leftToday >= 0
+                    ? t('side.today', { amount: formatBRL(margin.leftToday) })
+                    : t('side.todayOver', { amount: formatBRL(-margin.leftToday) })}
+                </p>
+              ) : null}
+            </>
+          )}
+        </div>
+      )}
     </aside>
   );
 }

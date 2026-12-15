@@ -55,14 +55,14 @@ describe('EntriesScreen', () => {
     expect(screen.queryByText('Padaria')).not.toBeInTheDocument();
   });
 
-  it('Por categoria mostra a barra e abre a lista com os valores', async () => {
+  it('Por categoria mostra a barra e, como legenda, a lista com os valores', async () => {
     await renderWithStore(<EntriesScreen />, { now: TODAY, data });
 
-    const toggle = screen.getByRole('button', { name: /Gastos por categoria/ });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('img', { name: /Gastos do mês por categoria/ })).toBeInTheDocument();
+    const block = screen.getByRole('region', { name: 'Por categoria' });
+    expect(
+      within(block).getByRole('img', { name: /Por categoria, só os gastos/i })
+    ).toBeInTheDocument();
+    expect(within(block).getAllByRole('listitem').length).toBeGreaterThan(0);
   });
 
   it('excluir pede confirmação na linha e oferece Desfazer', async () => {

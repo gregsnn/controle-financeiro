@@ -7,7 +7,7 @@ export const appPtBR = {
   'nav.label': 'Principal',
   'nav.hoje': 'Hoje',
   'nav.lancamentos': 'Lançamentos',
-  'nav.compromissos': 'Compromissos',
+  'nav.compromissos': 'Contas do mês',
   'nav.cartoes': 'Cartões',
   'month.nav': 'Mês',
   'month.prev': 'Mês anterior',

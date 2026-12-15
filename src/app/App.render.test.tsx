@@ -64,7 +64,7 @@ describe('App ligado ao store', () => {
       screen.getByText(/^Pode gastar hoje$|^Hoje você passou do que podia gastar$/)
     ).toBeInTheDocument();
     expect(container.querySelector('canvas')).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Faturas' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Precisa de atenção' })).toBeInTheDocument();
     expect(screen.getAllByText('Fecha em 6 dias').length).toBeGreaterThan(0);
   });
 
@@ -75,20 +75,20 @@ describe('App ligado ao store', () => {
     expect(links.map((link) => link.textContent)).toEqual([
       'Hoje',
       'Lançamentos',
-      'Compromissos',
+      'Contas do mês',
       'Cartões',
     ]);
     expect(within(nav).getByRole('link', { name: 'Hoje' })).toHaveAttribute('aria-current', 'page');
 
-    fireEvent.click(within(nav).getByRole('link', { name: 'Compromissos' }));
+    fireEvent.click(within(nav).getByRole('link', { name: 'Contas do mês' }));
 
     expect(window.location.hash).toBe('#/compromissos');
-    expect(within(nav).getByRole('link', { name: 'Compromissos' })).toHaveAttribute(
+    expect(within(nav).getByRole('link', { name: 'Contas do mês' })).toHaveAttribute(
       'aria-current',
       'page'
     );
     expect(within(nav).getByRole('link', { name: 'Hoje' })).not.toHaveAttribute('aria-current');
-    expect(screen.getByRole('heading', { name: 'Compromissos' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Contas do mês' })).toBeInTheDocument();
     expect(
       screen.queryByText(/^Pode gastar hoje$|^Hoje você passou do que podia gastar$/)
     ).not.toBeInTheDocument();

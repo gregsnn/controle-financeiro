@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { createElement } from 'react';
+import { createElement, Fragment } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OverflowMenu } from '../app/components/OverflowMenu';
+import { SideNav } from '../app/components/SideNav';
 import {
   fixedEditChanges,
   overridesToMove,
@@ -34,6 +35,7 @@ import { parseReceiptCaptureSource } from '../features/capture/engine/ocr/receip
 import { getExpenseCard } from '../shared/selectors/summarySelectors';
 import { isAnyModalOpen, ModalShell } from '../shared/ui/modals';
 import App from '../app/App';
+import { ToastHost } from '../shared/ui/Toast';
 import { importErrorText } from '../app/lib/backupSummary';
 import { CaptureImpact } from '../features/capture/components/CaptureImpact';
 import { CaptureLive, liveImpact } from '../features/capture/components/CaptureLive';
@@ -67,7 +69,7 @@ import { CardsScreen } from '../features/cards';
 import { createCard } from '../features/cards/components/cardForm';
 import { FixedCommitments } from '../features/expenses';
 import { TodayScreen } from '../features/today';
-import { selectUpcoming } from '../features/today/components/upcoming';
+import { selectAttention } from '../features/today/components/attention';
 import { savedText } from '../features/capture/components/captureView';
 import {
   planRevenueEdit,
@@ -921,7 +923,7 @@ describe('Receita: editar o valor pergunta "só este mês / daqui em diante"', (
   });
 });
 
-describe('TELAS-01 / DADOS-26: Próximos vencimentos', () => {
+describe('TELAS-01 / DADOS-26: Próximos vencimentos (agora em "Precisa de atenção")', () => {
   it('atrasadas primeiro, faturas junto, sem fixa paga no cartão', () => {
     const projections: CardProjection[] = [santanderCard()].map((item) => {
       const data = billData({
@@ -953,7 +955,7 @@ describe('TELAS-01 / DADOS-26: Próximos vencimentos', () => {
         paid: false,
       },
     ];
-    const items = selectUpcoming(fixedItems, projections, '2026-12', '2026-12-15');
+    const items = selectAttention(fixedItems, [], projections, '2026-12', '2026-12-15');
     expect(items.map((item) => [item.name, item.late])).toEqual([
       ['Aluguel', true],
       ['Santander', true],
@@ -982,17 +984,17 @@ describe('TELAS-01 / DADOS-26: Próximos vencimentos', () => {
         },
       }
     );
-    const list = screen.getByRole('region', { name: 'Próximos vencimentos' });
+    const list = screen.getByRole('region', { name: 'Precisa de atenção' });
     expect(within(list).getByText('Atrasada há 10 dias')).toBeInTheDocument();
-    fireEvent.click(within(list).getByRole('button', { name: /Aluguel/ }));
+    fireEvent.click(within(list).getByRole('button', { name: /^Aluguel/ }));
     expect(onOpenCommitments).toHaveBeenCalledWith('fix_aluguel');
-    fireEvent.click(within(list).getByRole('button', { name: /Fatura Santander/ }));
+    fireEvent.click(within(list).getByRole('button', { name: /^Fatura Santander/ }));
     expect(onOpenCards).toHaveBeenCalledWith('card_san');
   });
 });
 
 describe('TELAS-12 / DADOS-42: Hoje → Cartões abre a fatura clicada; nenhum cartão some', () => {
-  it('a face abre a fatura daquele cartão; o terceiro aparece como "+1 cartão"', async () => {
+  it('a fatura em Hoje abre aquele cartão; a conta do mês leva às faturas dos 3 cartões', async () => {
     const onOpenCards = vi.fn();
     await renderWithStore(
       createElement(TodayScreen, {
@@ -1002,17 +1004,20 @@ describe('TELAS-12 / DADOS-42: Hoje → Cartões abre a fatura clicada; nenhum c
       }),
       {
         now: DEC_15,
-        data: { cards: [nubankCard(), santanderCard(), interCard()] },
+        data: {
+          revenues: [revenue()],
+          cards: [nubankCard(), santanderCard(), interCard()],
+          variableExpenses: [variable({ amount: 80, date: '2026-12-14' })],
+        },
       }
     );
-    const bills = screen.getByRole('region', { name: 'Faturas' });
-    expect(within(bills).getByText('2 de 3 cartões · ver todos')).toBeInTheDocument();
-    // O que não cabe aparece com o nome (aqui o Santander, que só vence em janeiro).
-    expect(
-      within(bills).getByRole('button', { name: /\+1 cartão · Santander/ })
-    ).toBeInTheDocument();
-    fireEvent.click(within(bills).getByRole('button', { name: /^Nubank/ }));
+    const attention = screen.getByRole('region', { name: 'Precisa de atenção' });
+    // Nubank fecha dia 20 (em 5 dias); o Inter, sem fechamento, pede o dia.
+    fireEvent.click(within(attention).getByRole('button', { name: /^Fatura Nubank/ }));
     expect(onOpenCards).toHaveBeenCalledWith('card_nu');
+    expect(within(attention).getByText('Inter: informe o fechamento')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /3 cartões · ver faturas/ }));
+    expect(onOpenCards).toHaveBeenLastCalledWith();
   });
 
   it('Cartões abre já com a fatura pedida', async () => {
@@ -1725,8 +1730,7 @@ describe('TELAS-05 / USO-04: título de Hoje e blocos dizem o mês visto', () =>
     expect(
       screen.getByRole('heading', { level: 2, name: 'Novembro de 2026 · fechado' })
     ).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Vencimentos de novembro' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Faturas de novembro' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'A pagar em novembro' })).toBeInTheDocument();
     act(() => store.actions.changeMonth(2));
     expect(
       screen.getByRole('heading', { level: 2, name: 'Janeiro de 2027 · previsão' })
@@ -1809,5 +1813,152 @@ describe('USO-28: "clique para mudar" no computador', () => {
     } finally {
       window.matchMedia = original;
     }
+  });
+});
+
+/* ---------------------------------------------------------------------------------------
+ * Etapa 5 · Reorganizar as telas
+ * ------------------------------------------------------------------------------------- */
+
+describe('TELAS-25: resumo do menu lateral escondido em Hoje', () => {
+  it('em Hoje o menu não repete a sobra; nas outras telas, sim', async () => {
+    const props = { onNavigate: vi.fn() };
+    const { unmount } = await renderWithStore(
+      createElement(SideNav, { ...props, current: 'hoje' }),
+      {
+        now: TODAY,
+        data: { revenues: [revenue()], fixedExpenses: [fixed()] },
+      }
+    );
+    expect(screen.queryByText('Sobra do mês')).not.toBeInTheDocument();
+    unmount();
+    await renderWithStore(createElement(SideNav, { ...props, current: 'cartoes' }), {
+      now: TODAY,
+      data: { revenues: [revenue()], fixedExpenses: [fixed()] },
+    });
+    expect(screen.getByText('Sobra do mês')).toBeInTheDocument();
+  });
+});
+
+const todayScreen = (over: Record<string, unknown> = {}) =>
+  createElement(TodayScreen, {
+    onAddRevenue: vi.fn(),
+    onOpenCards: vi.fn(),
+    onOpenCommitments: vi.fn(),
+    ...over,
+  });
+
+describe('TELAS-04: Hoje com "Precisa de atenção" logo depois do herói, com ação na linha', () => {
+  const data = () => ({
+    revenues: [
+      revenue(),
+      revenue({
+        id: 'rev_freela',
+        name: 'Freela',
+        baseAmount: 1200,
+        paymentDay: 20,
+        recurring: false,
+        startMonth: '2026-12',
+        endMonth: '2026-12',
+      }),
+    ],
+    fixedExpenses: [
+      fixed({ id: 'fix_luz', name: 'Luz', amount: 180, dueDay: 18 }),
+      fixed({
+        id: 'fix_net',
+        name: 'Netflix',
+        amount: 39.9,
+        dueDay: 10,
+        paymentMethod: 'cartao',
+        card: 'card_nu',
+      }),
+    ],
+    cards: [nubankCard({ createdOn: '2026-12-01' }), santanderCard()],
+    variableExpenses: [
+      variable({ card: 'card_san', amount: 200, date: '2026-11-25', monthKey: '2026-11' }),
+    ],
+  });
+
+  it('mesma ordem no celular: herói, atenção, mapa, conta do mês, categorias', async () => {
+    const { container } = await renderWithStore(todayScreen(), { now: DEC_15, data: data() });
+    const order = Array.from(
+      container.querySelectorAll('.hero, .attention, .map, .account, .cat-summary')
+    ).map((element) => element.className.split(' ')[0]);
+    expect(order).toEqual(['hero', 'attention', 'map', 'account', 'cat-summary']);
+  });
+
+  it('fatura vencida com "Paguei" (e Desfazer), conta com o círculo; conta no cartão não aparece solta', async () => {
+    const { store } = await renderWithStore(
+      createElement(Fragment, null, todayScreen(), createElement(ToastHost)),
+      { now: DEC_15, data: data() }
+    );
+    const attention = screen.getByRole('region', { name: 'Precisa de atenção' });
+    const rows = within(attention).getAllByRole('button', { name: /^(Fatura|Luz|Freela)/ });
+    expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringMatching(/^10Fatura Santander de dezembroSantanderVencida há 5 dias/),
+      expect.stringMatching(/^18LuzVence em 3 dias, dia 18/),
+      expect.stringMatching(/^Freela.*Cai em 5 dias, dia 20\+ R\$/),
+      expect.stringMatching(/^20Fatura NubankNubankFecha em 5 dias/),
+    ]);
+    expect(within(attention).queryByText('Netflix')).not.toBeInTheDocument();
+
+    fireEvent.click(
+      within(attention).getByRole('button', { name: /^Paguei: Fatura Santander de dezembro/ })
+    );
+    expect(
+      store
+        .getState()
+        .data.monthOverrides.some(
+          (item) => item.type === 'cardBillPayment' && item.itemId === 'card_san' && item.paid
+        )
+    ).toBe(true);
+    expect(within(attention).queryByText(/Fatura Santander/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }));
+    expect(within(attention).getByText('Fatura Santander de dezembro')).toBeInTheDocument();
+
+    fireEvent.click(within(attention).getByRole('button', { name: 'Marcar como paga: Luz' }));
+    expect(within(attention).queryByText('Luz')).not.toBeInTheDocument();
+  });
+});
+
+describe('TELAS-06: um só "Por categoria", com legenda, em Hoje e em Lançamentos', () => {
+  it('Hoje: tudo do mês, com nome e valor de cada categoria (top 5 e "ver todas")', async () => {
+    await renderWithStore(todayScreen(), { now: DEC_15, data: etapa4Data() });
+    const block = screen.getByRole('region', { name: 'Por categoria' });
+    expect(
+      within(block).getByText('Tudo do mês: contas fixas, parcelas e gastos')
+    ).toBeInTheDocument();
+    expect(within(block).getByText('Aluguel')).toBeInTheDocument();
+    expect(within(block).getByText('R$ 1.650,00')).toBeInTheDocument();
+    expect(within(block).getByRole('img').getAttribute('aria-label')).toMatch(
+      /Aluguel R\$\s1\.650,00/
+    );
+  });
+
+  it('Lançamentos usa o mesmo bloco, só com os gastos do dia a dia', async () => {
+    await renderWithStore(createElement(EntriesScreen), { now: DEC_15, data: etapa4Data() });
+    const block = screen.getByRole('region', { name: 'Por categoria' });
+    expect(
+      within(block).getByText('Só os gastos do dia a dia (sem contas fixas nem parcelas)')
+    ).toBeInTheDocument();
+    expect(within(block).queryByText('Aluguel')).not.toBeInTheDocument();
+  });
+});
+
+describe('TELAS-11: "Adicionar receita" de Hoje abre por cima de Hoje e volta para ele', () => {
+  it('salvar mostra o Hoje já calculado, sem ir para Contas do mês', async () => {
+    window.location.hash = '#/hoje';
+    await renderWithStore(createElement(App), { now: DEC_15, data: { fixedExpenses: [fixed()] } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Adicionar receita' }));
+    const dialog = screen.getByRole('dialog', { name: 'Nova receita' });
+    fireEvent.change(within(dialog).getByLabelText('Nome'), { target: { value: 'Salário' } });
+    fireEvent.change(within(dialog).getByLabelText('Valor'), { target: { value: '5000' } });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Adicionar receita' }));
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(window.location.hash).toBe('#/hoje');
+    expect(screen.getByText(/^Pode gastar hoje$/)).toBeInTheDocument();
+    window.history.replaceState(null, '', '/');
   });
 });
