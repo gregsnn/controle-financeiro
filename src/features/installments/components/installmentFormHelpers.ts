@@ -40,6 +40,7 @@ const installmentFormHelpers = createFormHelpers<
     totalInstallments: String(item.totalInstallments || ''),
     startMonth: item.startMonth || '',
     card: item.card && item.card !== DEFAULT_CARD_ID ? item.card : '',
+    editingId: item.id,
   }),
   buildPayload: (currentForm) => {
     const installmentValue = parseMoneyInput(currentForm.installmentValue, { allowZero: false });
@@ -69,4 +70,19 @@ export function buildInstallmentCardList(cards: CardBillItem[], selectedCard: st
   }
 
   return options;
+}
+
+/**
+ * Número da parcela que cai em `monthKey` com o início do formulário (DADOS-15).
+ * `storedCurrent` é a parcela gravada no mês de início (capturas "3/10" começam na 3ª).
+ */
+export function installmentNumberInMonth(
+  storedCurrent: number,
+  startMonth: string,
+  monthKey: string
+): number | null {
+  if (!/^\d{4}-\d{2}$/.test(startMonth) || monthKey < startMonth) return null;
+  const [y1, m1] = startMonth.split('-').map(Number);
+  const [y2, m2] = monthKey.split('-').map(Number);
+  return (storedCurrent || 1) + (y2 - y1) * 12 + (m2 - m1);
 }

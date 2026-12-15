@@ -14,7 +14,9 @@ let defaultStore: FinanceStore | null = null;
 export function getDefaultFinanceStore(): FinanceStore {
   if (!defaultStore) {
     const repo = new DexieFinanceRepository();
-    const queue = createWriteQueue(repo);
+    const queue = createWriteQueue(repo, undefined, undefined, {
+      journalStorage: typeof window !== 'undefined' ? window.localStorage : null,
+    });
     installLifecycleFlush(queue);
     defaultStore = createFinanceStore(repo, { queue });
   }

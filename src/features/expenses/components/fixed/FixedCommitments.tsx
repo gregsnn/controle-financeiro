@@ -3,6 +3,7 @@ import { OVERRIDE_TYPES } from '../../../../shared/domain/constants';
 import type { MonthViewFixedExpense } from '../../../../shared/domain/types';
 import { formatBRL } from '../../../../shared/lib/format/currency';
 import { formatMonthName } from '../../../../shared/lib/format/intl';
+import { createFinanceId } from '../../../../shared/lib/ids';
 import { selectMonthFixedExpenseAmounts } from '../../../../shared/selectors/monthOverrideSelectors';
 import { useFinanceActions, useFinanceSelector } from '../../../../shared/state/hooks';
 import {
@@ -14,13 +15,17 @@ import {
   selectViewMonth,
 } from '../../../../shared/state/selectors';
 import { useMonthOverridesActions } from '../../../../shared/state/useMonthOverridesActions';
+import {
+  canEraseCommitment,
+  useUndoableRemoval,
+} from '../../../../shared/state/useUndoableRemoval';
 import { CommitmentList } from '../../../../shared/ui/crud/CommitmentList';
 import {
   FORM_MESSAGES,
   firstPending,
   hasText,
   isOptionalDay,
-  isPositiveMoney,
+  moneyCheck,
 } from '../../../../shared/ui/crud/formValidation';
 import { MonthAmountField } from '../../../../shared/ui/crud/MonthAmountField';
 import { PaidStatus } from '../../../../shared/ui/crud/PaidStatus';
@@ -29,14 +34,27 @@ import { CategoryTile } from '../../../../shared/ui/category/CategoryTile';
 import { DueTag, PayTag } from '../../../../shared/ui/category/Tags';
 import { getExpenseCard } from '../../../../shared/selectors/summarySelectors';
 import { t } from '../../i18n';
-import { FixedExpenseForm, type FixedExpenseFormState } from './FixedExpenseForm';
+import {
+  FixedExpenseForm,
+  type FixedExpenseFormState,
+  type FixedScopeChoice,
+} from './FixedExpenseForm';
 import {
   buildFixedExpensePayload,
   createFixedExpenseEditForm,
   createFixedExpenseEmptyForm,
 } from './fixedExpenseFormHelpers';
+import {
+  fixedEditChanges,
+  fixedHasPastMonths,
+  overridesToMove,
+  planFixedEdit,
+  type FixedEditScope,
+} from './fixedEdit';
 
-type FixedExpensePayload = NonNullable<ReturnType<typeof buildFixedExpensePayload>>;
+type FixedExpensePayload = NonNullable<ReturnType<typeof buildFixedExpensePayload>> & {
+  scope: FixedEditScope;
+};
 
 const LABELS = {
   title: t('fixed.title'),
@@ -53,6 +71,16 @@ const LABELS = {
     message: (name: string) => t('fixed.deleteMessage', { name }),
     confirm: t('fixed.deleteConfirm'),
     cancel: t('fixed.deleteCancel'),
+  },
+  closed: (name: string) => t('fixed.closed', { name }),
+  undo: t('fixed.undo'),
+  erase: {
+    action: t('fixed.erase'),
+    title: (name: string) => t('fixed.eraseTitle', { name }),
+    message: (name: string) => t('fixed.eraseMessage', { name }),
+    confirm: t('fixed.eraseConfirm'),
+    cancel: t('fixed.deleteCancel'),
+    done: (name: string) => t('fixed.erased', { name }),
   },
 };
 
@@ -94,7 +122,8 @@ export function FixedCommitments() {
     if (days <= 7) return 'soon';
     return 'later';
   };
-  const { add, update, remove } = useFinanceActions();
+  const { add, update, upsertMonthOverride, clearMonthOverride } = useFinanceActions();
+  const removal = useUndoableRemoval();
   const { toggleMonthPaid, setMonthFixedExpenseAmount } = useMonthOverridesActions();
   const overrides = useMemo(
     () => selectMonthFixedExpenseAmounts(monthOverrides, monthKey),
@@ -108,6 +137,50 @@ export function FixedCommitments() {
   const paidCount = sorted.filter((item) => item.paid).length;
   const rawOf = (item: MonthViewFixedExpense) => rawItems.find((raw) => raw.id === item.id) ?? item;
 
+  /** Pergunta "só este mês / daqui em diante" quando a edição mexeria em meses passados. */
+  const scopeChoiceFor = (form: FixedExpenseFormState): FixedScopeChoice | null => {
+    const raw = form.editingId ? rawItems.find((item) => item.id === form.editingId) : undefined;
+    if (!raw || !fixedHasPastMonths(raw, monthKey)) return null;
+    const fields = buildFixedExpensePayload(form, cards);
+    if (!fields || fields.startMonth !== raw.startMonth) return null;
+    const changes = fixedEditChanges(raw, fields);
+    if (!changes.any) return null;
+    return { month: formatMonthName(monthKey), monthOnlyAllowed: !changes.schedule };
+  };
+
+  /** DADOS-14: editar nunca reescreve meses passados. */
+  const applyEdit = (id: string, { scope, ...fields }: FixedExpensePayload) => {
+    const raw = rawItems.find((item) => item.id === id);
+    if (!raw) return;
+    const plan = planFixedEdit(raw, fields, monthKey, scope, createFinanceId('fixed'));
+    if (plan.kind === 'inPlace') {
+      update('fixedExpenses', id, plan.patch);
+      return;
+    }
+    if (plan.kind === 'monthOnly') {
+      update('fixedExpenses', id, plan.patch);
+      setMonthFixedExpenseAmount(id, plan.amount);
+      return;
+    }
+    update('fixedExpenses', id, plan.closeOld);
+    add('fixedExpenses', plan.next);
+    const { move, drop } = overridesToMove(monthOverrides, id, monthKey);
+    move.forEach((item) =>
+      upsertMonthOverride({
+        type: item.type,
+        itemId: plan.next.id,
+        monthKey: item.monthKey,
+        amount: item.amount,
+        paid: item.paid,
+        name: item.name,
+        hidden: item.hidden,
+      })
+    );
+    drop.forEach((item) =>
+      clearMonthOverride({ type: item.type, itemId: id, monthKey: item.monthKey })
+    );
+  };
+
   return (
     <CommitmentList<MonthViewFixedExpense, FixedExpenseFormState, FixedExpensePayload>
       labels={LABELS}
@@ -118,23 +191,33 @@ export function FixedCommitments() {
         count: sorted.length,
       })}
       actions={{
-        add: (payload) => add('fixedExpenses', payload),
-        update: (id, payload) => update('fixedExpenses', id, payload),
-        remove: (id) => remove('fixedExpenses', id),
+        add: ({ scope: _scope, ...payload }) => add('fixedExpenses', payload),
+        update: applyEdit,
+        remove: (id) => removal.close('fixedExpenses', id),
       }}
+      canErase={(item) => canEraseCommitment(rawOf(item), today)}
+      onErase={(id) => removal.erase('fixedExpenses', id)}
       emptyForm={() => createFixedExpenseEmptyForm(monthKey, cards[0]?.id ?? '')}
       toForm={(item) => createFixedExpenseEditForm(rawOf(item), monthKey)}
-      fromForm={(form) => buildFixedExpensePayload(form, cards)}
+      fromForm={(form) => {
+        const fields = buildFixedExpensePayload(form, cards);
+        return fields ? { ...fields, scope: form.scope ?? 'forward' } : null;
+      }}
       validate={(form) =>
         firstPending([
           [hasText(form.name), FORM_MESSAGES.name],
-          [isPositiveMoney(form.amount), FORM_MESSAGES.amount],
+          moneyCheck(form.amount),
           [isOptionalDay(form.dueDay), FORM_MESSAGES.day],
           [hasText(form.startMonth), FORM_MESSAGES.startMonth],
         ])
       }
       renderForm={(form, setForm) => (
-        <FixedExpenseForm form={form} setForm={setForm} cards={cards} />
+        <FixedExpenseForm
+          form={form}
+          setForm={setForm}
+          cards={cards}
+          scopeChoice={scopeChoiceFor(form)}
+        />
       )}
       groups={current ? GROUPS_CURRENT : GROUPS_OTHER}
       summaryNote={t('group.note', { amount: formatBRL(total) })}

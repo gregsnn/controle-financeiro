@@ -64,6 +64,36 @@
   color: var(--warn);
 }
 
+.capture-existing {
+  margin-top: var(--s-3);
+  padding: var(--s-3);
+  border-radius: var(--r-md);
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: var(--t-14);
+  line-height: 1.4;
+}
+
+.capture-existing p {
+  display: flex;
+  gap: var(--s-2);
+  align-items: flex-start;
+  margin: 0;
+}
+
+.capture-existing svg.i {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.capture-existing-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-top: var(--s-2);
+}
+
 .capture-msg svg.i {
   flex: none;
   width: 18px;

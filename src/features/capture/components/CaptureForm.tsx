@@ -5,9 +5,19 @@ import { normalizeCardName } from '../../../shared/lib/i18n';
 import { faceStyle } from '../../../shared/ui/cardFace/CardFaceView';
 import { CategoryGlyph, categoryKey } from '../../../shared/ui/category/CategoryTile';
 import { Icon } from '../../../shared/ui/icons/Icon';
-import type { CaptureDraft } from '../engine/types';
+import { formatMonthName } from '../../../shared/lib/format/intl';
+import type { CaptureDraft, CapturePaymentTarget } from '../engine/types';
 import { t } from '../i18n';
-import type { ParsedRow } from './captureView';
+import type { ExistingChoice, ParsedRow } from './captureView';
+
+/** Receita ou fixa que já existe e que a frase descreve (DADOS-02). */
+export interface ExistingNotice {
+  target: CapturePaymentTarget;
+  choice: ExistingChoice;
+  /** Valor digitado, quando diferente do valor do item no mês. */
+  typedAmount: number | null;
+  monthKey: string;
+}
 
 const RECEIPT_ACCEPT = 'image/*,.txt,text/plain,.xml,application/xml,text/xml,.pdf,application/pdf';
 
@@ -32,6 +42,81 @@ interface CaptureFormProps {
   onReview: (draft: CaptureDraft) => void;
   onFile: (file: File) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  existing?: ExistingNotice | null;
+  onExistingChoice?: (choice: ExistingChoice) => void;
+}
+
+function existingKey(target: CapturePaymentTarget) {
+  return target.type === 'revenue' ? 'Revenue' : 'FixedExpense';
+}
+
+function ExistingBox({
+  existing,
+  onChoice,
+}: {
+  existing: ExistingNotice;
+  onChoice: (choice: ExistingChoice) => void;
+}) {
+  const { target, choice, typedAmount, monthKey } = existing;
+  const kind = existingKey(target);
+  const name = target.label;
+  const usual = formatBRL(Number(target.amount || 0));
+  const month = formatMonthName(monthKey);
+  if (choice === 'create') {
+    return (
+      <div className="capture-existing" role="status">
+        <p>{t(`existing.creating${kind}`, { name })}</p>
+        <div className="capture-existing-acts">
+          <button type="button" className="btn btn-ghost" onClick={() => onChoice('mark')}>
+            {t(`existing.back${kind}`, { name })}
+          </button>
+        </div>
+      </div>
+    );
+  }
+  const status =
+    target.type === 'revenue'
+      ? t(target.done ? 'existing.revenueDone' : 'existing.revenue', { name, amount: usual })
+      : t(target.done ? 'existing.fixedExpenseDone' : 'existing.fixedExpense', {
+          name,
+          amount: usual,
+        });
+  return (
+    <div className="capture-existing" role="status">
+      <p>
+        <Icon name="warn" />
+        {status}
+      </p>
+      <div className="capture-existing-acts">
+        {typedAmount !== null ? (
+          <button
+            type="button"
+            className="btn btn-ghost"
+            aria-pressed={choice === 'month'}
+            onClick={() => onChoice(choice === 'month' ? 'mark' : 'month')}
+          >
+            {choice === 'month'
+              ? t('existing.useUsual', { amount: usual })
+              : t('existing.useMonth', { amount: formatBRL(typedAmount), month })}
+          </button>
+        ) : null}
+        <button type="button" className="btn btn-text" onClick={() => onChoice('create')}>
+          {t(`existing.create${kind}`)}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function existingSubmitLabel(existing: ExistingNotice) {
+  const kind = existingKey(existing.target);
+  if (existing.choice === 'month' && existing.typedAmount !== null) {
+    return t(`existing.month${kind}`, {
+      amount: formatBRL(existing.typedAmount),
+      month: formatMonthName(existing.monthKey),
+    });
+  }
+  return t(`existing.mark${kind}`, { name: existing.target.label });
 }
 
 /** Formulário do sheet: frase, foto do cupom, campos entendidos e Salvar/Conferir. */
@@ -54,6 +139,8 @@ export function CaptureForm({
   onReview,
   onFile,
   onSubmit,
+  existing = null,
+  onExistingChoice = () => {},
 }: CaptureFormProps) {
   return (
     <form className="capture-sheet" onSubmit={onSubmit} noValidate>
@@ -157,6 +244,7 @@ export function CaptureForm({
                 {row.label}: {row.reason}
               </p>
             ))}
+          {existing ? <ExistingBox existing={existing} onChoice={onExistingChoice} /> : null}
           {live}
         </>
       ) : (
@@ -180,14 +268,16 @@ export function CaptureForm({
           className="btn btn-primary btn-block"
           disabled={!text.trim() || reading}
         >
-          {draft && !canSave && draft.fields.amount
-            ? t('sheet.review')
-            : draft &&
-                canSave &&
-                Number(draft.fields.amount) > 0 &&
-                draft.intent === 'variableExpense'
-              ? t('sheet.saveAmount', { amount: formatBRL(Number(draft.fields.amount)) })
-              : t('sheet.save')}
+          {existing && existing.choice !== 'create' && canSave
+            ? existingSubmitLabel(existing)
+            : draft && !canSave && draft.fields.amount
+              ? t('sheet.review')
+              : draft &&
+                  canSave &&
+                  Number(draft.fields.amount) > 0 &&
+                  draft.intent === 'variableExpense'
+                ? t('sheet.saveAmount', { amount: formatBRL(Number(draft.fields.amount)) })
+                : t('sheet.save')}
         </button>
       </div>
     </form>

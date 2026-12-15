@@ -19,10 +19,14 @@ function focusFirstInvalid(target: EventTarget | null | undefined) {
   invalid?.focus();
 }
 
+/** Desfaz uma remoção (encerrar/excluir). */
+export type UndoRemoval = () => void;
+
 export interface EntityCrudActions<TPayload> {
   add: (payload: TPayload) => Promise<void> | void;
   update: (id: string, payload: TPayload) => Promise<void> | void;
-  remove: (id: string) => Promise<void> | void;
+  /** Pode devolver a função que desfaz a remoção (o "Desfazer" do aviso). */
+  remove: (id: string) => Promise<void | UndoRemoval> | void | UndoRemoval;
 }
 
 export interface UseEntityCrudOptions<TItem extends { id: string }, TForm, TPayload> {
@@ -105,9 +109,10 @@ export function useEntityCrud<TItem extends { id: string }, TForm, TPayload>({
     }
   };
 
-  const confirmDelete = async () => {
-    if (deleteTarget) await actions.remove(deleteTarget.id);
+  const confirmDelete = async (): Promise<UndoRemoval | undefined> => {
+    const undo = deleteTarget ? await actions.remove(deleteTarget.id) : undefined;
     setDeleteTarget(null);
+    return typeof undo === 'function' ? undo : undefined;
   };
 
   return {

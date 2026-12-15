@@ -185,11 +185,13 @@
 }
 
 .menu {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 4px);
+  /* Posição (left/top/max-height) calculada no OverflowMenu para caber na tela. */
+  position: fixed;
   z-index: 160;
-  min-width: 248px;
+  min-width: min(248px, calc(100vw - 16px));
+  max-width: calc(100vw - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 6px;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -201,6 +203,7 @@
 .menu-item {
   display: flex;
   align-items: center;
+  flex: none;
   gap: var(--s-3);
   min-height: var(--touch);
   padding: 0 var(--s-3);

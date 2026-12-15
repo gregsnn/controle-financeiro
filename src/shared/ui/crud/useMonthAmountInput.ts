@@ -2,8 +2,11 @@ import { useCallback, useState } from 'react';
 import {
   applyMoneyMask,
   applyMoneyMaskPreservingCaret,
+  moneyProblem,
   parseMoneyInput,
 } from '../../lib/format/moneyInput';
+import { showToast } from '../Toast';
+import { moneyMessage } from './formValidation';
 
 interface MonthAmountItem {
   id: string;
@@ -52,6 +55,13 @@ export function useMonthAmountInput(
       const currentInputValue = tempInputValues[item.id];
       if (currentInputValue === undefined) return;
 
+      // Negativo, grande demais ou ilegível: avisa e mantém o valor do mês como estava.
+      const problem = moneyProblem(currentInputValue);
+      if (problem !== null && problem !== 'empty') {
+        showToast({ text: moneyMessage(currentInputValue, { allowZero: true }) ?? '' });
+        clearTempValue(item.id);
+        return;
+      }
       if (onMonthAmount) {
         const parsed = parseMoneyInput(currentInputValue);
         const baseAmount = item.baseAmount ?? item.amount;

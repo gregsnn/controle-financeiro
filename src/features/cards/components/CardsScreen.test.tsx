@@ -132,7 +132,7 @@ describe('CardsScreen', () => {
       target: { value: 'Nubank' },
     });
     fireEvent.change(within(dialog).getByLabelText('Fatura deste mês'), {
-      target: { value: '150000' },
+      target: { value: '1500' },
     });
     fireEvent.change(within(dialog).getByLabelText('Dia de vencimento'), {
       target: { value: '9' },
@@ -159,7 +159,7 @@ describe('CardsScreen', () => {
 
     const nubank = screen.getByRole('article', { name: 'Nubank' });
     const input = within(nubank).getByLabelText('Valor da fatura no banco (opcional)');
-    fireEvent.change(input, { target: { value: '98765' } });
+    fireEvent.change(input, { target: { value: '987,65' } });
     fireEvent.blur(input);
 
     expect(within(nubank).getByText(/R\$ 987,65/)).toBeInTheDocument();

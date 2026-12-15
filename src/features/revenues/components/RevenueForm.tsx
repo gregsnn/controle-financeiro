@@ -6,7 +6,12 @@ import {
   type SetStateAction,
 } from 'react';
 import { formatMonthName } from '../../../shared/lib/format/intl';
-import { applyMoneyMaskPreservingCaret } from '../../../shared/lib/format/moneyInput';
+import {
+  applyMoneyMaskPreservingCaret,
+  formatMoneyOnBlur,
+  moneyProblem,
+} from '../../../shared/lib/format/moneyInput';
+import { FORM_MESSAGES } from '../../../shared/ui/crud/formValidation';
 import { Input } from '../../../shared/ui/inputs';
 import { t } from '../i18n';
 
@@ -48,6 +53,13 @@ export function RevenueForm({ form, setForm }: RevenueFormProps) {
     radios[next ? 0 : 1]?.focus();
   };
 
+  const amountProblem = moneyProblem(form.amount);
+  const amountWarning =
+    amountProblem === 'negative'
+      ? FORM_MESSAGES.amountNegative
+      : amountProblem === 'tooLarge'
+        ? FORM_MESSAGES.amountTooLarge
+        : null;
   return (
     <>
       <div className="field modal-hero">
@@ -60,13 +72,21 @@ export function RevenueForm({ form, setForm }: RevenueFormProps) {
             onChange={(e: ChangeEvent<HTMLInputElement>) =>
               setForm((prev) => ({ ...prev, amount: applyMoneyMaskPreservingCaret(e.target) }))
             }
-            inputMode="numeric"
+            onBlur={() => setForm((prev) => ({ ...prev, amount: formatMoneyOnBlur(prev.amount) }))}
+            inputMode="decimal"
             autoComplete="off"
             placeholder="0,00"
             id={amountId}
+            aria-invalid={amountWarning ? true : undefined}
+            aria-describedby={amountWarning ? `${amountId}-warn` : undefined}
             data-autofocus
           />
         </span>
+        {amountWarning ? (
+          <small className="field-warn" id={`${amountId}-warn`} role="alert">
+            {amountWarning}
+          </small>
+        ) : null}
       </div>
       <Input
         label={t('form.name')}

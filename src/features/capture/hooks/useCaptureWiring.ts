@@ -33,8 +33,14 @@ export function useCaptureWiring(): {
   const fixed = useEntityActions('fixedExpenses');
   const installment = useEntityActions('installments');
   const revenue = useEntityActions('revenues');
-  const { setShownCardBill, setPayableCardBillPaid, setMonthRevenueReceived, toggleMonthPaid } =
-    useMonthOverridesActions();
+  const {
+    setShownCardBill,
+    setPayableCardBillPaid,
+    setMonthRevenueReceived,
+    setMonthRevenueAmount,
+    setMonthFixedExpenseAmount,
+    toggleMonthPaid,
+  } = useMonthOverridesActions();
 
   const captureContext = useMemo<CaptureContext>(
     () => ({
@@ -53,13 +59,21 @@ export function useCaptureWiring(): {
           id: item.id,
           label: item.name,
           type: 'fixedExpense' as const,
+          amount: Number(item.amount || 0),
+          done: item.paid,
         })),
         ...installments.map((item) => ({
           id: item.id,
           label: item.name,
           type: 'installment' as const,
         })),
-        ...revenues.map((item) => ({ id: item.id, label: item.name, type: 'revenue' as const })),
+        ...revenues.map((item) => ({
+          id: item.id,
+          label: item.name,
+          type: 'revenue' as const,
+          amount: Number(item.amount || 0),
+          done: item.received,
+        })),
       ],
     }),
     [currentMonthKey, today, cards, fixedExpenses, installments, revenues]
@@ -80,6 +94,8 @@ export function useCaptureWiring(): {
       setInstallmentPaid: (itemId: string, paid: boolean) =>
         toggleMonthPaid(OVERRIDE_TYPES.INSTALLMENT_PAYMENT, itemId, paid),
       setRevenueReceived: setMonthRevenueReceived,
+      setRevenueMonthAmount: setMonthRevenueAmount,
+      setFixedExpenseMonthAmount: setMonthFixedExpenseAmount,
     }),
     [
       variable,
@@ -89,6 +105,8 @@ export function useCaptureWiring(): {
       setShownCardBill,
       setPayableCardBillPaid,
       setMonthRevenueReceived,
+      setMonthRevenueAmount,
+      setMonthFixedExpenseAmount,
       toggleMonthPaid,
     ]
   );

@@ -3,22 +3,25 @@ import { DEFAULT_CARD_ID, OVERRIDE_TYPES } from '../../../shared/domain/constant
 import type { MonthViewInstallment } from '../../../shared/domain/types';
 import { formatBRL } from '../../../shared/lib/format/currency';
 import { addMonths, parseMonthKey } from '../../../shared/lib/dates';
-import { getDateFormat } from '../../../shared/lib/format/intl';
+import { formatMonthName, getDateFormat } from '../../../shared/lib/format/intl';
 import { normalizeCardName } from '../../../shared/lib/i18n';
 import { useFinanceActions, useFinanceSelector } from '../../../shared/state/hooks';
 import {
   selectCards,
+  selectInstallments,
   selectMonthInstallments,
+  selectToday,
   selectViewMonth,
 } from '../../../shared/state/selectors';
 import { useMonthOverridesActions } from '../../../shared/state/useMonthOverridesActions';
+import { canEraseCommitment, useUndoableRemoval } from '../../../shared/state/useUndoableRemoval';
 import { CommitmentList } from '../../../shared/ui/crud/CommitmentList';
 import {
   FORM_MESSAGES,
   firstPending,
   hasText,
   isIntegerIn,
-  isPositiveMoney,
+  moneyCheck,
 } from '../../../shared/ui/crud/formValidation';
 import { CategoryTile } from '../../../shared/ui/category/CategoryTile';
 import type { CommitmentGroup } from '../../../shared/ui/crud/CommitmentList';
@@ -28,6 +31,7 @@ import { InstallmentForm, type InstallmentFormState } from './InstallmentForm';
 import {
   buildInstallmentPayload,
   createInstallmentEditForm,
+  installmentNumberInMonth,
   createInstallmentEmptyForm,
 } from './installmentFormHelpers';
 
@@ -85,6 +89,16 @@ const LABELS = {
     confirm: t('delete.confirm'),
     cancel: t('delete.cancel'),
   },
+  closed: (name: string) => t('delete.done', { name }),
+  undo: t('delete.undo'),
+  erase: {
+    action: t('erase.action'),
+    title: (name: string) => t('erase.title', { name }),
+    message: (name: string) => t('erase.message', { name }),
+    confirm: t('erase.confirm'),
+    cancel: t('delete.cancel'),
+    done: (name: string) => t('erase.done', { name }),
+  },
 };
 
 /** Parcelas que vencem no mês, em Compromissos. */
@@ -92,7 +106,23 @@ export function InstallmentCommitments() {
   const items = useFinanceSelector(selectMonthInstallments);
   const cards = useFinanceSelector(selectCards);
   const monthKey = useFinanceSelector(selectViewMonth);
-  const { add, update, remove } = useFinanceActions();
+  const rawItems = useFinanceSelector(selectInstallments);
+  const today = useFinanceSelector(selectToday);
+  const { add, update } = useFinanceActions();
+  const removal = useUndoableRemoval();
+  /** Total menor que a parcela do mês visto faria o parcelamento sumir sem aviso. */
+  const totalCheck = (form: InstallmentFormState) => {
+    const raw = form.editingId ? rawItems.find((item) => item.id === form.editingId) : undefined;
+    const n = raw
+      ? installmentNumberInMonth(raw.currentInstallment, form.startMonth, monthKey)
+      : null;
+    const total = Number(form.totalInstallments);
+    const ok = n === null || !Number.isInteger(total) || total >= n;
+    return [
+      ok,
+      t('form.totalBelowCurrent', { month: formatMonthName(monthKey), n: n ?? 0 }),
+    ] as const;
+  };
   const { toggleMonthPaid } = useMonthOverridesActions();
   const cardNames = useMemo(
     () => Object.fromEntries(cards.map((card) => [card.id, normalizeCardName(card.name)])),
@@ -112,17 +142,20 @@ export function InstallmentCommitments() {
       actions={{
         add: (payload) => add('installments', payload),
         update: (id, payload) => update('installments', id, payload),
-        remove: (id) => remove('installments', id),
+        remove: (id) => removal.close('installments', id),
       }}
+      canErase={(item) => canEraseCommitment(item, today)}
+      onErase={(id) => removal.erase('installments', id)}
       emptyForm={() => createInstallmentEmptyForm(cards[0]?.id ?? '')}
       toForm={createInstallmentEditForm}
       fromForm={buildInstallmentPayload}
       validate={(form) =>
         firstPending([
           [hasText(form.name), FORM_MESSAGES.name],
-          [isPositiveMoney(form.installmentValue), FORM_MESSAGES.amount],
+          moneyCheck(form.installmentValue),
           [isIntegerIn(form.totalInstallments, 1, 999), FORM_MESSAGES.totalInstallments],
           [hasText(form.startMonth), FORM_MESSAGES.startMonth],
+          totalCheck(form),
         ])
       }
       renderForm={(form, setForm) => (

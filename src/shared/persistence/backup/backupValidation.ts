@@ -2,9 +2,38 @@ import { OVERRIDE_TYPES } from '../../domain/constants';
 import type { FinanceData } from '../../domain/types';
 import { buildFinanceDataFromBackup } from './exportData';
 
+/** O que o arquivo traz, para a pessoa conferir antes de substituir os dados. */
+export interface BackupSummary {
+  /** Data da exportação (ISO), quando o arquivo diz. */
+  exportedAt: string | null;
+  variableExpenses: number;
+  fixedExpenses: number;
+  revenues: number;
+  installments: number;
+  cards: number;
+}
+
 export type BackupValidationResult =
-  | { ok: true; data: FinanceData }
+  | { ok: true; data: FinanceData; summary: BackupSummary }
   | { ok: false; errors: string[] };
+
+/** Backup lido e validado: os dados e o resumo do que vai entrar. */
+export interface ValidBackup {
+  data: FinanceData;
+  summary: BackupSummary;
+}
+
+/** Mensagem do arquivo JSON que não é um backup do app (nenhuma tabela conhecida). */
+export const NOT_A_BACKUP = 'arquivo: não é um backup do Controle Financeiro';
+
+const KNOWN_TABLES = [
+  'fixedExpenses',
+  'variableExpenses',
+  'installments',
+  'revenues',
+  'monthOverrides',
+  'cards',
+] as const;
 
 export class BackupValidationError extends Error {
   constructor(readonly errors: string[]) {
@@ -115,6 +144,15 @@ export function validateBackup(input: unknown): BackupValidationResult {
   const root = isRecord(input.data) ? input.data : input;
   const errors: string[] = [];
 
+  // DADOS-03: um JSON qualquer ({"nome": "lista"}) passava sem erro e apagava tudo.
+  // Backup de verdade traz ao menos uma das tabelas do app (v3), ou os cartões em
+  // `settings.cardBills` (v2).
+  const settingsValue = root.settings;
+  const hasKnownTable =
+    KNOWN_TABLES.some((table) => Array.isArray(root[table])) ||
+    (isRecord(settingsValue) && Array.isArray(settingsValue.cardBills));
+  if (!hasKnownTable) return { ok: false, errors: [NOT_A_BACKUP] };
+
   checkTable(root, 'fixedExpenses', errors, (c) =>
     c
       .id()
@@ -173,11 +211,28 @@ export function validateBackup(input: unknown): BackupValidationResult {
   }
 
   if (errors.length > 0) return { ok: false, errors };
-  return { ok: true, data: buildFinanceDataFromBackup(input) };
+  const data = buildFinanceDataFromBackup(input);
+  return { ok: true, data, summary: summarizeBackup(data, input.exportedAt) };
+}
+
+const countAlive = (list: Array<{ deletedAt?: string | null }>) =>
+  list.filter((item) => !item.deletedAt).length;
+
+/** Quantos itens de cada tipo o backup traz (sem os excluídos) e quando foi exportado. */
+export function summarizeBackup(data: FinanceData, exportedAt?: unknown): BackupSummary {
+  const date = typeof exportedAt === 'string' ? new Date(exportedAt) : null;
+  return {
+    exportedAt: date && !Number.isNaN(date.getTime()) ? date.toISOString() : null,
+    variableExpenses: countAlive(data.variableExpenses),
+    fixedExpenses: countAlive(data.fixedExpenses),
+    revenues: countAlive(data.revenues),
+    installments: countAlive(data.installments),
+    cards: countAlive(data.cards),
+  };
 }
 
 /** Lê e valida um arquivo de backup; lança `BackupValidationError` se for inválido. */
-export async function importFinanceBackupFile(file: File): Promise<FinanceData> {
+export async function importFinanceBackupFile(file: File): Promise<ValidBackup> {
   let raw: unknown;
   try {
     raw = JSON.parse(await file.text());
@@ -186,5 +241,5 @@ export async function importFinanceBackupFile(file: File): Promise<FinanceData> 
   }
   const result = validateBackup(raw);
   if (!result.ok) throw new BackupValidationError(result.errors);
-  return result.data;
+  return { data: result.data, summary: result.summary };
 }

@@ -388,3 +388,17 @@
   font-size: var(--t-13);
   color: var(--ink-3);
 }
+
+/* Campo de valor com o aviso logo abaixo (negativo, acima do limite). */
+.money-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.field-warn {
+  font-size: var(--t-13);
+  line-height: 1.35;
+  color: var(--warn);
+}

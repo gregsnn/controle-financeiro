@@ -29,6 +29,10 @@ export interface CapturePaymentTarget {
   id: string;
   label: string;
   type: 'fixedExpense' | 'installment' | 'cardBill' | 'revenue';
+  /** Valor do item no mês visto (receitas e fixas). */
+  amount?: number;
+  /** Já recebida/paga no mês visto. */
+  done?: boolean;
 }
 
 export interface CaptureDraft {

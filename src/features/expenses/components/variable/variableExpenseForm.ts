@@ -162,3 +162,20 @@ export function variablePaymentLabel(item: VariableExpense, cardLabelMap: Record
 export function formatExpenseDate(date: string | undefined, fallback: string) {
   return date ? date.split('-').reverse().join('/') : fallback;
 }
+
+/**
+ * Faixa de datas aceita para um gasto (DADOS-40): até 10 anos para trás e até 1 ano à
+ * frente de hoje. Um ano digitado errado (2099) gravava o gasto longe, sem aviso.
+ */
+export function variableDateRange(today: string): { min: string; max: string } {
+  const year = Number(today.slice(0, 4));
+  const rest = today.slice(4);
+  const max = rest === '-02-29' ? `${year + 1}-02-28` : `${year + 1}${rest}`;
+  return { min: `${year - 10}-01-01`, max };
+}
+
+export function isDateInRange(date: string, today: string): boolean {
+  if (!date) return true;
+  const { min, max } = variableDateRange(today);
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= min && date <= max;
+}

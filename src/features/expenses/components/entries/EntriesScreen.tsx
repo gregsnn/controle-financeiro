@@ -1,8 +1,12 @@
 import { useMemo, useState } from 'react';
 import type { VariableExpense } from '../../../../shared/domain/types';
-import { toLocalDate } from '../../../../shared/lib/dates';
+import { monthDiff, parseMonthKey, toLocalDate } from '../../../../shared/lib/dates';
 import { formatBRL } from '../../../../shared/lib/format/currency';
-import { formatMonthName, formatWeekdayShort } from '../../../../shared/lib/format/intl';
+import {
+  formatMonthName,
+  formatWeekdayShort,
+  getDateFormat,
+} from '../../../../shared/lib/format/intl';
 import { normalizeCardName } from '../../../../shared/lib/i18n';
 import { getExpenseCard } from '../../../../shared/selectors/summarySelectors';
 import { useFinanceActions, useFinanceSelector } from '../../../../shared/state/hooks';
@@ -18,7 +22,7 @@ import {
   FORM_MESSAGES,
   firstPending,
   hasText,
-  isPositiveMoney,
+  moneyCheck,
 } from '../../../../shared/ui/crud/formValidation';
 import { useEntityCrud } from '../../../../shared/ui/crud/useEntityCrud';
 import { CategoryTile } from '../../../../shared/ui/category/CategoryTile';
@@ -31,9 +35,11 @@ import { VariableExpenseForm } from '../variable/VariableExpenseForm';
 import {
   buildVariableExpensePayload,
   emptyVariableExpenseForm,
+  isDateInRange,
   readVariableExpensePreferences,
   resolveDefaultCardId,
   saveVariableExpensePreferences,
+  variableDateRange,
   variableExpenseToForm,
   type VariableExpenseFormState,
   type VariableExpensePayload,
@@ -74,7 +80,7 @@ export function EntriesScreen() {
   const monthKey = useFinanceSelector(selectViewMonth);
   const today = useFinanceSelector(selectToday);
   const margin = useFinanceSelector(selectViewMonthMargin);
-  const { add, update, remove, restore } = useFinanceActions();
+  const { add, update, remove, restore, changeMonth } = useFinanceActions();
   const isDesktop = useIsDesktop();
   const [openId, setOpenId] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
@@ -84,6 +90,11 @@ export function EntriesScreen() {
     () => Object.fromEntries(cards.map((card) => [card.id, normalizeCardName(card.name)])),
     [cards]
   );
+  const range = variableDateRange(today);
+  const dateRangeMessage = t('entries.dateRange', {
+    from: range.min.split('-').reverse().join('/'),
+    to: range.max.split('-').reverse().join('/'),
+  });
   const newForm = () =>
     emptyVariableExpenseForm(
       monthKey,
@@ -102,10 +113,26 @@ export function EntriesScreen() {
     validate: (form) =>
       firstPending([
         [hasText(form.name), FORM_MESSAGES.description],
-        [isPositiveMoney(form.amount), FORM_MESSAGES.amount],
+        moneyCheck(form.amount),
         [form.date === '' || /^\d{4}-\d{2}-\d{2}$/.test(form.date), FORM_MESSAGES.date],
+        [isDateInRange(form.date, today), dateRangeMessage],
       ]),
-    onSaved: saveVariableExpensePreferences,
+    onSaved: (payload) => {
+      saveVariableExpensePreferences(payload);
+      // DADOS-40: gasto salvo em outro mês sumia da lista sem aviso.
+      if (payload.monthKey !== monthKey) {
+        const target = payload.monthKey;
+        showToast({
+          text: t('entries.savedElsewhere', {
+            month: getDateFormat({ month: 'long', year: 'numeric' }).format(parseMonthKey(target)),
+          }),
+          action: {
+            label: t('entries.goToMonth'),
+            onClick: () => changeMonth(monthDiff(monthKey, target)),
+          },
+        });
+      }
+    },
   });
 
   const sorted = useMemo(

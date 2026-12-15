@@ -1,7 +1,7 @@
 import type { ChangeEvent, Dispatch, SetStateAction } from 'react';
 import { PAYMENT_METHOD_LABELS, PAYMENT_METHODS } from '../../../../shared/domain/constants';
 import type { CardBillItem } from '../../../../shared/domain/types';
-import { applyMoneyMaskPreservingCaret } from '../../../../shared/lib/format/moneyInput';
+import { MoneyInput } from '../../../../shared/ui/inputs/MoneyInput';
 import { normalizeCardName } from '../../../../shared/lib/i18n';
 import { variableCategoryOptions, withCurrentOption } from '../../../../shared/ui/constants';
 import { Input } from '../../../../shared/ui/inputs';
@@ -35,16 +35,10 @@ export function VariableExpenseForm({ form, setForm, cards }: VariableExpenseFor
           placeholder="Mercado, farmácia, restaurante..."
           autoFocus
         />
-        <Input
+        <MoneyInput
           label="Valor"
-          type="text"
           value={form.amount}
-          onChange={(e: ChangeEvent<HTMLInputElement>) =>
-            setForm((prev) => ({ ...prev, amount: applyMoneyMaskPreservingCaret(e.target) }))
-          }
-          inputMode="numeric"
-          autoComplete="off"
-          placeholder="0,00"
+          onChange={(value) => setForm((prev) => ({ ...prev, amount: value }))}
         />
       </div>
       <div className="form-grid tri">

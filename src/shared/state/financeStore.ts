@@ -12,6 +12,7 @@ import type {
   EntityName,
   FinanceData,
   FinanceEntities,
+  MonthOverride,
   Theme,
 } from '../domain/types';
 import { toLocalDate, toMonthKey } from '../lib/dates';
@@ -59,6 +60,8 @@ export interface FinanceActions {
   restore<K extends CrudEntity>(entity: K, item: FinanceEntities[K]): void;
   upsertMonthOverride(params: UpsertOverrideParams): void;
   clearMonthOverride(identity: OverrideIdentity): void;
+  /** Devolve ajustes do mês como estavam (o "Desfazer" de encerrar ou excluir). */
+  restoreOverrides(items: MonthOverride[]): void;
   /** Grava pelo repositório, espera terminar e só então troca o estado em memória. */
   importBackup(data: FinanceData): Promise<void>;
   reset(): Promise<void>;
@@ -128,6 +131,10 @@ export function createFinanceStore(
   };
 
   const hydrate = async () => {
+    // Regrava o que uma página anterior deixou no diário antes de fechar (DADOS-13).
+    await queue.recover?.().catch((error: unknown) => {
+      console.warn('Falha ao recuperar gravações pendentes:', error);
+    });
     const { data, storedMeta } = await loadFinanceData(repo);
     set({ status: 'ready', data });
     if (!storedMeta) queue.putMeta(data.meta);

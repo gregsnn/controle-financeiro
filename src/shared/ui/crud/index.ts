@@ -15,4 +15,6 @@ export {
   isIntegerIn,
   isOptionalDay,
   isPositiveMoney,
+  moneyCheck,
+  moneyMessage,
 } from './formValidation';

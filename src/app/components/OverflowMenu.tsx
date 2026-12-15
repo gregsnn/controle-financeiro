@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon, type IconName } from '../../shared/ui/icons/Icon';
 import { t } from '../i18n';
 
@@ -16,11 +17,49 @@ export function OverflowMenu({ onExport, onDownload, onImportFile, onReset }: Ov
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState<CSSProperties>({ visibility: 'hidden' });
+
+  // TELAS-02: o menu abre por cima de tudo (fora da barra do topo) e sempre dentro da
+  // tela: alinhado ao botão, deslocado para caber na largura e, sem espaço embaixo,
+  // aberto para cima ou com rolagem.
+  useLayoutEffect(() => {
+    if (!open) return undefined;
+    const place = () => {
+      const button = buttonRef.current?.getBoundingClientRect();
+      const menu = menuRef.current;
+      if (!button || !menu) return;
+      const margin = 8;
+      const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
+      const viewportHeight = window.innerHeight;
+      const width = Math.min(menu.offsetWidth, viewportWidth - margin * 2);
+      const preferredLeft =
+        button.left + width <= viewportWidth - margin ? button.left : button.right - width;
+      const left = Math.max(margin, Math.min(preferredLeft, viewportWidth - margin - width));
+      const height = menu.scrollHeight;
+      const below = viewportHeight - button.bottom - margin - 4;
+      const above = button.top - margin - 4;
+      const openUp = height > below && above > below;
+      const room = openUp ? above : below;
+      setPosition({
+        left,
+        top: openUp ? Math.max(margin, button.top - 4 - Math.min(height, room)) : button.bottom + 4,
+        maxHeight: Math.max(room, 120),
+      });
+    };
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return undefined;
     const items = () =>
-      Array.from(rootRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
+      Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
     items()[0]?.focus();
     const handleKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -28,7 +67,9 @@ export function OverflowMenu({ onExport, onDownload, onImportFile, onReset }: Ov
         buttonRef.current?.focus();
         return;
       }
-      if (!rootRef.current?.contains(document.activeElement)) return;
+      const inside = (node: Node | null) =>
+        Boolean(rootRef.current?.contains(node) || menuRef.current?.contains(node));
+      if (!inside(document.activeElement)) return;
       if (event.key === 'Tab') {
         // Padrão menu button (APG): Tab fecha o menu e segue a ordem a partir do botão.
         setOpen(false);
@@ -53,7 +94,10 @@ export function OverflowMenu({ onExport, onDownload, onImportFile, onReset }: Ov
       }
     };
     const handlePointer = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (!rootRef.current?.contains(target) && !menuRef.current?.contains(target)) {
+        setOpen(false);
+      }
     };
     window.addEventListener('keydown', handleKey);
     window.addEventListener('pointerdown', handlePointer);
@@ -89,7 +133,10 @@ export function OverflowMenu({ onExport, onDownload, onImportFile, onReset }: Ov
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          setPosition({ visibility: 'hidden' });
+          setOpen((value) => !value);
+        }}
         onKeyDown={(event) => {
           if (event.key === 'ArrowDown' && !open) {
             event.preventDefault();
@@ -99,14 +146,24 @@ export function OverflowMenu({ onExport, onDownload, onImportFile, onReset }: Ov
       >
         <Icon name="more" />
       </button>
-      {open ? (
-        <div className="menu" role="menu" id={menuId} aria-label={t('menu.open')}>
-          {item('share', t('menu.export'), onExport)}
-          {item('download', t('menu.download'), onDownload)}
-          {item('file', t('menu.import'), () => fileRef.current?.click())}
-          {item('trash', t('menu.reset'), onReset, true)}
-        </div>
-      ) : null}
+      {open
+        ? createPortal(
+            <div
+              ref={menuRef}
+              className="menu"
+              role="menu"
+              id={menuId}
+              aria-label={t('menu.open')}
+              style={position}
+            >
+              {item('share', t('menu.export'), onExport)}
+              {item('download', t('menu.download'), onDownload)}
+              {item('file', t('menu.import'), () => fileRef.current?.click())}
+              {item('trash', t('menu.reset'), onReset, true)}
+            </div>,
+            document.body
+          )
+        : null}
       <input
         ref={fileRef}
         className="sr-only"

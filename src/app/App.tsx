@@ -10,6 +10,9 @@ import type { FinanceData } from '../shared/domain/types';
 import {
   BackupValidationError,
   importFinanceBackupFile,
+  NOT_A_BACKUP,
+  type BackupSummary,
+  type ValidBackup,
 } from '../shared/persistence/backup/backupValidation';
 import { downloadJSON, generateExportLink } from '../shared/persistence/backup/exportData';
 import { useFinanceSelector, useFinanceStore, useThemeSync } from '../shared/state/hooks';
@@ -21,6 +24,7 @@ import { LoadingScreen } from './components/LoadingScreen';
 import { Shell } from './components/Shell';
 import { useHashImport } from './hooks/useHashImport';
 import { t } from './i18n';
+import { backupDoneText, backupSummaryText } from './lib/backupSummary';
 import { DESTINATIONS, useRoute, type RouteId } from './navigation';
 
 /**
@@ -40,7 +44,7 @@ export default function App() {
   }, [pendingNew, replace]);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [photoRequest, setPhotoRequest] = useState(0);
-  const [pendingImport, setPendingImport] = useState<FinanceData | null>(null);
+  const [pendingImport, setPendingImport] = useState<ValidBackup | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   useThemeSync();
 
@@ -52,7 +56,11 @@ export default function App() {
 
   const notify = useCallback((text: string) => showToast({ text }), []);
 
-  useHashImport({ isReady: status === 'ready', onValid: setPendingImport, onError: notify });
+  const onValidLink = useCallback(
+    (data: FinanceData, summary: BackupSummary) => setPendingImport({ data, summary }),
+    []
+  );
+  useHashImport({ isReady: status === 'ready', onValid: onValidLink, onError: notify });
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -98,7 +106,13 @@ export default function App() {
         setPendingImport(await importFinanceBackupFile(file));
       } catch (error) {
         const reason = error instanceof BackupValidationError ? (error.errors[0] ?? '') : '';
-        notify(reason ? t('import.rejected', { reason }) : t('import.invalidFile'));
+        notify(
+          reason === NOT_A_BACKUP
+            ? t('import.notBackup')
+            : reason
+              ? t('import.rejected', { reason })
+              : t('import.invalidFile')
+        );
       }
     },
     onReset: () => setConfirmReset(true),
@@ -164,17 +178,21 @@ export default function App() {
       <ConfirmModal
         open={pendingImport !== null}
         title={t('import.confirmTitle')}
-        message={t('import.confirmMessage')}
+        message={
+          pendingImport
+            ? t('import.confirmMessage', { summary: backupSummaryText(pendingImport.summary) })
+            : ''
+        }
         confirmLabel={t('import.confirm')}
         cancelLabel={t('import.cancel')}
         onCancel={() => setPendingImport(null)}
         onConfirm={async () => {
-          const data = pendingImport;
+          const backup = pendingImport;
           setPendingImport(null);
-          if (!data) return;
+          if (!backup) return;
           try {
-            await store.actions.importBackup(data);
-            notify(t('import.done'));
+            await store.actions.importBackup(backup.data);
+            notify(backupDoneText(backup.summary));
           } catch (error) {
             console.error('Erro ao importar:', error);
             notify(t('import.failed'));

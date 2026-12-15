@@ -12,8 +12,47 @@ import {
   installmentStartMonthFrom,
   installmentValueFrom,
 } from '../engine/executor';
-import type { CaptureContext, CaptureDraft } from '../engine/types';
+import type { CaptureContext, CaptureDraft, CapturePaymentTarget } from '../engine/types';
 import { t, type CaptureMessageKey } from '../i18n';
+
+/**
+ * O que fazer quando a frase descreve uma receita ou fixa que já existe (DADOS-02):
+ * marcar como recebida/paga (padrão), marcar e usar o valor digitado só neste mês,
+ * ou criar outro item mesmo assim.
+ */
+export type ExistingChoice = 'mark' | 'month' | 'create';
+
+/** O valor digitado é diferente do valor do item no mês? */
+export function existingAmountDiffers(draft: CaptureDraft, target: CapturePaymentTarget) {
+  const amount = Number(draft.fields.amount || 0);
+  return amount > 0 && target.amount !== undefined && Math.abs(amount - target.amount) >= 0.005;
+}
+
+/** Troca "criar receita/fixa" por "marcar a que já existe" (com o valor do mês, se pedido). */
+export function toExistingDraft(
+  draft: CaptureDraft,
+  target: CapturePaymentTarget,
+  choice: ExistingChoice
+): CaptureDraft {
+  if (choice === 'create') return draft;
+  const amount = Number(draft.fields.amount || 0);
+  return {
+    ...draft,
+    intent: 'markAsPaid',
+    confidence: 'high',
+    missingFields: [],
+    warnings: [],
+    alternatives: [draft.intent],
+    fields: {
+      ...draft.fields,
+      paymentTarget: target.id,
+      paymentTargetType: target.type,
+      existingOf: draft.intent,
+      existingLabel: target.label,
+      monthAmount: choice === 'month' && existingAmountDiffers(draft, target) ? amount : undefined,
+    },
+  };
+}
 
 /** Linha da conferência: rótulo, valor entendido e, quando duvidoso, o motivo. */
 export interface ParsedRow {
@@ -161,7 +200,9 @@ export function buildParsedRows(draft: CaptureDraft, context: CaptureContext): P
     row(
       'intent',
       t('field.intent'),
-      t(`intent.${intent}` as CaptureMessageKey),
+      intent === 'markAsPaid' && fields.paymentTargetType === 'revenue'
+        ? t('intent.markAsReceived')
+        : t(`intent.${intent}` as CaptureMessageKey),
       intent === 'unknown' ? t('reason.unknownIntent') : undefined
     );
   }
@@ -248,6 +289,21 @@ export function savedText(draft: CaptureDraft, context: CaptureContext, fallback
       card: cardNames(context)[String(fields.card)] ?? String(fields.card),
       amount: formatBRL(Number(fields.amount)),
     });
+  }
+  if (intent === 'markAsPaid' && fields.existingLabel) {
+    const name = String(fields.existingLabel);
+    const base = t(
+      fields.paymentTargetType === 'revenue' ? 'impact.savedReceived' : 'impact.savedPaid',
+      {
+        name,
+      }
+    );
+    return fields.monthAmount
+      ? `${base}${t('impact.savedMonthAmount', {
+          amount: formatBRL(Number(fields.monthAmount)),
+          month: formatMonthName(context.currentMonthKey),
+        })}`
+      : base;
   }
   if (intent === 'revenue' && fields.amount) {
     return t('impact.savedRevenue', {

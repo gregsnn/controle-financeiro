@@ -1,10 +1,11 @@
-import type { ChangeEvent, Dispatch, SetStateAction } from 'react';
+import { useId, type ChangeEvent, type Dispatch, type SetStateAction } from 'react';
 import type { CardBillItem } from '../../../../shared/domain/types';
 import { normalizeCardName } from '../../../../shared/lib/i18n';
-import { applyMoneyMaskPreservingCaret } from '../../../../shared/lib/format/moneyInput';
+import { MoneyInput } from '../../../../shared/ui/inputs/MoneyInput';
 import { categoryOptions } from '../../../../shared/ui/constants';
 import { Input } from '../../../../shared/ui/inputs';
 import { t } from '../../i18n';
+import type { FixedEditScope } from './fixedEdit';
 
 export type FixedExpenseFormState = {
   name: string;
@@ -14,12 +15,78 @@ export type FixedExpenseFormState = {
   paymentMethod: string;
   card: string;
   category: string;
+  /** Id da fixa em edição (para saber se ela já valia em meses passados). */
+  editingId?: string;
+  /** A partir de quando vale a mudança (DADOS-14); padrão: deste mês em diante. */
+  scope?: FixedEditScope;
 };
+
+/** Pergunta "só este mês / daqui em diante", quando a edição mexeria em meses passados. */
+export interface FixedScopeChoice {
+  month: string;
+  /** "Só este mês" só vale quando muda apenas o valor. */
+  monthOnlyAllowed: boolean;
+}
 
 interface FixedExpenseFormProps {
   form: FixedExpenseFormState;
   setForm: Dispatch<SetStateAction<FixedExpenseFormState>>;
   cards: CardBillItem[];
+  scopeChoice?: FixedScopeChoice | null;
+}
+
+function ScopeField({
+  choice,
+  scope,
+  onChange,
+}: {
+  choice: FixedScopeChoice;
+  scope: FixedEditScope;
+  onChange: (scope: FixedEditScope) => void;
+}) {
+  const labelId = useId();
+  const effective = choice.monthOnlyAllowed ? scope : 'forward';
+  const options: FixedEditScope[] = ['month', 'forward'];
+  return (
+    <div className="field">
+      <span id={labelId}>{t('fixed.scopeLabel')}</span>
+      <div
+        className="segmented"
+        role="radiogroup"
+        aria-labelledby={labelId}
+        onKeyDown={(event) => {
+          if (!choice.monthOnlyAllowed) return;
+          if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
+            event.preventDefault();
+            onChange(effective === 'month' ? 'forward' : 'month');
+          }
+        }}
+      >
+        {options.map((option) => (
+          <button
+            key={option}
+            type="button"
+            role="radio"
+            aria-checked={effective === option}
+            tabIndex={effective === option ? 0 : -1}
+            disabled={option === 'month' && !choice.monthOnlyAllowed}
+            onClick={() => onChange(option)}
+          >
+            {t(option === 'month' ? 'fixed.scopeMonth' : 'fixed.scopeForward', {
+              month: choice.month,
+            })}
+          </button>
+        ))}
+      </div>
+      <p className="field-hint">
+        {effective === 'month'
+          ? t('fixed.scopeMonthHint', { month: choice.month })
+          : choice.monthOnlyAllowed
+            ? t('fixed.scopeForwardHint', { month: choice.month })
+            : t('fixed.scopeForwardOnlyHint', { month: choice.month })}
+      </p>
+    </div>
+  );
 }
 
 function buildPaymentOptions(cards: CardBillItem[], selectedPaymentMethod: string) {
@@ -48,7 +115,7 @@ function buildCardOptions(cards: CardBillItem[], selectedCard: string) {
 
   return options;
 }
-export function FixedExpenseForm({ form, setForm, cards }: FixedExpenseFormProps) {
+export function FixedExpenseForm({ form, setForm, cards, scopeChoice }: FixedExpenseFormProps) {
   const paymentOptions = buildPaymentOptions(cards, form.paymentMethod);
   const cardOptions = buildCardOptions(cards, form.card);
 
@@ -63,16 +130,10 @@ export function FixedExpenseForm({ form, setForm, cards }: FixedExpenseFormProps
           }
           placeholder="Internet, luz, aluguel..."
         />
-        <Input
+        <MoneyInput
           label="Valor"
-          type="text"
           value={form.amount}
-          onChange={(e: ChangeEvent<HTMLInputElement>) =>
-            setForm((prev) => ({ ...prev, amount: applyMoneyMaskPreservingCaret(e.target) }))
-          }
-          inputMode="numeric"
-          autoComplete="off"
-          placeholder="0,00"
+          onChange={(value) => setForm((prev) => ({ ...prev, amount: value }))}
         />
       </div>
       <div className="form-grid">
@@ -147,6 +208,13 @@ export function FixedExpenseForm({ form, setForm, cards }: FixedExpenseFormProps
           </select>
         </label>
       </div>
+      {scopeChoice ? (
+        <ScopeField
+          choice={scopeChoice}
+          scope={form.scope ?? 'forward'}
+          onChange={(scope) => setForm((prev) => ({ ...prev, scope }))}
+        />
+      ) : null}
     </>
   );
 }

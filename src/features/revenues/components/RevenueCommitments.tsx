@@ -10,6 +10,7 @@ import {
   selectViewMonth,
 } from '../../../shared/state/selectors';
 import { useMonthOverridesActions } from '../../../shared/state/useMonthOverridesActions';
+import { canEraseCommitment, useUndoableRemoval } from '../../../shared/state/useUndoableRemoval';
 import { CommitmentList, type CommitmentGroup } from '../../../shared/ui/crud/CommitmentList';
 import { CategoryGlyph, CategoryTile } from '../../../shared/ui/category/CategoryTile';
 import { DueTag } from '../../../shared/ui/category/Tags';
@@ -18,7 +19,7 @@ import {
   firstPending,
   hasText,
   isOptionalDay,
-  isPositiveMoney,
+  moneyCheck,
 } from '../../../shared/ui/crud/formValidation';
 import { MonthAmountField } from '../../../shared/ui/crud/MonthAmountField';
 import { PaidStatus } from '../../../shared/ui/crud/PaidStatus';
@@ -50,6 +51,16 @@ const LABELS = {
     confirm: t('delete.confirm'),
     cancel: t('delete.cancel'),
   },
+  closed: (name: string) => t('delete.done', { name }),
+  undo: t('delete.undo'),
+  erase: {
+    action: t('erase.action'),
+    title: (name: string) => t('erase.title', { name }),
+    message: (name: string) => t('erase.message', { name }),
+    confirm: t('erase.confirm'),
+    cancel: t('delete.cancel'),
+    done: (name: string) => t('erase.done', { name }),
+  },
 };
 
 const GROUPS: CommitmentGroup[] = [
@@ -65,7 +76,8 @@ export function RevenueCommitments({ autoCreate = false }: { autoCreate?: boolea
   const today = useFinanceSelector(selectToday);
   const current = monthKey === today.slice(0, 7);
   const todayDay = Number(today.slice(8, 10));
-  const { add, update, remove } = useFinanceActions();
+  const { add, update } = useFinanceActions();
+  const removal = useUndoableRemoval();
   const { setMonthRevenueReceived, setMonthRevenueAmount } = useMonthOverridesActions();
   const sorted = useMemo(
     () => [...items].sort((a, b) => (a.paymentDay ?? 1) - (b.paymentDay ?? 1)),
@@ -85,15 +97,17 @@ export function RevenueCommitments({ autoCreate = false }: { autoCreate?: boolea
       actions={{
         add: (payload) => add('revenues', toRevenueCreateItem(payload)),
         update: (id, payload) => update('revenues', id, toRevenueEditItem(payload)),
-        remove: (id) => remove('revenues', id),
+        remove: (id) => removal.close('revenues', id),
       }}
+      canErase={(item) => canEraseCommitment(item, today)}
+      onErase={(id) => removal.erase('revenues', id)}
       emptyForm={() => createRevenueEmptyForm(monthKey)}
       toForm={(item) => createRevenueEditForm(item, monthKey)}
       fromForm={(form) => buildRevenuePayload(form, monthKey)}
       validate={(form) =>
         firstPending([
           [hasText(form.name), FORM_MESSAGES.name],
-          [isPositiveMoney(form.amount), FORM_MESSAGES.amount],
+          moneyCheck(form.amount),
           [isOptionalDay(form.paymentDay), FORM_MESSAGES.day],
         ])
       }

@@ -20,6 +20,33 @@ export interface WriteQueue {
   getError(): unknown;
   /** Avisa quando o estado de erro muda (falhou ou voltou a gravar). */
   subscribe(listener: () => void): () => void;
+  /**
+   * Copia, de forma síncrona, o que ainda não chegou ao banco para um diário no
+   * `localStorage` (a página pode fechar antes de a gravação assíncrona terminar).
+   */
+  journal?(): void;
+  /** Regrava o diário deixado por uma página que fechou antes de gravar (na carga). */
+  recover?(): Promise<void>;
+}
+
+/** Chave do diário de gravações pendentes (DADOS-13). */
+export const WRITE_JOURNAL_KEY = 'cf.pendingWrites.v1';
+
+type JournalStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+interface JournalEntry {
+  entity: EntityName;
+  item: Synced<FinanceEntities[EntityName]>;
+}
+
+interface JournalPayload {
+  entities: JournalEntry[];
+  settings: Settings | null;
+}
+
+export interface WriteQueueOptions {
+  /** Onde guardar o diário síncrono (sem ele, não há diário: testes e outros repos). */
+  journalStorage?: JournalStorage | null;
 }
 
 type PendingEntities = { [K in EntityName]?: Map<string, Synced<FinanceEntities[K]>> };
@@ -31,8 +58,13 @@ type PendingEntities = { [K in EntityName]?: Map<string, Synced<FinanceEntities[
 export function createWriteQueue(
   repo: FinanceRepository,
   delayMs = 250,
-  retryDelayMs = 5000
+  retryDelayMs = 5000,
+  options: WriteQueueOptions = {}
 ): WriteQueue {
+  const journalStorage = options.journalStorage ?? null;
+  /** Tudo que foi agendado e ainda não foi confirmado pelo banco (pendente ou gravando). */
+  const unsaved = new Map<string, JournalEntry>();
+  let unsavedSettings: Settings | null = null;
   let pending: PendingEntities = {};
   let pendingSettings: Settings | null = null;
   let pendingMeta: Meta | null = null;
@@ -103,7 +135,10 @@ export function createWriteQueue(
       if (settings) await repo.settings.put(settings);
       if (meta) await repo.meta.put(meta);
     }).then(
-      () => setError(null),
+      () => {
+        markSaved(batch, settings);
+        setError(null);
+      },
       (error: unknown) => {
         console.error('Falha ao gravar dados financeiros:', error);
         requeue(batch, settings, meta);
@@ -111,6 +146,78 @@ export function createWriteQueue(
         if (timer === null) schedule(retryDelayMs);
       }
     );
+  };
+
+  /** Tira do diário o que acabou de gravar (se não houve versão mais nova depois). */
+  const markSaved = (batch: PendingEntities, settings: Settings | null) => {
+    for (const entity of Object.keys(batch) as EntityName[]) {
+      batch[entity]?.forEach((item, id) => {
+        const key = `${entity}:${id}`;
+        if (unsaved.get(key)?.item === item) unsaved.delete(key);
+      });
+    }
+    if (settings && unsavedSettings === settings) unsavedSettings = null;
+    if (journalStorage && unsaved.size === 0 && unsavedSettings === null) {
+      try {
+        journalStorage.removeItem(WRITE_JOURNAL_KEY);
+      } catch {
+        // Diário é best-effort.
+      }
+    }
+  };
+
+  const journal = () => {
+    if (!journalStorage) return;
+    try {
+      if (unsaved.size === 0 && unsavedSettings === null) {
+        journalStorage.removeItem(WRITE_JOURNAL_KEY);
+        return;
+      }
+      const payload: JournalPayload = {
+        entities: [...unsaved.values()],
+        settings: unsavedSettings,
+      };
+      journalStorage.setItem(WRITE_JOURNAL_KEY, JSON.stringify(payload));
+    } catch {
+      // Sem espaço ou sem localStorage: segue só com a gravação normal.
+    }
+  };
+
+  const recover = async () => {
+    if (!journalStorage) return;
+    let payload: JournalPayload | null = null;
+    try {
+      const raw = journalStorage.getItem(WRITE_JOURNAL_KEY);
+      payload = raw ? (JSON.parse(raw) as JournalPayload) : null;
+    } catch {
+      payload = null;
+    }
+    if (payload && Array.isArray(payload.entities)) {
+      const repos: EntityRepositories = repo;
+      const byEntity = new Map<EntityName, Synced<FinanceEntities[EntityName]>[]>();
+      payload.entities.forEach(({ entity, item }) => {
+        if (!item || typeof item.id !== 'string' || !(entity in repos)) return;
+        byEntity.set(entity, [...(byEntity.get(entity) ?? []), item]);
+      });
+      for (const [entity, items] of byEntity) {
+        const target: EntityRepository<Synced<FinanceEntities[EntityName]>> = repos[entity];
+        // Só regrava o que é mais novo que o que já está no banco.
+        const stored = new Map(
+          (await target.list({ includeDeleted: true })).map((item) => [item.id, item])
+        );
+        const newer = items.filter((item) => {
+          const current = stored.get(item.id);
+          return !current || String(current.updatedAt ?? '') <= String(item.updatedAt ?? '');
+        });
+        if (newer.length > 0) await target.putMany(newer);
+      }
+      if (payload.settings) await repo.settings.put(payload.settings);
+    }
+    try {
+      journalStorage.removeItem(WRITE_JOURNAL_KEY);
+    } catch {
+      // best-effort
+    }
   };
 
   const schedule = (wait = delayMs) => {
@@ -125,10 +232,12 @@ export function createWriteQueue(
     put(entity, item) {
       const bucket = (pending[entity] ??= new Map()) as Map<string, typeof item>;
       bucket.set(item.id, item);
+      unsaved.set(`${entity}:${item.id}`, { entity, item });
       schedule();
     },
     putSettings(settings) {
       pendingSettings = settings;
+      unsavedSettings = settings;
       schedule();
     },
     putMeta(meta) {
@@ -140,8 +249,13 @@ export function createWriteQueue(
       pending = {};
       pendingSettings = null;
       pendingMeta = null;
+      unsaved.clear();
+      unsavedSettings = null;
+      journal();
       setError(null);
     },
+    journal,
+    recover,
     async flush() {
       await writePending();
       await tail;
@@ -168,6 +282,9 @@ export function installLifecycleFlush(queue: WriteQueue): () => void {
   lifecycleInstalled = queue;
 
   const flush = () => {
+    // DADOS-13: a gravação no IndexedDB é assíncrona e um recarregamento logo depois de
+    // salvar a interrompia. O diário síncrono garante o lançamento na próxima carga.
+    queue.journal?.();
     queue.flush().catch((error: unknown) => {
       console.warn('Falha ao gravar o pendente:', error);
     });

@@ -29,7 +29,8 @@ type EntityActionNames =
   | 'discard'
   | 'restore'
   | 'upsertMonthOverride'
-  | 'clearMonthOverride';
+  | 'clearMonthOverride'
+  | 'restoreOverrides';
 
 /** CRUD das entidades e dos overrides do mês (sempre via `commit`, depois da hidratação). */
 export function createEntityActions({
@@ -109,6 +110,17 @@ export function createEntityActions({
           createFinanceId('ovr')
         );
         commit('monthOverrides', [override]);
+      });
+    },
+
+    restoreOverrides(items) {
+      whenReady(() => {
+        if (items.length > 0) {
+          commit(
+            'monthOverrides',
+            items.map((item) => ({ ...item, deletedAt: null }))
+          );
+        }
       });
     },
 

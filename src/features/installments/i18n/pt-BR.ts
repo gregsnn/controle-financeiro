@@ -16,6 +16,16 @@ export const installmentsPtBR = {
   'delete.message':
     'As parcelas de "{name}" deixam de aparecer a partir deste mês. Os meses anteriores continuam iguais.',
   'delete.confirm': 'Encerrar',
+  'delete.done': '{name} encerrado a partir deste mês.',
+  'delete.undo': 'Desfazer',
+  'erase.action': 'Excluir',
+  'erase.title': 'Excluir {name}?',
+  'erase.message':
+    'Todas as parcelas de "{name}" somem, inclusive as dos meses anteriores. Use para um cadastro feito por engano.',
+  'erase.confirm': 'Excluir',
+  'erase.done': '{name} excluído.',
+  'form.totalBelowCurrent':
+    'Em {month} já é a {n}ª parcela: o total precisa ser pelo menos {n}. Para parar antes, use Encerrar.',
   'delete.cancel': 'Manter',
   'card.none': 'sem cartão',
   'row.of': '{card} · {current} de {total}',

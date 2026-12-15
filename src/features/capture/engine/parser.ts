@@ -35,6 +35,7 @@ export function createCaptureDraft(rawText: string): CaptureDraft {
 }
 
 const DATED_INTENTS = new Set(['variableExpense', 'installment']);
+const PAYABLE_WITH_METHOD = new Set(['variableExpense', 'fixedExpense']);
 export const INVALID_DATE_WARNING = 'Data inválida: confira o dia.';
 
 export function parseCaptureInput(rawText: string, context: CaptureContext): CaptureResult {
@@ -86,6 +87,16 @@ export function parseCaptureInput(rawText: string, context: CaptureContext): Cap
   draft.alternatives = detection.alternatives;
   draft.missingFields = detection.missingFields;
   draft.warnings = detection.warnings;
+  // Gasto ou fixa no Pix, débito ou boleto não fica com cartão escondido no registro
+  // (sairia "Pix" na lista e ficaria fora da fatura): a forma escrita vence.
+  if (
+    PAYABLE_WITH_METHOD.has(draft.intent) &&
+    draft.fields.card &&
+    draft.fields.paymentMethod &&
+    draft.fields.paymentMethod !== 'cartao'
+  ) {
+    delete draft.fields.card;
+  }
   // Data que não existe (31/11, 29/02 fora de ano bissexto): nada de gravar "hoje" em
   // silêncio nem uma data impossível; vai para a conferência pedindo o dia.
   if (draft.fields.dateInvalid && DATED_INTENTS.has(draft.intent)) {

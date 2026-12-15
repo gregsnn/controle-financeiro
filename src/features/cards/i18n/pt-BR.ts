@@ -49,6 +49,8 @@ export const cardsPtBR = {
   'delete.message': 'O cartão "{name}" sai da lista. Lançamentos antigos continuam salvos.',
   'delete.confirm': 'Excluir',
   'delete.cancel': 'Manter',
+  'delete.done': 'Cartão {name} excluído.',
+  'delete.undo': 'Desfazer',
   'form.name': 'Nome do cartão',
   'form.namePlaceholder': 'Ex.: Sicredi',
   'form.bill': 'Fatura deste mês',

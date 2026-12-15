@@ -12,7 +12,8 @@ import { Icon } from '../icons/Icon';
 import { ExpandableRow } from '../list/ExpandableRow';
 import { ConfirmModal } from '../modals';
 import { EntityFormModal, type EntityModalLabels } from './EntityFormModal';
-import { useEntityCrud, type UseEntityCrudOptions } from './useEntityCrud';
+import { showToast } from '../Toast';
+import { useEntityCrud, type UndoRemoval, type UseEntityCrudOptions } from './useEntityCrud';
 
 export interface CommitmentListLabels {
   title: string;
@@ -26,6 +27,18 @@ export interface CommitmentListLabels {
     message: (name: string) => string;
     confirm: string;
     cancel: string;
+  };
+  /** Aviso depois de encerrar ("Luz encerrada."), com Desfazer. */
+  closed?: (name: string) => string;
+  undo?: string;
+  /** Excluir de vez um cadastro feito por engano (DADOS-18). */
+  erase?: {
+    action: string;
+    title: (name: string) => string;
+    message: (name: string) => string;
+    confirm: string;
+    cancel: string;
+    done: (name: string) => string;
   };
 }
 
@@ -76,6 +89,10 @@ interface CommitmentListProps<
   /** Cor e desenho do cabeçalho do formulário (receitas em verde). */
   modalTone?: 'receita';
   modalIcon?: ReactNode;
+  /** Item pode ser excluído de vez (cadastro recente), além de encerrado. */
+  canErase?: (item: TItem) => boolean;
+  /** Exclui de vez; devolve a função que desfaz. */
+  onErase?: (id: string) => UndoRemoval;
 }
 
 /**
@@ -94,10 +111,13 @@ export function CommitmentList<TItem extends { id: string; name: string }, TForm
   summaryTotal,
   modalTone,
   modalIcon,
+  canErase,
+  onErase,
   ...crudOptions
 }: CommitmentListProps<TItem, TForm, TPayload>) {
   const crud = useEntityCrud<TItem, TForm, TPayload>(crudOptions);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [eraseTarget, setEraseTarget] = useState<TItem | null>(null);
   const autoCreated = useRef(false);
   const { openCreate } = crud;
 
@@ -129,6 +149,11 @@ export function CommitmentList<TItem extends { id: string; name: string }, TForm
       <button type="button" className="btn btn-danger" onClick={() => crud.openDelete(item)}>
         {labels.close}
       </button>
+      {labels.erase && onErase && canErase?.(item) ? (
+        <button type="button" className="btn btn-danger" onClick={() => setEraseTarget(item)}>
+          {labels.erase.action}
+        </button>
+      ) : null}
     </ExpandableRow>
   );
   const addButton = (
@@ -235,11 +260,40 @@ export function CommitmentList<TItem extends { id: string; name: string }, TForm
         confirmLabel={labels.closeConfirm.confirm}
         cancelLabel={labels.closeConfirm.cancel}
         onConfirm={async () => {
-          await crud.confirmDelete();
+          const name = crud.deleteTarget?.name ?? '';
+          const undo = await crud.confirmDelete();
           setOpenId(null);
+          if (undo && labels.closed) {
+            showToast({
+              text: labels.closed(name),
+              action: labels.undo ? { label: labels.undo, onClick: undo } : undefined,
+            });
+          }
         }}
         onCancel={crud.cancelDelete}
       />
+
+      {labels.erase ? (
+        <ConfirmModal
+          open={eraseTarget !== null}
+          title={labels.erase.title(eraseTarget?.name ?? '')}
+          message={labels.erase.message(eraseTarget?.name ?? '')}
+          confirmLabel={labels.erase.confirm}
+          cancelLabel={labels.erase.cancel}
+          onConfirm={() => {
+            const target = eraseTarget;
+            setEraseTarget(null);
+            setOpenId(null);
+            if (!target || !onErase || !labels.erase) return;
+            const undo = onErase(target.id);
+            showToast({
+              text: labels.erase.done(target.name),
+              action: labels.undo ? { label: labels.undo, onClick: undo } : undefined,
+            });
+          }}
+          onCancel={() => setEraseTarget(null)}
+        />
+      ) : null}
     </section>
   );
 }

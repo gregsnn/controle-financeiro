@@ -6,6 +6,7 @@ import { executeCaptureDraft } from '../engine/executor';
 import { recordCaptureMetric } from '../engine/metrics';
 import { parseReceiptCaptureSource, readReceiptFile } from '../engine/ocr/receiptParser';
 import { loadCapturePreferences, rememberCaptureDraft } from '../engine/preferences';
+import { findExistingCommitment } from '../engine/existingMatcher';
 import { buildCapturePreview } from '../engine/previewBuilder';
 import type { CaptureDraft } from '../engine/types';
 import { useCaptureWiring } from '../hooks/useCaptureWiring';
@@ -22,7 +23,12 @@ import {
   type CaptureSnapshot,
   type ImpactState,
 } from './captureSession';
-import { buildParsedRows } from './captureView';
+import {
+  buildParsedRows,
+  existingAmountDiffers,
+  toExistingDraft,
+  type ExistingChoice,
+} from './captureView';
 import './CaptureSheet.css';
 
 interface CaptureSheetProps {
@@ -53,7 +59,29 @@ export function CaptureSheet({ open, onClose, photoRequest = 0 }: CaptureSheetPr
     () => loadCapturePreferences().lastVariableExpenseText
   );
 
-  const draft = useMemo(() => deriveDraft(text, captureContext), [captureContext, text]);
+  const [existingChoice, setExistingChoice] = useState<ExistingChoice>('mark');
+  const baseDraft = useMemo(() => deriveDraft(text, captureContext), [captureContext, text]);
+  // DADOS-02: receita ou fixa que já existe vira "marcar como recebida/paga" por padrão.
+  const existing = useMemo(
+    () => (baseDraft ? findExistingCommitment(baseDraft, captureContext) : null),
+    [baseDraft, captureContext]
+  );
+  const draft = useMemo(
+    () =>
+      baseDraft && existing ? toExistingDraft(baseDraft, existing, existingChoice) : baseDraft,
+    [baseDraft, existing, existingChoice]
+  );
+  const existingNotice =
+    baseDraft && existing
+      ? {
+          target: existing,
+          choice: existingChoice,
+          typedAmount: existingAmountDiffers(baseDraft, existing)
+            ? Number(baseDraft.fields.amount)
+            : null,
+          monthKey: captureContext.currentMonthKey,
+        }
+      : null;
   const preview = draft ? buildCapturePreview(draft) : null;
   const rows = draft ? buildParsedRows(draft, captureContext) : [];
   const canSave = Boolean(preview?.canExecute && draft && draft.warnings.length === 0);
@@ -100,7 +128,9 @@ export function CaptureSheet({ open, onClose, photoRequest = 0 }: CaptureSheetPr
       openReview(draft);
       return;
     }
-    const { draft: toSave, context } = freshDraft(store, text, draft, captureContext);
+    const { draft: fresh, context } = freshDraft(store, text, baseDraft ?? draft, captureContext);
+    const freshExisting = findExistingCommitment(fresh, context);
+    const toSave = freshExisting ? toExistingDraft(fresh, freshExisting, existingChoice) : fresh;
     const before = snapshot();
     try {
       const result = await executeCaptureDraft(
@@ -169,6 +199,7 @@ export function CaptureSheet({ open, onClose, photoRequest = 0 }: CaptureSheetPr
       }
     });
     setText(impact.text);
+    setExistingChoice('mark');
     setImpact(null);
     setInfo(t('sheet.undone'));
     focusInput();
@@ -218,8 +249,11 @@ export function CaptureSheet({ open, onClose, photoRequest = 0 }: CaptureSheetPr
             canSave={canSave}
             repeatText={repeatText}
             live={live ? <CaptureLive before={live.before} after={live.after} /> : null}
+            existing={existingNotice}
+            onExistingChoice={setExistingChoice}
             onTextChange={(value) => {
               setText(value);
+              setExistingChoice('mark');
               setError(null);
               setInfo(null);
             }}

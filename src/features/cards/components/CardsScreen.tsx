@@ -6,7 +6,12 @@ import {
   projectCardBill,
   selectCardCycle,
 } from '../../../shared/selectors/cardCycle';
-import { useFinanceActions, useFinanceSelector } from '../../../shared/state/hooks';
+import {
+  useFinanceActions,
+  useFinanceSelector,
+  useFinanceStore,
+} from '../../../shared/state/hooks';
+import { showToast } from '../../../shared/ui/Toast';
 import {
   selectCardProjections,
   type CardProjection,
@@ -26,6 +31,7 @@ import {
   firstPending,
   hasText,
   isOptionalDay,
+  moneyMessage,
 } from '../../../shared/ui/crud/formValidation';
 import { useEntityCrud } from '../../../shared/ui/crud/useEntityCrud';
 import { Icon } from '../../../shared/ui/icons/Icon';
@@ -66,7 +72,8 @@ export function CardsScreen() {
   const installments = useFinanceSelector(selectInstallments);
   const variableExpenses = useFinanceSelector(selectVariableExpenses);
   const fixedExpenses = useFinanceSelector(selectFixedExpenses);
-  const { setCardBills } = useFinanceActions();
+  const { setCardBills, restoreOverrides } = useFinanceActions();
+  const store = useFinanceStore();
   const { setCardBillForMonth, setCardBillPaidForCycle } = useMonthOverridesActions();
   const [editingId, setEditingId] = useState<string | null>(null);
   const deleteReasons = useCardDeleteReasons({
@@ -121,9 +128,23 @@ export function CardsScreen() {
         if (previous) saveCard(previous, applyCardEdit(previous, payload));
       },
       remove: (id) => {
-        const removed = storedCards.find((card) => card.id === id);
+        const position = storedCards.findIndex((card) => card.id === id);
+        const removed = storedCards[position];
+        const overrides = store
+          .getState()
+          .data.monthOverrides.filter((item) => item.itemId === id && !item.deletedAt);
         setCardBills(storedCards.filter((card) => card.id !== id));
         if (removed) setCardBillForMonth(id, billMonthOf(removed), null);
+        // DADOS-18: excluir cartão tem Desfazer (o cartão e a fatura informada voltam).
+        return () => {
+          if (!removed) return;
+          const current = store.getState().data.cards;
+          if (current.some((card) => card.id === id)) return;
+          const next = [...current];
+          next.splice(Math.min(position, next.length), 0, removed);
+          setCardBills(next);
+          restoreOverrides(overrides);
+        };
       },
     },
     emptyForm: emptyCardForm,
@@ -135,6 +156,7 @@ export function CardsScreen() {
         [!duplicateName(form.name), t('form.duplicate')],
         [isOptionalDay(form.dueDay), FORM_MESSAGES.day],
         [isOptionalDay(form.closingDay), FORM_MESSAGES.day],
+        [!form.bill.trim() || moneyMessage(form.bill) === null, moneyMessage(form.bill) ?? ''],
       ]),
   });
 
@@ -248,7 +270,16 @@ export function CardsScreen() {
         message={t('delete.message', { name: crud.deleteTarget?.name ?? '' })}
         confirmLabel={t('delete.confirm')}
         cancelLabel={t('delete.cancel')}
-        onConfirm={crud.confirmDelete}
+        onConfirm={async () => {
+          const name = crud.deleteTarget?.name ?? '';
+          const undo = await crud.confirmDelete();
+          if (undo) {
+            showToast({
+              text: t('delete.done', { name }),
+              action: { label: t('delete.undo'), onClick: undo },
+            });
+          }
+        }}
         onCancel={crud.cancelDelete}
       />
     </div>

@@ -2,7 +2,7 @@ import type { ChangeEvent, Dispatch, SetStateAction } from 'react';
 import { DEFAULT_CARD_ID } from '../../../shared/domain/constants';
 import type { CardBillItem } from '../../../shared/domain/types';
 import { normalizeCardName } from '../../../shared/lib/i18n';
-import { applyMoneyMaskPreservingCaret } from '../../../shared/lib/format/moneyInput';
+import { MoneyInput } from '../../../shared/ui/inputs/MoneyInput';
 import { Input } from '../../../shared/ui/inputs';
 
 export type InstallmentFormState = {
@@ -11,6 +11,8 @@ export type InstallmentFormState = {
   totalInstallments: string;
   startMonth: string;
   card: string;
+  /** Id do parcelamento em edição (para validar o total contra a parcela atual). */
+  editingId?: string;
 };
 
 interface InstallmentFormProps {
@@ -48,19 +50,10 @@ export function InstallmentForm({ form, setForm, cards }: InstallmentFormProps) 
           }
           placeholder="HBO, Teclado, Kit PC..."
         />
-        <Input
+        <MoneyInput
           label="Valor da parcela"
-          type="text"
           value={form.installmentValue}
-          onChange={(e: ChangeEvent<HTMLInputElement>) =>
-            setForm((prev) => ({
-              ...prev,
-              installmentValue: applyMoneyMaskPreservingCaret(e.target),
-            }))
-          }
-          inputMode="numeric"
-          autoComplete="off"
-          placeholder="0,00"
+          onChange={(value) => setForm((prev) => ({ ...prev, installmentValue: value }))}
         />
         <Input
           label="Total de parcelas"
