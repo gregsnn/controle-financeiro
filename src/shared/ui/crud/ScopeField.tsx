@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { nextRovingIndex } from '../roving';
 
 /** A partir de quando vale a mudança de um compromisso que já existia antes do mês visto. */
 export type EditScope = 'month' | 'forward';
@@ -48,10 +49,12 @@ export function ScopeField({
         aria-labelledby={labelId}
         onKeyDown={(event) => {
           if (!choice.monthOnlyAllowed) return;
-          if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
-            event.preventDefault();
-            onChange(effective === 'month' ? 'forward' : 'month');
-          }
+          const next = nextRovingIndex(event.key, options.indexOf(effective), options.length);
+          if (next === null) return;
+          event.preventDefault();
+          onChange(options[next]);
+          // TELAS-28: o foco vai junto com a escolha (roving tabindex).
+          event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus();
         }}
       >
         {options.map((option) => (

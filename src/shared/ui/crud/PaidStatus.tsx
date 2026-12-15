@@ -1,4 +1,7 @@
+import { announce } from '../announce';
+import { keepFocusNear } from '../focus';
 import { Icon } from '../icons/Icon';
+import { t } from './i18n';
 
 interface PaidStatusProps {
   paid: boolean;
@@ -23,13 +26,28 @@ export function PaidStatus({
   variant = 'text',
   late = false,
 }: PaidStatusProps) {
+  const toggle = (button: HTMLElement) => {
+    const next = !paid;
+    const nextLabel = `${next ? paidLabel : todoLabel}: ${name}`;
+    // TELAS-31: o leitor de tela ouve o resultado ("Luz: Pago.").
+    announce(next ? t('paid.on', { name, label: paidLabel }) : t('paid.off', { name }));
+    // TELAS-17: a linha pode mudar de grupo (A pagar → Pagas); o foco segue o mesmo item.
+    keepFocusNear(
+      button,
+      () =>
+        Array.from(document.querySelectorAll<HTMLElement>('button')).find(
+          (element) => element.getAttribute('aria-label') === nextLabel
+        ) ?? null
+    );
+    onChange(next);
+  };
   if (variant === 'circle') {
     return (
       <button
         type="button"
         className={`check-circle${paid ? ' done' : late ? ' late' : ''}`}
         aria-label={`${paid ? paidLabel : todoLabel}: ${name}`}
-        onClick={() => onChange(!paid)}
+        onClick={(event) => toggle(event.currentTarget)}
       >
         {paid ? <Icon name="ok" /> : null}
       </button>
@@ -40,7 +58,7 @@ export function PaidStatus({
       type="button"
       className={`status ${paid ? 'done' : 'todo'}`}
       aria-label={`${paid ? paidLabel : todoLabel}: ${name}`}
-      onClick={() => onChange(!paid)}
+      onClick={(event) => toggle(event.currentTarget)}
     >
       {paid ? <Icon name="ok" /> : null}
       {paid ? paidLabel : todoLabel}

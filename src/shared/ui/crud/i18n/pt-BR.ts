@@ -21,4 +21,9 @@ export const boardPtBR = {
   'month.whenForward': 'de {month} em diante',
   'month.restore': 'Voltar ao valor de sempre ({amount})',
   'month.hint': 'Enter salva.',
+  'paid.on': '{name}: {label}.',
+  'paid.off': '{name}: desmarcado.',
+  'saved.create': 'Salvo: {name}.',
+  'saved.edit': 'Alterações salvas: {name}.',
+  'saved.plain': 'Salvo.',
 } as const;

@@ -46,6 +46,7 @@ export function VariableExpenseForm({
     <>
       <div className="form-grid">
         <Input
+          required
           label={t('form.description')}
           value={form.name}
           onChange={(event) => {
@@ -60,6 +61,7 @@ export function VariableExpenseForm({
           autoFocus={!editing}
         />
         <MoneyInput
+          required
           label={t('form.amount')}
           value={form.amount}
           onChange={(value) => setForm((prev) => ({ ...prev, amount: value }))}

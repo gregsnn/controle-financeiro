@@ -424,3 +424,31 @@
   grid-column: 1 / -1;
   order: 1;
 }
+
+/* TELAS-20: primeiro Voltar com algo digitado. */
+.modal-backnote {
+  margin: 0 0 var(--s-3);
+  padding: 8px 12px;
+  border-radius: var(--r-md);
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: var(--t-14);
+  font-weight: 500;
+}
+
+/* TELAS-29: campos obrigatórios com * no rótulo (o leitor de tela ouve pelo `required`). */
+.field:has(> input:required) > span:first-child::after,
+.field:has(input:required) > label::after {
+  content: ' *' / '';
+  color: var(--over);
+}
+
+.form-required-note {
+  margin: 0 0 var(--s-2);
+  font-size: var(--t-12);
+  color: var(--ink-2);
+}
+
+.form-required-note:not(:has(~ * input:required)) {
+  display: none;
+}

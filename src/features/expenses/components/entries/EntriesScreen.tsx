@@ -53,6 +53,7 @@ import {
 } from '../variable/variableExpenseForm';
 import { CategorySummary, categoryTotals } from '../../../../shared/ui/category/CategorySummary';
 import { EntryDetail, ParcelDetail } from './EntryDetail';
+import { keepFocusNear, rowById } from '../../../../shared/ui/focus';
 import './EntriesScreen.css';
 
 const MODAL_LABELS = {
@@ -265,6 +266,8 @@ export function EntriesScreen({ onOpenCapture, onOpenCommitment }: EntriesScreen
   }, [isDesktop, selected, openEdit]);
 
   const deleteItem = (item: VariableExpense) => {
+    // TELAS-17: depois de excluir, o foco vai para a linha seguinte (ou a anterior).
+    keepFocusNear(rowById(item.id));
     remove('variableExpenses', item.id);
     setConfirmId(null);
     setOpenId(null);
@@ -492,6 +495,7 @@ export function EntriesScreen({ onOpenCapture, onOpenCommitment }: EntriesScreen
             {shown.map((item) => (
               <ExpandableRow
                 key={item.id}
+                rowId={item.id}
                 tile={<CategoryTile category={item.category} />}
                 title={item.name}
                 subtitle={

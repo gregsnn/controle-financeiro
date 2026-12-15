@@ -28,7 +28,11 @@ describe('ModalShell (acessibilidade)', () => {
     fireEvent.click(opener);
 
     expect(screen.getByLabelText('Primeiro')).toHaveFocus();
-    expect(opener.closest('main')).toHaveAttribute('inert');
+    // TELAS-26: o diálogo vai direto para o <body>; o resto (o app) fica inerte e escondido.
+    const app = opener.closest('main')?.parentElement as HTMLElement;
+    expect(app).toHaveAttribute('inert');
+    expect(app).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByRole('dialog').parentElement?.parentElement).toBe(document.body);
 
     // No último, Tab volta ao primeiro; no primeiro, Shift+Tab vai ao último.
     screen.getByRole('button', { name: 'Último' }).focus();
@@ -38,7 +42,8 @@ describe('ModalShell (acessibilidade)', () => {
     expect(screen.getByRole('button', { name: 'Último' })).toHaveFocus();
 
     fireEvent.keyDown(window, { key: 'Escape' });
-    expect(opener.closest('main')).not.toHaveAttribute('inert');
+    expect(app).not.toHaveAttribute('inert');
+    expect(app).not.toHaveAttribute('aria-hidden');
     expect(opener).toHaveFocus();
   });
 

@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { createElement, Fragment } from 'react';
+import { createElement, Fragment, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OverflowMenu } from '../app/components/OverflowMenu';
 import { SideNav } from '../app/components/SideNav';
@@ -70,6 +70,8 @@ import { emptyFinanceData } from '../shared/persistence/schema';
 import { CATEGORIES, VARIABLE_CATEGORIES } from '../shared/ui/constants';
 import { card, fixed, installment, revenue, TODAY, variable } from './fixtures';
 import { renderWithStore } from './renderWithStore';
+import { lastAnnouncement } from '../shared/ui/announce';
+import { ScopeField, type EditScope } from '../shared/ui/crud/ScopeField';
 import type { Card } from '../shared/domain/types';
 import { CardsScreen } from '../features/cards';
 import { createCard } from '../features/cards/components/cardForm';
@@ -2572,5 +2574,198 @@ describe('Etapa 7 · Conforto do dia a dia', () => {
     expect(await screen.findByRole('button', { name: 'Adicionar cartão' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Cartão' })).toBeNull();
     window.history.replaceState(null, '', '/');
+  });
+});
+
+// ---------------------------------------------------------------------------------------
+// Etapa 6 · Celular, teclado e leitor de tela
+// (as regras de layout — TELAS-13, 14, 15, 16 e 27 — estão em src/styles/responsiveCss.test.ts)
+// ---------------------------------------------------------------------------------------
+
+const settle = (ms = 80) => act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+
+function ScopeHarness() {
+  const [scope, setScope] = useState<EditScope>('forward');
+  return createElement(ScopeField, {
+    choice: { month: '2026-12', monthOnlyAllowed: true },
+    scope,
+    onChange: setScope,
+    labels: {
+      label: 'Vale a partir de quando?',
+      month: () => 'Só em dezembro',
+      forward: () => 'De dezembro em diante',
+      monthHint: () => '',
+      forwardHint: () => '',
+      forwardOnlyHint: () => '',
+    },
+  });
+}
+
+describe('Etapa 6 · Celular, teclado e leitor de tela', () => {
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  it('TELAS-26: com um formulário aberto, o app de fundo fica inerte e escondido do leitor de tela', async () => {
+    await openContas();
+    fireEvent.click(screen.getByRole('button', { name: 'Nova conta' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Conta fixa/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Nova conta fixa' });
+    // O diálogo fica direto no <body>, fora do app.
+    expect(dialog.closest('.modal-bg')?.parentElement).toBe(document.body);
+    const heading = screen.getByRole('heading', { name: 'Contas do mês', hidden: true });
+    const app = heading.closest('[inert]');
+    expect(app).not.toBeNull();
+    expect(app).toHaveAttribute('aria-hidden', 'true');
+    // As abas e o "Anotar gasto" de fundo não aparecem para o leitor de tela.
+    expect(screen.queryByRole('navigation', { name: 'Principal' })).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    expect(heading.closest('[inert]')).toBeNull();
+    expect(screen.getByRole('navigation', { name: 'Principal' })).toBeInTheDocument();
+  });
+
+  it('TELAS-20 / DADOS-37: Voltar com um formulário aberto fecha só o diálogo; com texto, o primeiro Voltar avisa', async () => {
+    await openContas();
+    const hash = window.location.hash;
+    fireEvent.click(screen.getByRole('button', { name: 'Nova conta' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Conta fixa/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Nova conta fixa' });
+    const name = within(dialog).getByRole('textbox', { name: /Nome/ });
+    fireEvent.change(name, { target: { value: 'Rascunho' } });
+    await act(async () => {
+      window.history.back();
+    });
+    await settle();
+    expect(screen.getByRole('dialog', { name: 'Nova conta fixa' })).toBeInTheDocument();
+    expect(name).toHaveValue('Rascunho');
+    expect(screen.getByText(/Voltar de novo fecha sem salvar/)).toBeInTheDocument();
+    await act(async () => {
+      window.history.back();
+    });
+    await settle();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(window.location.hash).toBe(hash);
+    expect(screen.getByRole('heading', { name: 'Contas do mês', level: 2 })).toBeInTheDocument();
+  });
+
+  it('TELAS-20: sem nada digitado, um Voltar fecha o diálogo e não troca de tela', async () => {
+    await openContas();
+    const hash = window.location.hash;
+    fireEvent.click(screen.getByRole('button', { name: 'Nova conta' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    await act(async () => {
+      window.history.back();
+    });
+    await settle();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(window.location.hash).toBe(hash);
+  });
+
+  it('TELAS-17: depois de excluir um gasto, o foco vai para a linha seguinte (não para o início da página)', async () => {
+    await renderWithStore(createElement(EntriesScreen), { now: DEC_15, data: etapa4Data() });
+    fireEvent.click(screen.getByRole('button', { name: /Jantar/ }));
+    const sheet = screen.getByRole('dialog', { name: 'Jantar' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Excluir' }));
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Excluir' }));
+    });
+    await settle();
+    expect(screen.queryByText('Jantar')).toBeNull();
+    const active = document.activeElement as HTMLElement;
+    expect(active).not.toBe(document.body);
+    expect(active).toHaveClass('row-main');
+  });
+
+  it('TELAS-17: marcar como pago não joga o foco para o início da página', async () => {
+    await openContas();
+    const circle = screen.getByRole('button', { name: 'Marcar como pago: Luz' });
+    circle.focus();
+    fireEvent.click(circle);
+    await settle();
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement?.closest('main')).not.toBeNull();
+  });
+
+  it('TELAS-17: fechar um diálogo aberto sem foco em nada leva o foco ao conteúdo, não ao <body>', async () => {
+    await openContas();
+    (document.activeElement as HTMLElement | null)?.blur();
+    act(() => {
+      fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    });
+    expect(await screen.findByRole('dialog', { name: 'Anotar gasto' })).toBeInTheDocument();
+    act(() => {
+      fireEvent.keyDown(window, { key: 'Escape' });
+    });
+    await settle();
+    expect(document.activeElement).toBe(document.getElementById('conteudo'));
+  });
+
+  it('TELAS-28: o grupo "só este mês / em diante" anda com as setas, Home e End, e o foco vai junto', () => {
+    render(createElement(ScopeHarness));
+    const forward = screen.getByRole('radio', { name: 'De dezembro em diante' });
+    const month = screen.getByRole('radio', { name: 'Só em dezembro' });
+    expect(forward).toHaveAttribute('tabindex', '0');
+    expect(month).toHaveAttribute('tabindex', '-1');
+    forward.focus();
+    fireEvent.keyDown(forward, { key: 'Home' });
+    expect(month).toHaveAttribute('aria-checked', 'true');
+    expect(document.activeElement).toBe(month);
+    fireEvent.keyDown(month, { key: 'End' });
+    expect(document.activeElement).toBe(forward);
+    fireEvent.keyDown(forward, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(month);
+  });
+
+  it('TELAS-28: as abas de Contas do mês respondem a Home e End', async () => {
+    await openContas();
+    const all = screen.getByRole('tab', { name: /Tudo/ });
+    all.focus();
+    fireEvent.keyDown(all, { key: 'End' });
+    const receitas = screen.getByRole('tab', { name: /Receitas/ });
+    expect(receitas).toHaveAttribute('aria-selected', 'true');
+    expect(receitas).toHaveAttribute('tabindex', '0');
+    expect(document.activeElement).toBe(receitas);
+    fireEvent.keyDown(receitas, { key: 'Home' });
+    expect(document.activeElement).toBe(screen.getByRole('tab', { name: /Tudo/ }));
+  });
+
+  it('TELAS-29: campo com erro fica inválido e ligado à mensagem; obrigatórios marcados', async () => {
+    await openContas();
+    fireEvent.click(screen.getByRole('button', { name: 'Nova conta' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Conta fixa/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Nova conta fixa' });
+    const name = within(dialog).getByRole('textbox', { name: /Nome/ });
+    expect(name).toBeRequired();
+    expect(within(dialog).getByRole('textbox', { name: /Valor/ })).toBeRequired();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Adicionar conta fixa' }));
+    expect(document.activeElement).toBe(name);
+    expect(name).toHaveAttribute('aria-invalid', 'true');
+    expect(name).toHaveAccessibleDescription('Escreva um nome.');
+    fireEvent.change(name, { target: { value: 'Plano' } });
+    expect(name).not.toHaveAttribute('aria-invalid');
+    expect(name).not.toHaveAttribute('aria-describedby');
+  });
+
+  it('TELAS-31: marcar como pago e salvar um formulário anunciam o resultado para o leitor de tela', async () => {
+    await openContas();
+    fireEvent.click(screen.getByRole('button', { name: 'Marcar como pago: Luz' }));
+    await settle();
+    expect(lastAnnouncement()).toBe('Luz: Pago.');
+    const region = document.querySelector('[data-announcer]');
+    expect(region).toHaveAttribute('aria-live', 'polite');
+    // Fora do app: continua sendo lido quando um diálogo deixa o app inerte.
+    expect(region?.parentElement).toBe(document.body);
+    fireEvent.click(screen.getByRole('button', { name: 'Nova conta' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Conta fixa/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Nova conta fixa' });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /Nome/ }), {
+      target: { value: 'Plano' },
+    });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /Valor/ }), {
+      target: { value: '200' },
+    });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Adicionar conta fixa' }));
+    });
+    await settle();
+    expect(lastAnnouncement()).toBe('Salvo: Plano.');
   });
 });

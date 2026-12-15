@@ -20,6 +20,7 @@ import {
   type ScopeLabels,
 } from '../../../shared/ui/crud/ScopeField';
 import { t } from '../i18n';
+import { nextRovingIndex } from '../../../shared/ui/roving';
 
 export type RevenueFormState = {
   name: string;
@@ -66,12 +67,13 @@ export function RevenueForm({ form, setForm, scopeChoice }: RevenueFormProps) {
   const amountId = useId();
   // Setas trocam a opção e levam o foco junto (padrão de radiogroup).
   const onArrows = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    const options = [true, false] as const;
+    const next = nextRovingIndex(event.key, form.recurring ? 0 : 1, options.length);
+    if (next === null) return;
     event.preventDefault();
-    const next = !form.recurring;
-    choose(next);
+    choose(options[next]);
     const radios = event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]');
-    radios[next ? 0 : 1]?.focus();
+    radios[next]?.focus();
   };
 
   const amountProblem = moneyProblem(form.amount);
@@ -85,6 +87,7 @@ export function RevenueForm({ form, setForm, scopeChoice }: RevenueFormProps) {
   return (
     <>
       <Input
+        required
         label={t('form.name')}
         value={form.name}
         onChange={(e: ChangeEvent<HTMLInputElement>) =>
@@ -108,6 +111,7 @@ export function RevenueForm({ form, setForm, scopeChoice }: RevenueFormProps) {
             autoComplete="off"
             placeholder={t('form.amountPlaceholder')}
             id={amountId}
+            required
             aria-invalid={amountWarning ? true : undefined}
             aria-describedby={amountWarning ? `${amountId}-warn` : undefined}
           />

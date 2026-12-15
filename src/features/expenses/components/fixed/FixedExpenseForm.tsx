@@ -79,6 +79,7 @@ export function FixedExpenseForm({ form, setForm, cards, scopeChoice }: FixedExp
     <>
       <div className="form-grid">
         <Input
+          required
           label={t('fixed.name')}
           value={form.name}
           onChange={(e: ChangeEvent<HTMLInputElement>) =>
@@ -87,6 +88,7 @@ export function FixedExpenseForm({ form, setForm, cards, scopeChoice }: FixedExp
           placeholder={t('fixed.namePlaceholder')}
         />
         <MoneyInput
+          required
           label={t('fixed.amount')}
           value={form.amount}
           onChange={(value) => setForm((prev) => ({ ...prev, amount: value }))}
@@ -106,6 +108,7 @@ export function FixedExpenseForm({ form, setForm, cards, scopeChoice }: FixedExp
           placeholder={t('fixed.dueDayPlaceholder')}
         />
         <Input
+          required
           label={t('fixed.startMonth')}
           type="month"
           value={form.startMonth}

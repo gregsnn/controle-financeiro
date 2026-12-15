@@ -13,6 +13,7 @@ import { MoneyInput } from '../../../shared/ui/inputs/MoneyInput';
 import { Input } from '../../../shared/ui/inputs';
 import { t } from '../i18n';
 import { installmentValueOf } from './installmentFormHelpers';
+import { nextRovingIndex } from '../../../shared/ui/roving';
 
 export type InstallmentFormState = {
   name: string;
@@ -59,12 +60,13 @@ export function InstallmentForm({ form, setForm, cards }: InstallmentFormProps) 
   const modeId = useId();
   const choose = (valueMode: 'parcela' | 'total') => setForm((prev) => ({ ...prev, valueMode }));
   const onArrows = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    const options = ['parcela', 'total'] as const;
+    const next = nextRovingIndex(event.key, total ? 1 : 0, options.length);
+    if (next === null) return;
     event.preventDefault();
-    const next = total ? 'parcela' : 'total';
-    choose(next);
+    choose(options[next]);
     const radios = event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]');
-    radios[next === 'parcela' ? 0 : 1]?.focus();
+    radios[next]?.focus();
   };
   // Mostra a conta feita: "10x de R$ 300,00" (total) ou "Total: R$ 3.000,00" (parcela).
   const value = installmentValueOf(form);
@@ -81,6 +83,7 @@ export function InstallmentForm({ form, setForm, cards }: InstallmentFormProps) 
     <>
       <div className="form-grid">
         <Input
+          required
           label={t('form.name')}
           value={form.name}
           onChange={(e: ChangeEvent<HTMLInputElement>) =>
@@ -119,11 +122,13 @@ export function InstallmentForm({ form, setForm, cards }: InstallmentFormProps) 
       </div>
       <div className="form-grid">
         <MoneyInput
+          required
           label={t(total ? 'form.totalValue' : 'form.parcelaValue')}
           value={form.installmentValue}
           onChange={(value) => setForm((prev) => ({ ...prev, installmentValue: value }))}
         />
         <Input
+          required
           label={t('form.count')}
           type="number"
           min="1"
@@ -140,6 +145,7 @@ export function InstallmentForm({ form, setForm, cards }: InstallmentFormProps) 
       </p>
       <div className="form-grid">
         <Input
+          required
           label={t('form.startMonth')}
           type="month"
           value={form.startMonth}

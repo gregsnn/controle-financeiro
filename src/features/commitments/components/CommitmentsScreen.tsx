@@ -12,6 +12,7 @@ import {
 import { AddButton, PageHead } from '../../../shared/ui/layout/PageHead';
 import { ModalShell } from '../../../shared/ui/modals';
 import { t } from '../i18n';
+import { nextRovingIndex } from '../../../shared/ui/roving';
 
 export type CommitmentSegment = 'tudo' | CommitmentKind;
 
@@ -120,21 +121,11 @@ export function CommitmentsScreen({
 
   const onTabKey = (event: KeyboardEvent<HTMLButtonElement>) => {
     const index = SEGMENTS.findIndex((item) => item.id === segment);
-    const last = SEGMENTS.length - 1;
+    // Abas: só ← →, Home e End (↑ ↓ ficam para a rolagem da página).
     const next =
-      event.key === 'ArrowRight'
-        ? index === last
-          ? 0
-          : index + 1
-        : event.key === 'ArrowLeft'
-          ? index === 0
-            ? last
-            : index - 1
-          : event.key === 'Home'
-            ? 0
-            : event.key === 'End'
-              ? last
-              : null;
+      event.key.startsWith('ArrowU') || event.key.startsWith('ArrowD')
+        ? null
+        : nextRovingIndex(event.key, index, SEGMENTS.length);
     if (next === null) return;
     event.preventDefault();
     const id = SEGMENTS[next].id;

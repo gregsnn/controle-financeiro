@@ -1,4 +1,6 @@
 import { useRef, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react';
+import { announce } from '../announce';
+import { t as tBoard } from './i18n';
 
 export type CrudMode = 'create' | 'edit';
 
@@ -47,6 +49,15 @@ export interface UseEntityCrudOptions<TItem extends { id: string }, TForm, TPayl
   /** Depois de gravar com sucesso (ex.: salvar preferências). */
   onSaved?: (payload: TPayload, mode: CrudMode) => void;
 }
+
+const savedAnnouncement = (payload: unknown, mode: CrudMode) => {
+  const name =
+    payload && typeof payload === 'object' && 'name' in payload
+      ? String((payload as { name: unknown }).name ?? '').trim()
+      : '';
+  if (!name) return tBoard('saved.plain');
+  return tBoard(mode === 'edit' ? 'saved.edit' : 'saved.create', { name });
+};
 
 /**
  * Padrão único de CRUD (lista, formulário em modal e confirmação de exclusão)
@@ -102,6 +113,8 @@ export function useEntityCrud<TItem extends { id: string }, TForm, TPayload>({
       if (modal.mode === 'edit' && modal.itemId) await actions.update(modal.itemId, payload);
       else await actions.add(payload);
       onSaved?.(payload, modal.mode);
+      // TELAS-31: o leitor de tela ouve que salvou (o formulário fecha e some da tela).
+      announce(savedAnnouncement(payload, modal.mode));
       setModal(null);
       setForm(emptyForm());
     } finally {

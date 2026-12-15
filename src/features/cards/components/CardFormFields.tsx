@@ -58,6 +58,7 @@ export function CardFormFields({ mode, form, setForm }: CardFormFieldsProps) {
           value={form.name}
           onChange={(e) => set('name')(e.target.value)}
           autoComplete="off"
+          required
         />
       </label>
       {isCreate ? (

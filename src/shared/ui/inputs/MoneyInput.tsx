@@ -15,6 +15,8 @@ interface MoneyInputProps {
   inputClassName?: string;
   /** Primeiro foco do diálogo (ex.: ao corrigir um gasto, USO-15). */
   autoFocusTarget?: boolean;
+  /** Campo obrigatório (TELAS-29): `required` (o leitor de tela diz) e o * no rótulo. */
+  required?: boolean;
 }
 
 /**
@@ -30,6 +32,7 @@ export function MoneyInput({
   className = 'field',
   inputClassName,
   autoFocusTarget = false,
+  required = false,
 }: MoneyInputProps) {
   const hintId = useId();
   const problem = moneyProblem(value);
@@ -49,6 +52,7 @@ export function MoneyInput({
           inputMode="decimal"
           autoComplete="off"
           data-autofocus={autoFocusTarget ? '' : undefined}
+          required={required || undefined}
           placeholder={placeholder}
           value={value}
           aria-invalid={warning ? true : undefined}

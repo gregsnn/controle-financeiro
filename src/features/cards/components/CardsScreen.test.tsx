@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { card, installment, TODAY, variable } from '../../../test/fixtures';
 import { renderWithStore } from '../../../test/renderWithStore';
@@ -162,6 +162,8 @@ describe('CardsScreen', () => {
       target: { value: '2' },
     });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Adicionar cartão' }));
+    // O app fica escondido do leitor de tela enquanto o diálogo está aberto (TELAS-26).
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     const nubank = openBill('Nubank');
     expect(within(nubank).getByText(/Fatura informada: R\$\s1\.500,00/)).toBeInTheDocument();
