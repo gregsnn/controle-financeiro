@@ -12,6 +12,11 @@ interface VariableExpenseFormProps {
   form: VariableExpenseFormState;
   setForm: Dispatch<SetStateAction<VariableExpenseFormState>>;
   cards: CardBillItem[];
+  /**
+   * Gasto novo: sugere a categoria pelo nome, como o Anotar ("Farmácia" → Saúde), enquanto
+   * a pessoa não escolher outra (TELAS-09 / USO-07).
+   */
+  suggestCategory?: (name: string) => string;
 }
 
 const BASE_PAYMENT_OPTIONS = PAYMENT_METHODS.map((value) => ({
@@ -19,7 +24,12 @@ const BASE_PAYMENT_OPTIONS = PAYMENT_METHODS.map((value) => ({
   label: PAYMENT_METHOD_LABELS[value],
 }));
 
-export function VariableExpenseForm({ form, setForm, cards }: VariableExpenseFormProps) {
+export function VariableExpenseForm({
+  form,
+  setForm,
+  cards,
+  suggestCategory,
+}: VariableExpenseFormProps) {
   const paymentOptions = withCurrentOption(BASE_PAYMENT_OPTIONS, form.paymentMethod);
   const update =
     (field: keyof VariableExpenseFormState) =>
@@ -32,7 +42,14 @@ export function VariableExpenseForm({ form, setForm, cards }: VariableExpenseFor
         <Input
           label={t('form.description')}
           value={form.name}
-          onChange={update('name')}
+          onChange={(event) => {
+            const name = event.target.value;
+            setForm((prev) =>
+              suggestCategory && !prev.categoryChosen
+                ? { ...prev, name, category: suggestCategory(name) }
+                : { ...prev, name }
+            );
+          }}
           placeholder={t('form.descriptionPlaceholder')}
           autoFocus
         />
@@ -46,7 +63,12 @@ export function VariableExpenseForm({ form, setForm, cards }: VariableExpenseFor
         <Input label={t('form.date')} type="date" value={form.date} onChange={update('date')} />
         <label className="field">
           <span>{t('form.category')}</span>
-          <select value={form.category} onChange={update('category')}>
+          <select
+            value={form.category}
+            onChange={(event) =>
+              setForm((prev) => ({ ...prev, category: event.target.value, categoryChosen: true }))
+            }
+          >
             {variableCategoryOptions(form.category).map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
@@ -62,13 +84,7 @@ export function VariableExpenseForm({ form, setForm, cards }: VariableExpenseFor
               setForm((prev) => ({
                 ...prev,
                 paymentMethod: e.target.value,
-                // Cartão começa pendente; ao sair do cartão volta a pago (Pix/débito já saíram).
-                paid:
-                  e.target.value === 'cartao'
-                    ? 'false'
-                    : prev.paymentMethod === 'cartao'
-                      ? 'true'
-                      : prev.paid,
+                card: e.target.value === 'cartao' && !prev.card ? (cards[0]?.id ?? '') : prev.card,
               }))
             }
           >
@@ -80,6 +96,7 @@ export function VariableExpenseForm({ form, setForm, cards }: VariableExpenseFor
           </select>
         </label>
       </div>
+      {suggestCategory ? <p className="field-hint">{t('form.defaultsHint')}</p> : null}
       <div className="form-grid">
         {form.paymentMethod === 'cartao' ? (
           <label className="field">
@@ -93,13 +110,6 @@ export function VariableExpenseForm({ form, setForm, cards }: VariableExpenseFor
             </select>
           </label>
         ) : null}
-        <label className="field">
-          <span>{t('form.status')}</span>
-          <select value={form.paid} onChange={update('paid')}>
-            <option value="true">{t('form.paid')}</option>
-            <option value="false">{t('form.toPay')}</option>
-          </select>
-        </label>
       </div>
     </>
   );

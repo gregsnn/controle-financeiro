@@ -40,7 +40,9 @@ import { importErrorText } from '../app/lib/backupSummary';
 import { CaptureImpact } from '../features/capture/components/CaptureImpact';
 import { CaptureLive, liveImpact } from '../features/capture/components/CaptureLive';
 import type { CaptureDraft } from '../features/capture/engine/types';
-import { EntriesScreen } from '../features/expenses';
+import { EntriesScreen, ExpenseCreateModal } from '../features/expenses';
+import { suggestExpenseCategory } from '../features/capture';
+import { buildVariableExpensePayload } from '../features/expenses/components/variable/variableExpenseForm';
 import {
   createInstallmentEmptyForm,
   installmentValueOf,
@@ -1739,7 +1741,7 @@ describe('TELAS-05 / USO-04: título de Hoje e blocos dizem o mês visto', () =>
 });
 
 describe('USO-19: Lançamentos vazio no computador não fala de "barra acima"', () => {
-  it('manda usar Anotar gasto ou Novo gasto', async () => {
+  it('manda usar Anotar gasto (o "Novo gasto" saiu, TELAS-09)', async () => {
     const original = window.matchMedia;
     window.matchMedia = ((query: string) => ({
       matches: true,
@@ -1750,7 +1752,7 @@ describe('USO-19: Lançamentos vazio no computador não fala de "barra acima"', 
     try {
       await renderWithStore(createElement(EntriesScreen), { now: DEC_15, data: {} });
       expect(
-        screen.getByText('Nenhum gasto em dezembro ainda. Use Anotar gasto (Ctrl K) ou Novo gasto.')
+        screen.getByText('Nenhum gasto em dezembro ainda. Use Anotar gasto (Ctrl K).')
       ).toBeInTheDocument();
     } finally {
       window.matchMedia = original;
@@ -1960,5 +1962,106 @@ describe('TELAS-11: "Adicionar receita" de Hoje abre por cima de Hoje e volta pa
     expect(window.location.hash).toBe('#/hoje');
     expect(screen.getByText(/^Pode gastar hoje$/)).toBeInTheDocument();
     window.history.replaceState(null, '', '/');
+  });
+});
+
+describe('TELAS-22: cabeçalho do dia em Lançamentos numa linha, barra só nos dias acima', () => {
+  it('título e total no mesmo cabeçalho; barra só no dia que passou do plano', async () => {
+    const { container } = await renderWithStore(createElement(EntriesScreen), {
+      now: DEC_15,
+      data: etapa4Data(),
+    });
+    const heads = Array.from(container.querySelectorAll('.day-card'));
+    heads.forEach((day) => {
+      const head = day.querySelector('.day-head');
+      expect(head?.querySelector('h3')).not.toBeNull();
+      expect(head?.querySelector('.tot')).not.toBeNull();
+    });
+    const withBar = heads.filter((day) => day.querySelector('.day-bar'));
+    expect(withBar.map((day) => day.classList.contains('over'))).toEqual([true]);
+    expect(
+      screen.getByRole('region', { name: /sábado, 5/i }).querySelector('.day-bar')
+    ).not.toBeNull();
+  });
+});
+
+describe('TELAS-09 / USO-07 / DADOS-39: Anotar é a única porta; o formulário usa os mesmos padrões', () => {
+  it('"preencher campo a campo" leva o que a frase disse, nos padrões do Anotar (Pix, hoje)', async () => {
+    const onManual = vi.fn();
+    await renderWithStore(
+      createElement(CaptureSheet, { open: true, onClose: () => {}, onManual }),
+      {
+        now: DEC_15,
+        data: { cards: [card()] },
+      }
+    );
+    fireEvent.change(screen.getByLabelText('O que você gastou'), {
+      target: { value: 'farmácia 45,90' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'preencher campo a campo' }));
+    expect(onManual).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Farmácia',
+        amount: 45.9,
+        date: '2026-12-15',
+        category: 'saude',
+        paymentMethod: 'pix',
+        card: null,
+      })
+    );
+  });
+
+  it('formulário sem "Situação"; categoria pelo nome; cartão grava a pagar, Pix já pago', async () => {
+    const { store } = await renderWithStore(
+      createElement(ExpenseCreateModal, {
+        prefill: {
+          name: '',
+          amount: null,
+          date: '2026-12-15',
+          category: 'outro',
+          paymentMethod: 'pix',
+          card: null,
+        },
+        onClose: () => {},
+        suggestCategory: suggestExpenseCategory,
+      }),
+      { now: DEC_15, data: { cards: [card()] } }
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Novo gasto' });
+    expect(within(dialog).queryByLabelText('Situação')).not.toBeInTheDocument();
+    expect((within(dialog).getByLabelText('Pagamento') as HTMLSelectElement).value).toBe(
+      'pix'
+    );
+    fireEvent.change(within(dialog).getByLabelText('Descrição'), { target: { value: 'Farmácia' } });
+    expect((within(dialog).getByLabelText('Categoria') as HTMLSelectElement).value).toBe('saude');
+    fireEvent.change(within(dialog).getByLabelText('Valor'), { target: { value: '45,90' } });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Adicionar gasto' }));
+    });
+    expect(store.getState().data.variableExpenses[0]).toMatchObject({
+      name: 'Farmácia',
+      category: 'saude',
+      paymentMethod: 'pix',
+      card: null,
+      paid: true,
+    });
+  });
+
+  it('DADOS-39: o "pago" do gasto vem da forma de pagamento, não de um campo', () => {
+    const base = {
+      name: 'Tênis',
+      amount: '399,90',
+      date: '2026-12-12',
+      category: 'compras',
+      card: 'card_inter',
+      notes: '',
+    };
+    expect(
+      buildVariableExpensePayload({ ...base, paymentMethod: 'cartao', paid: 'true' }, '2026-12')
+        ?.paid
+    ).toBe(false);
+    expect(buildVariableExpensePayload({ ...base, paymentMethod: 'pix' }, '2026-12')?.paid).toBe(
+      true
+    );
   });
 });

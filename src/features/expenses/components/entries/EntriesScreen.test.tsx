@@ -74,17 +74,17 @@ describe('EntriesScreen', () => {
       { now: TODAY, data }
     );
 
-    const row = screen.getByRole('button', { name: /Uber/ });
-    expect(row).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(row);
-    expect(row).toHaveAttribute('aria-expanded', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Excluir Uber, R$ 27,90?');
-    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    // TELAS-08: no celular o gasto abre numa folha de baixo, com Editar e Excluir.
+    fireEvent.click(screen.getByRole('button', { name: /Uber/ }));
+    const sheet = screen.getByRole('dialog', { name: 'Uber' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Excluir' }));
+    expect(within(sheet).getByRole('alert')).toHaveTextContent('Excluir Uber, R$ 27,90?');
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Cancelar' }));
     expect(store.getState().data.variableExpenses).toHaveLength(4);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Excluir' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Excluir' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(store.getState().data.variableExpenses).toHaveLength(3);
     expect(screen.getByRole('status')).toHaveTextContent('Excluído.');
 
@@ -99,16 +99,8 @@ describe('EntriesScreen', () => {
     ).toBeInTheDocument();
   });
 
-  it('novo gasto pelo formulário guarda as preferências do último lançamento', async () => {
-    const { store } = await renderWithStore(<EntriesScreen />, {
-      now: TODAY,
-      data: { cards: [card()] },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Novo gasto' }));
-    const dialog = screen.getByRole('dialog', { name: 'Novo gasto' });
-    fireEvent.change(within(dialog).getByLabelText('Descrição'), { target: { value: 'Café' } });
-    fireEvent.change(within(dialog).getByLabelText('Valor'), { target: { value: '8,50' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Adicionar gasto' }));
-    expect(store.getState().data.variableExpenses[0]).toMatchObject({ name: 'Café', amount: 8.5 });
+  it('não tem mais "Novo gasto": registrar é pelo Anotar gasto (TELAS-09)', async () => {
+    await renderWithStore(<EntriesScreen />, { now: TODAY, data: { cards: [card()] } });
+    expect(screen.queryByRole('button', { name: 'Novo gasto' })).not.toBeInTheDocument();
   });
 });

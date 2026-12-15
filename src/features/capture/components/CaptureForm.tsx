@@ -52,6 +52,8 @@ interface CaptureFormProps {
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   existing?: ExistingNotice | null;
   onExistingChoice?: (choice: ExistingChoice) => void;
+  /** "preencher campo a campo": o formulário completo, com o que já foi entendido (TELAS-09). */
+  onManual?: () => void;
 }
 
 function existingKey(target: CapturePaymentTarget) {
@@ -161,6 +163,7 @@ export function CaptureForm({
   onSubmit,
   existing = null,
   onExistingChoice = () => {},
+  onManual,
 }: CaptureFormProps) {
   // USO-28: com mouse é "clique"; no toque, "toque".
   const finePointer = useMediaQuery('(pointer: fine)');
@@ -319,6 +322,11 @@ export function CaptureForm({
                 ? t('sheet.saveAmount', { amount: formatBRL(Number(draft.fields.amount)) })
                 : t('sheet.save')}
         </button>
+        {onManual ? (
+          <button type="button" className="btn btn-text capture-manual" onClick={onManual}>
+            {t('sheet.manual')}
+          </button>
+        ) : null}
       </div>
     </form>
   );

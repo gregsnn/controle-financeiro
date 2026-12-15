@@ -22,7 +22,10 @@ export type VariableExpenseFormState = {
   category: string;
   paymentMethod: string;
   card: string;
-  paid: string;
+  /** Legado: o pago do gasto vem da forma de pagamento (DADOS-39), não de um campo. */
+  paid?: string;
+  /** A pessoa escolheu a categoria: o nome para de sugerir outra. */
+  categoryChosen?: boolean;
   /** Não aparece no formulário, mas é preservada ao editar (ex.: notas do cupom lido). */
   notes: string;
 };
@@ -108,7 +111,6 @@ export function emptyVariableExpenseForm(
     category: preferences.category || 'outro',
     paymentMethod,
     card: defaultCardId,
-    paid: paymentMethod === 'cartao' ? 'false' : 'true',
     notes: '',
   };
 }
@@ -123,7 +125,7 @@ export function variableExpenseToForm(item: VariableExpense): VariableExpenseFor
     category: item.category || 'outro',
     paymentMethod: item.paymentMethod === 'cartao' ? 'cartao' : item.paymentMethod || 'pix',
     card: item.card || '',
-    paid: item.paid ? 'true' : 'false',
+    categoryChosen: true,
     notes: item.notes || '',
   };
 }
@@ -145,7 +147,8 @@ export function buildVariableExpensePayload(
     category: form.category || 'outro',
     paymentMethod,
     card: paymentMethod === 'cartao' ? form.card || null : null,
-    paid: form.paid === 'true',
+    // DADOS-39: o "pago" do gasto não é um campo. Cartão é pago com a fatura; o resto já saiu.
+    paid: paymentMethod !== 'cartao',
     notes: form.notes,
   };
 }

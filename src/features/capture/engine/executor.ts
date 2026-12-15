@@ -11,6 +11,36 @@ export function defaultPaymentMethod(intent: CaptureIntent | string, fields: Cap
   return intent === 'fixedExpense' ? 'boleto' : 'pix';
 }
 
+/** Campos de um gasto para o formulário completo ("preencher campo a campo", TELAS-09). */
+export interface ExpensePrefill {
+  name: string;
+  amount: number | null;
+  date: string;
+  category: string;
+  paymentMethod: string;
+  card: string | null;
+}
+
+/**
+ * O que o Anotar entendeu, nos mesmos padrões da gravação: sem forma escrita, cartão se há
+ * cartão na frase, senão Pix; sem data, hoje; sem categoria, a sugerida pelo nome.
+ */
+export function expensePrefill(draft: CaptureDraft | null, today: string): ExpensePrefill {
+  const fields = draft?.fields ?? {};
+  const paymentMethod = String(
+    fields.paymentMethod || defaultPaymentMethod('variableExpense', fields)
+  );
+  const amount = Number(fields.amount || 0);
+  return {
+    name: draft ? descriptionFrom(draft) : '',
+    amount: amount > 0 ? amount : null,
+    date: String(fields.date || today),
+    category: String(fields.category || 'outro'),
+    paymentMethod,
+    card: paymentMethod === 'cartao' && fields.card ? String(fields.card) : null,
+  };
+}
+
 export interface CaptureExecutorActions {
   addVariableExpense: (payload: Record<string, unknown>) => void | Promise<void>;
   addFixedExpense: (payload: Record<string, unknown>) => void | Promise<void>;

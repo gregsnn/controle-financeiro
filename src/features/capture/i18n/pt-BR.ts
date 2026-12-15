@@ -17,6 +17,7 @@ export const capturePtBR = {
   'sheet.repeatItem': 'Repetir {text}',
   'sheet.addCard': 'Cadastrar o cartão {name}',
   'sheet.save': 'Salvar',
+  'sheet.manual': 'preencher campo a campo',
   'field.checkShort': 'confira',
   'sheet.review': 'Conferir e salvar',
   'sheet.reading': 'Lendo o cupom…',

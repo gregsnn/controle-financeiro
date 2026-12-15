@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CaptureSheet, captureBarLabels } from '../features/capture';
+import { CaptureSheet, captureBarLabels, suggestExpenseCategory } from '../features/capture';
 import { CardsScreen } from '../features/cards';
 import { CommitmentsScreen } from '../features/commitments';
-import { EntriesScreen, FixedCommitments } from '../features/expenses';
+import {
+  EntriesScreen,
+  ExpenseCreateModal,
+  FixedCommitments,
+  type ExpenseFormPrefill,
+} from '../features/expenses';
 import { InstallmentCommitments } from '../features/installments';
 import { RevenueCommitments, RevenueCreateModal } from '../features/revenues';
 import { TodayScreen } from '../features/today';
@@ -50,6 +55,8 @@ export default function App() {
   const [captureOpen, setCaptureOpen] = useState(false);
   // TELAS-11: "Adicionar receita" de Hoje abre por cima de Hoje, que já mostra o resultado.
   const [revenueOpen, setRevenueOpen] = useState(false);
+  // TELAS-09: "preencher campo a campo" do Anotar abre o formulário completo de gasto.
+  const [manualExpense, setManualExpense] = useState<ExpenseFormPrefill | null>(null);
   const [photoRequest, setPhotoRequest] = useState(0);
   const [pendingImport, setPendingImport] = useState<ValidBackup | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -134,7 +141,7 @@ export default function App() {
   const screen = (() => {
     switch (route.id) {
       case 'lancamentos':
-        return <EntriesScreen />;
+        return <EntriesScreen onOpenCapture={() => setCaptureOpen(true)} />;
       case 'compromissos':
         return (
           <CommitmentsScreen
@@ -186,6 +193,16 @@ export default function App() {
           setCaptureOpen(false);
           goTo('cartoes', { novo: name });
         }}
+        onManual={(prefill) => {
+          setCaptureOpen(false);
+          setManualExpense(prefill);
+        }}
+      />
+
+      <ExpenseCreateModal
+        prefill={manualExpense}
+        onClose={() => setManualExpense(null)}
+        suggestCategory={suggestExpenseCategory}
       />
 
       <RevenueCreateModal open={revenueOpen} onClose={() => setRevenueOpen(false)} />

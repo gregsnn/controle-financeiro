@@ -78,50 +78,89 @@
 
 .day-head {
   display: flex;
-  flex-direction: column;
-  gap: 7px;
-  padding: 12px 14px 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--s-2);
+  row-gap: 2px;
+  padding: 10px 14px;
+  min-height: 44px;
 }
 
-.day-line {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--s-2);
+.day-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ink-3);
 }
 
-.day-line h3 {
-  font-size: 15px;
+.day-head h3 {
+  font-size: var(--t-14);
   font-weight: 700;
 }
 
-.day-line .tot {
+.day-head .tot {
+  margin-left: auto;
   font-size: var(--t-14);
   white-space: nowrap;
 }
 
-.day-line .tot b {
+.day-head .tot b {
   font-weight: 700;
 }
 
-.day-line .tot .of {
-  color: var(--ink-3);
-}
-
-.day-card .day-bar {
-  flex: none;
-  height: 8px;
-  border-radius: 4px;
-}
-
-.day-card .day-bar span {
-  border-radius: 4px;
+.day-head .tot .of {
+  color: var(--ink-2);
 }
 
 .day-card .day-warn {
   flex: none;
   font-size: var(--t-13);
   font-weight: 600;
+}
+
+/* Barra fina, só nos dias que passaram (TELAS-22). */
+.day-card .day-bar {
+  display: block;
+  height: 4px;
+  margin: 0 14px 8px;
+  border-radius: 2px;
+  background: var(--bar-empty);
+  overflow: hidden;
+}
+
+.day-card .day-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+}
+
+.day-card.ok .day-dot {
+  background: var(--bar-ok);
+}
+
+.day-card.near .day-dot {
+  background: var(--bar-warn);
+}
+
+.day-card.over .day-dot {
+  background: var(--bar-over);
+}
+
+@media (max-width: 599px) {
+  /* No celular, "do plano do dia" fica só para o leitor de tela: a linha cabe inteira. */
+  .day-head .of-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+.entries-cats {
+  margin-top: var(--s-3);
 }
 
 .day-card.ok .tot b,

@@ -23,6 +23,8 @@ import {
   selectViewMonthMargin,
 } from '../../../../shared/state/selectors';
 import { EntityFormModal } from '../../../../shared/ui/crud/EntityFormModal';
+import { DetailPanel } from '../../../../shared/ui/detail/DetailPanel';
+import { AddButton, PageHead } from '../../../../shared/ui/layout/PageHead';
 import {
   FORM_MESSAGES,
   firstPending,
@@ -41,18 +43,13 @@ import {
   buildVariableExpensePayload,
   emptyVariableExpenseForm,
   isDateInRange,
-  readVariableExpensePreferences,
-  resolveDefaultCardId,
   saveVariableExpensePreferences,
   variableDateRange,
   variableExpenseToForm,
   type VariableExpenseFormState,
   type VariableExpensePayload,
 } from '../variable/variableExpenseForm';
-import {
-  CategorySummary,
-  categoryTotals,
-} from '../../../../shared/ui/category/CategorySummary';
+import { CategorySummary, categoryTotals } from '../../../../shared/ui/category/CategorySummary';
 import { EntryDetail } from './EntryDetail';
 import './EntriesScreen.css';
 
@@ -80,8 +77,12 @@ const FILTERS: Filter[] = ['tudo', 'acima', 'cartoes', 'pix'];
 /** Mesma régua do Mapa do mês (DADOS-21): dentro, quase no limite e acima. */
 type DayLevel = 'ok' | 'near' | 'over' | 'none';
 
-/** Lançamentos: gastos variáveis do mês agrupados por dia, com ações de 44 px. */
-export function EntriesScreen() {
+/**
+ * Lançamentos: gastos do mês agrupados por dia (cabeçalho do dia numa linha, TELAS-22). Um
+ * gasto abre o detalhe (TELAS-08): painel à direita no computador, folha de baixo no celular.
+ * Registrar é sempre pelo Anotar gasto (TELAS-09).
+ */
+export function EntriesScreen({ onOpenCapture }: { onOpenCapture?: () => void } = {}) {
   const items = useFinanceSelector(selectMonthVariableExpenses);
   const cards = useFinanceSelector(selectCards);
   const monthKey = useFinanceSelector(selectViewMonth);
@@ -102,19 +103,13 @@ export function EntriesScreen() {
     from: range.min.split('-').reverse().join('/'),
     to: range.max.split('-').reverse().join('/'),
   });
-  const newForm = () =>
-    emptyVariableExpenseForm(
-      monthKey,
-      resolveDefaultCardId(cards, readVariableExpensePreferences()),
-      readVariableExpensePreferences()
-    );
   const crud = useEntityCrud<VariableExpense, VariableExpenseFormState, VariableExpensePayload>({
     actions: {
       add: (payload) => add('variableExpenses', payload),
       update: (id, payload) => update('variableExpenses', id, payload),
       remove: (id) => remove('variableExpenses', id),
     },
-    emptyForm: newForm,
+    emptyForm: () => emptyVariableExpenseForm(monthKey),
     toForm: variableExpenseToForm,
     fromForm: (form) => buildVariableExpensePayload(form, monthKey),
     validate: (form) =>
@@ -183,7 +178,7 @@ export function EntriesScreen() {
     (best, item) => (!best || item.amount > best.amount ? item : best),
     null
   )?.id;
-  const selected = isDesktop ? (sorted.find((item) => item.id === openId) ?? null) : null;
+  const selected = sorted.find((item) => item.id === openId) ?? null;
 
   const deleteItem = (item: VariableExpense) => {
     remove('variableExpenses', item.id);
@@ -231,23 +226,23 @@ export function EntriesScreen() {
   );
   const list = (
     <div className="entries-list">
-      <div className="pagehead entries-head">
-        <div>
-          <h2>{t('entries.title')}</h2>
-          <p className="num">
-            {sorted.length === 1
-              ? t('entries.summaryOne', { amount: formatBRL(total), month })
-              : t('entries.summary', { count: sorted.length, amount: formatBRL(total), month })}
-          </p>
-        </div>
-        <button type="button" className="btn btn-soft" onClick={crud.openCreate}>
-          {t('entries.new')}
-        </button>
-      </div>
+      <PageHead
+        className="entries-head"
+        title={t('entries.title')}
+        subtitle={
+          sorted.length === 1
+            ? t('entries.summaryOne', { amount: formatBRL(total), month })
+            : t('entries.summary', { count: sorted.length, amount: formatBRL(total), month })
+        }
+        action={
+          // TELAS-09 / TELAS-21: o botão de criar desta tela é o próprio Anotar gasto. No
+          // celular ele já está na barra de baixo.
+          isDesktop && onOpenCapture ? (
+            <AddButton label={t('entries.add')} onClick={onOpenCapture} />
+          ) : null
+        }
+      />
       {sorted.length > 0 ? filters : null}
-      {!isDesktop && categories.length > 0 ? (
-        <CategorySummary totals={categories} subtitle={t('categories.subtitle')} limit={5} />
-      ) : null}
       {sorted.length === 0 ? (
         <div className="list entries-empty">
           <p className="empty">
@@ -264,41 +259,44 @@ export function EntriesScreen() {
         const todayRow = isToday(date);
         const noRoom = todayRow && plan === 0;
         const ratio = plan ? Math.min(100, (dayTotal / plan) * 100) : 100;
+        const warn = noRoom
+          ? t('entries.noRoomToday')
+          : level === 'ok'
+            ? t(todayRow ? 'entries.onToday' : 'entries.onPlan')
+            : level === 'near'
+              ? t('entries.nearPlan')
+              : t(todayRow ? 'entries.aboveToday' : 'entries.abovePlan', {
+                  amount: formatBRL(dayTotal - (plan ?? 0)),
+                });
         return (
           <section key={date} aria-label={title} className={`list day-card ${level}`}>
+            {/* TELAS-22: o dia numa linha (ponto colorido, nome, total de quanto podia); a
+                barra só aparece nos dias que passaram. */}
             <div className="day-head">
-              <div className="day-line">
-                <h3>{title}</h3>
-                <span className="tot num">
-                  <b>{formatBRL(dayTotal)}</b>
-                  {plan ? (
-                    <span className="of">
-                      {t(todayRow ? 'entries.ofToday' : 'entries.ofPlan', {
-                        plan: formatBRL(plan),
-                      })}
-                    </span>
-                  ) : null}
-                </span>
-              </div>
+              <span className="day-dot" aria-hidden="true" />
+              <h3>{title}</h3>
               {plan !== null ? (
-                <>
-                  <span className="day-bar" aria-hidden="true">
-                    <span style={{ width: `${noRoom ? 100 : ratio}%` }} />
-                  </span>
-                  <span className="day-warn">
-                    {noRoom
-                      ? t('entries.noRoomToday')
-                      : level === 'ok'
-                        ? t(todayRow ? 'entries.onToday' : 'entries.onPlan')
-                        : level === 'near'
-                          ? t('entries.nearPlan')
-                          : t(todayRow ? 'entries.aboveToday' : 'entries.abovePlan', {
-                              amount: formatBRL(dayTotal - plan),
-                            })}
-                  </span>
-                </>
+                <span className={`day-warn${level === 'ok' && !noRoom ? ' sr-only' : ''}`}>
+                  {warn}
+                </span>
               ) : null}
+              <span className="tot num">
+                <b>{formatBRL(dayTotal)}</b>
+                {plan ? (
+                  <span className="of">
+                    {t('entries.of', { plan: formatBRL(plan) })}
+                    <span className="of-label">
+                      {t(todayRow ? 'entries.ofTodayLabel' : 'entries.ofPlanLabel')}
+                    </span>
+                  </span>
+                ) : null}
+              </span>
             </div>
+            {plan !== null && (level === 'over' || noRoom) ? (
+              <span className="day-bar" aria-hidden="true">
+                <span style={{ width: `${noRoom ? 100 : ratio}%` }} />
+              </span>
+            ) : null}
             {shown.map((item) => (
               <ExpandableRow
                 key={item.id}
@@ -310,16 +308,14 @@ export function EntriesScreen() {
                   </span>
                 }
                 value={formatBRL(item.amount)}
-                expanded={!isDesktop && openId === item.id}
-                selected={isDesktop && selected?.id === item.id}
+                expanded={false}
+                selected={selected?.id === item.id}
                 showMore={false}
                 onToggle={() => {
                   setConfirmId(null);
                   setOpenId((current) => (current === item.id ? null : item.id));
                 }}
-              >
-                {isDesktop ? null : actionsFor(item)}
-              </ExpandableRow>
+              />
             ))}
           </section>
         );
@@ -327,27 +323,45 @@ export function EntriesScreen() {
     </div>
   );
 
+  const categoryBlock =
+    categories.length > 0 ? (
+      <CategorySummary totals={categories} subtitle={t('categories.subtitle')} />
+    ) : null;
+  const detail = (
+    <DetailPanel
+      desktop={isDesktop}
+      item={selected ? { key: selected.id, title: selected.name } : null}
+      onClose={() => {
+        setConfirmId(null);
+        setOpenId(null);
+      }}
+      placeholder={categoryBlock}
+    >
+      {selected ? (
+        <EntryDetail
+          item={selected}
+          cards={cards}
+          cardNames={cardNames}
+          free={margin.L}
+          isBiggest={selected.id === biggestId && sorted.length > 1}
+          actions={actionsFor(selected)}
+        />
+      ) : null}
+    </DetailPanel>
+  );
+
   return (
     <div className={isDesktop ? 'split' : undefined}>
       {list}
       {isDesktop ? (
-        <div className="entries-side">
-          {categories.length > 0 ? (
-            <CategorySummary totals={categories} subtitle={t('categories.subtitle')} />
-          ) : null}
-          {selected ? (
-            <EntryDetail
-              item={selected}
-              cards={cards}
-              cardNames={cardNames}
-              free={margin.L}
-              isBiggest={selected.id === biggestId && sorted.length > 1}
-              actions={actionsFor(selected)}
-              onClose={() => setOpenId(null)}
-            />
-          ) : null}
-        </div>
-      ) : null}
+        <div className="entries-side">{detail}</div>
+      ) : (
+        <>
+          {/* No celular, os gastos vêm primeiro; as categorias ficam no fim da lista. */}
+          <div className="entries-cats">{categoryBlock}</div>
+          {detail}
+        </>
+      )}
 
       <EntityFormModal
         open={crud.isOpen}

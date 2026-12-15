@@ -6,7 +6,7 @@ import {
   selectViewMonthMargin,
 } from '../../../shared/state/selectors';
 import { ModalShell } from '../../../shared/ui/modals';
-import { executeCaptureDraft } from '../engine/executor';
+import { executeCaptureDraft, expensePrefill, type ExpensePrefill } from '../engine/executor';
 import { recordCaptureMetric } from '../engine/metrics';
 import { parseReceiptCaptureSource, readReceiptFile } from '../engine/ocr/receiptParser';
 import { rememberCaptureDraft } from '../engine/preferences';
@@ -43,13 +43,24 @@ interface CaptureSheetProps {
   photoRequest?: number;
   /** Cartão citado e não cadastrado: fecha o sheet e abre o cadastro com o nome (DADOS-10). */
   onAddCard?: (name: string) => void;
+  /**
+   * "preencher campo a campo" (TELAS-09): fecha o sheet e abre o formulário completo de
+   * gasto, já com o que a frase disse e os mesmos padrões do Anotar.
+   */
+  onManual?: (prefill: ExpensePrefill) => void;
 }
 
 /**
  * Sheet "Anotar gasto": frase livre, campos entendidos (os duvidosos em amarelo),
  * salvar e, em seguida, o impacto no mês com Desfazer.
  */
-export function CaptureSheet({ open, onClose, photoRequest = 0, onAddCard }: CaptureSheetProps) {
+export function CaptureSheet({
+  open,
+  onClose,
+  photoRequest = 0,
+  onAddCard,
+  onManual,
+}: CaptureSheetProps) {
   const store = useFinanceStore();
   const { captureContext, executorActions } = useCaptureWiring();
   const inputId = useId();
@@ -292,6 +303,18 @@ export function CaptureSheet({ open, onClose, photoRequest = 0, onAddCard }: Cap
             onReview={openReview}
             onFile={(file) => void readReceipt(file)}
             onSubmit={submit}
+            onManual={
+              onManual
+                ? () => {
+                    const prefill = expensePrefill(
+                      draft?.intent === 'variableExpense' ? draft : null,
+                      captureContext.today ?? today
+                    );
+                    close();
+                    onManual(prefill);
+                  }
+                : undefined
+            }
           />
         )}
       </ModalShell>
