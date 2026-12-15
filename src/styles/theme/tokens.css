@@ -241,17 +241,19 @@
 
 :root {
   --font: 'Geist', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  /* Seis tamanhos, três pesos (400, 500, 600). */
-  --t-12: 12px;
-  --t-13: 13px;
-  /* Larguras no computador: o app é desenhado para 1920×1080. */
-  --app-max: 1920px;
-  --page-max: 1320px;
-  --t-14: 14px;
-  --t-16: 16px;
-  --t-20: 20px;
-  --t-28: 28px;
-  --t-48: 48px;
+  /* Seis tamanhos, três pesos (400, 500, 600). Em rem (TELAS-27): seguem o tamanho de fonte
+     escolhido no navegador (16px = 1rem no padrão). */
+  --t-12: 0.75rem;
+  --t-13: 0.8125rem;
+  /* Larguras no computador: o app é desenhado para 1920×1080. O menu lateral fica sempre
+     à esquerda; o conteúdo de cada tela vai até --page-max (TELAS-13). */
+  --page-max: 82.5rem; /* 1320 px com a fonte padrão */
+  --today-max: var(--page-max);
+  --t-14: 0.875rem;
+  --t-16: 1rem;
+  --t-20: 1.25rem;
+  --t-28: 1.75rem;
+  --t-48: 3rem;
   --s-1: 4px;
   --s-2: 8px;
   --s-3: 12px;
@@ -266,5 +268,14 @@
   --touch: 44px;
   --focus-ring: 3px;
   /* Altura da barra inferior no celular (captura + navegação). */
-  --dock-h: 128px;
+  --dock-h: calc(3.25rem + 76px);
+}
+
+/* TELAS-13: monitor ultrawide (≥ 2400 px, ex.: 3440×1440). O texto cresce um pouco (tudo
+   em rem, ver base.css) e Hoje passa a 3 colunas, mais largo. Listas (Lançamentos, Contas,
+   Cartões) ficam em --page-max, para o nome não ficar longe do valor. */
+@media (min-width: 2400px) {
+  :root {
+    --today-max: 2280px;
+  }
 }

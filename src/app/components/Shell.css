@@ -25,7 +25,7 @@
   z-index: 50;
   min-height: 56px;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
   padding: 0 6px;
@@ -50,6 +50,32 @@
   min-width: 0;
   overflow-wrap: anywhere;
   line-height: 1.2;
+}
+
+.month-short {
+  display: none;
+}
+
+/* TELAS-15: em 320–374 px o cabeçalho fica numa linha com "dez. de 2026"; o leitor de tela
+   continua lendo o nome inteiro. */
+@media (max-width: 23.4375em) {
+  .appbar .month-long {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .appbar .month-short {
+    display: inline;
+    white-space: nowrap;
+  }
+
+  .appbar {
+    padding: 0 2px;
+  }
 }
 
 .content {
@@ -77,7 +103,8 @@
 .capture {
   display: flex;
   align-items: stretch;
-  height: 52px;
+  /* Em rem (TELAS-27): cresce com a fonte; --dock-h acompanha. */
+  min-height: 3.25rem;
   margin: 10px var(--s-4) 2px;
   border: 0;
   border-radius: 14px;
@@ -161,6 +188,16 @@
   text-decoration: none;
 }
 
+.tab-label {
+  max-width: 100%;
+  /* A barra tem largura fixa (4 colunas): com fonte muito grande o nome para de crescer
+     (o ícone continua e o leitor de tela lê o nome). */
+  font-size: min(var(--t-12), 3.2vw);
+  padding: 0 2px;
+  text-align: center;
+  line-height: 1.15;
+}
+
 .tab .pill {
   width: 52px;
   height: 28px;
@@ -177,6 +214,52 @@
 
 .tab[aria-current='page'] .pill {
   background: var(--brand-soft);
+}
+
+/* TELAS-16: celular deitado (pouca altura). O cabeçalho rola junto com a página e a barra de
+   baixo vira uma linha só: "Anotar gasto" à esquerda e as quatro abas só com o ícone (o nome
+   continua para o leitor de tela). */
+@media (max-height: 480px) and (orientation: landscape) {
+  :root {
+    --dock-h: 56px;
+  }
+
+  .appbar {
+    position: static;
+    min-height: 48px;
+  }
+
+  .dock {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    padding: 0 max(var(--s-2), env(safe-area-inset-right)) env(safe-area-inset-bottom)
+      max(var(--s-2), env(safe-area-inset-left));
+  }
+
+  .dock .capture {
+    flex: 0 1 300px;
+    min-height: 44px;
+    margin: 6px 0;
+  }
+
+  .dock .capture .ph .ex {
+    display: none;
+  }
+
+  .dock .tabs {
+    flex: 1;
+    height: 56px;
+  }
+
+  .dock .tab-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
 }
 
 /* Menu secundário */
@@ -318,18 +401,12 @@
 /* ---------- Desktop ---------- */
 .shell.is-desktop {
   display: grid;
-  grid-template-columns: 252px minmax(0, 1fr);
+  /* Largura do menu em rem: acompanha o tamanho do texto (fonte do navegador, ultrawide). */
+  --side-w: 15.75rem;
+  grid-template-columns: var(--side-w) minmax(0, 1fr);
   --dock-h: 0px;
-  /* Em monitores mais largos que 1920 (ultrawide), o app inteiro fica centralizado
-     do tamanho de 1920, com o menu colado no conteúdo. */
-  max-width: var(--app-max);
-  margin: 0 auto;
-}
-
-@media (min-width: 1921px) {
-  .shell.is-desktop {
-    box-shadow: -1px 0 0 var(--divider);
-  }
+  /* TELAS-13: o menu lateral fica colado à esquerda em qualquer largura; só o conteúdo
+     de cada tela tem largura máxima (--page-max), centrado no espaço que sobra. */
 }
 
 .side {
@@ -439,7 +516,7 @@
 
 .side .capture {
   margin: 0 0 var(--s-3);
-  height: 46px;
+  min-height: 2.875rem;
   border-radius: 12px;
 }
 
@@ -462,9 +539,9 @@
 .shell.is-desktop {
   background: linear-gradient(
     90deg,
-    var(--surface) 0 251px,
-    var(--divider) 251px 252px,
-    var(--canvas) 252px
+    var(--surface) 0 calc(var(--side-w) - 1px),
+    var(--divider) calc(var(--side-w) - 1px) var(--side-w),
+    var(--canvas) var(--side-w)
   );
 }
 

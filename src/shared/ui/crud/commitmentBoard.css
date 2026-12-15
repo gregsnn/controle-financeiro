@@ -36,7 +36,7 @@
   flex: 1;
   min-width: 0;
   margin: 0;
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 700;
 }
 
@@ -112,4 +112,36 @@
 
 .commit-filter {
   margin-top: var(--s-3);
+}
+
+/* TELAS-15: em grupos estreitos (celular de 320–360 px), a linha ganha dois andares: o nome e
+   o prazo usam toda a largura, e o valor desce para baixo do nome. As etiquetas quebram linha
+   em vez de cortar ("termina em mar/2027"). */
+.cgroup {
+  container: cgroup / inline-size;
+}
+
+@container cgroup (max-width: 25rem) {
+  .cgroup .row-main {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+
+  .cgroup .row-main > .tx {
+    flex: 1 1 calc(100% - 36px - var(--s-3));
+  }
+
+  .cgroup .row-main > .val {
+    margin-left: calc(36px + var(--s-3));
+  }
+
+  .cgroup .row .tx .tag {
+    white-space: normal;
+    overflow: visible;
+  }
+
+  .cgroup .tx b {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }

@@ -403,7 +403,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: var(--s-2);
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 
 .live-row s {

@@ -12,7 +12,7 @@ import {
   selectViewMonthMargin,
 } from '../../../shared/state/selectors';
 import { CategorySummary, categoryTotals } from '../../../shared/ui/category/CategorySummary';
-import { useIsDesktop } from '../../../shared/ui/hooks/useMediaQuery';
+import { useIsDesktop, useIsWide } from '../../../shared/ui/hooks/useMediaQuery';
 import { t } from '../i18n';
 import { AttentionList } from './AttentionList';
 import { MonthMap } from './MonthMap';
@@ -83,6 +83,7 @@ export function TodayScreen({
   const monthView = useFinanceSelector(selectMonthView);
   const cardCount = useFinanceSelector(selectCards).length;
   const isDesktop = useIsDesktop();
+  const isWide = useIsWide();
   const showMap = margin.tense !== 'future' && margin.perDayPlan !== null;
   // Quanto sobra no fim do mês se continuar assim (só no mês corrente; DADOS-24).
   const projection = projectLeftover(margin, daily);
@@ -170,7 +171,21 @@ export function TodayScreen({
           {title.short}
         </span>
       </h2>
-      {isDesktop ? (
+      {isWide ? (
+        // TELAS-13: no ultrawide, três colunas (o mês | o que pede ação | as contas).
+        <div className="today-cols is-wide">
+          <div className="today-col">
+            {hero}
+            {guide}
+            {map}
+          </div>
+          <div className="today-col">{attention}</div>
+          <div className="today-col">
+            {account}
+            {cats}
+          </div>
+        </div>
+      ) : isDesktop ? (
         <div className="today-cols">
           <div className="today-col">
             {hero}
