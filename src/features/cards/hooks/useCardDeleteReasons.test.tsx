@@ -27,7 +27,7 @@ describe('useCardDeleteReasons', () => {
       })
     );
 
-    expect(result.current.itau).toBe('despesas variáveis');
+    expect(result.current.itau).toBe('gastos');
   });
 
   it('bloqueia em qualquer mês: lançamento de dezembro visto de novembro', () => {

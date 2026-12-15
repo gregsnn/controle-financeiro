@@ -17,7 +17,7 @@ describe('RevenueCommitments', () => {
     expect(within(dialog).getByText(/Entra todo mês no dia 12/)).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('radio', { name: 'Só dezembro' }));
     expect(within(dialog).getByText('Entra só em dezembro, no dia 12.')).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar receita' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Adicionar receita' }));
 
     expect(store.getState().data.revenues[0]).toMatchObject({
       name: 'Freelance',

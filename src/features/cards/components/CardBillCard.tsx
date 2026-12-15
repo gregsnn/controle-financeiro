@@ -41,6 +41,11 @@ interface CardBillCardProps {
 
 const dayNumber = (date: string) => Number(date.slice(8, 10));
 
+/** "Paguei a fatura de dezembro": o mês em que a fatura vence (glossário, USO-03). */
+function payLabel(cycle: { dueDate: string | null; end: string }) {
+  return t('bill.markPaid', { month: formatMonthName((cycle.dueDate ?? cycle.end).slice(0, 7)) });
+}
+
 function closesWhen(closingDate: string, today: string) {
   const days = dayDiff(today, closingDate);
   if (days < 0) return t('bill.closed');
@@ -190,7 +195,7 @@ export function CardBillCard({
               <PaidStatus
                 paid={status.state === 'paid'}
                 paidLabel={t('bill.paid')}
-                todoLabel={status.state === 'open' ? t('bill.markPaidEarly') : t('bill.markPaid')}
+                todoLabel={status.state === 'open' ? t('bill.markPaidEarly') : payLabel(cycle)}
                 name={name}
                 onChange={(paid) => onTogglePaid({ cycle, bill, status }, paid)}
               />
@@ -299,7 +304,7 @@ function EarlierBill({
       <PaidStatus
         paid={status.state === 'paid'}
         paidLabel={t('bill.paid')}
-        todoLabel={t('bill.markPaid')}
+        todoLabel={payLabel(cycle)}
         name={`${name}, ${title}`}
         onChange={onTogglePaid}
       />

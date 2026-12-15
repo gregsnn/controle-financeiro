@@ -6,6 +6,7 @@ import type {
   VariableExpense,
 } from '../../../shared/domain/types';
 import { addMonths } from '../../../shared/lib/dates';
+import { t } from '../i18n';
 
 interface UseCardDeleteReasonsParams {
   cardBills: CardBillItem[];
@@ -54,7 +55,7 @@ export function useCardDeleteReasons({
             (!item.endMonth || item.endMonth >= currentKey)
         )
       ) {
-        labels.push('despesas fixas');
+        labels.push(t('delete.reasonFixed'));
       }
       if (
         installments.some(
@@ -66,16 +67,21 @@ export function useCardDeleteReasons({
             (!item.closedAt || item.closedAt >= currentKey)
         )
       ) {
-        labels.push('parcelamentos');
+        labels.push(t('delete.reasonInstallments'));
       }
       if (
         variableExpenses.some(
           (item) => !item.deletedAt && item.paymentMethod === 'cartao' && item.card === id
         )
       ) {
-        labels.push('despesas variáveis');
+        labels.push(t('delete.reasonVariable'));
       }
-      if (labels.length > 0) reasons[id] = labels.join(', ');
+      if (labels.length > 0) {
+        reasons[id] =
+          labels.length === 1
+            ? labels[0]
+            : `${labels.slice(0, -1).join(', ')}${t('delete.reasonAnd')}${labels[labels.length - 1]}`;
+      }
     });
 
     return reasons;

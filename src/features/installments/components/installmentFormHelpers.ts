@@ -25,14 +25,16 @@ const installmentFormHelpers = createFormHelpers<
   InstallmentFormState,
   InstallmentItemLike,
   InstallmentPayload,
-  [defaultCardId?: string]
+  [defaultCardId?: string, monthKey?: string]
 >({
-  createEmptyForm: (defaultCardId = '') => ({
+  // USO-26: o mês de início já vem com o mês que você está vendo.
+  createEmptyForm: (defaultCardId = '', monthKey = '') => ({
     name: '',
     installmentValue: '',
     totalInstallments: '',
-    startMonth: '',
+    startMonth: monthKey,
     card: defaultCardId,
+    valueMode: 'parcela',
   }),
   createEditForm: (item) => ({
     name: item.name || '',
@@ -43,8 +45,8 @@ const installmentFormHelpers = createFormHelpers<
     editingId: item.id,
   }),
   buildPayload: (currentForm) => {
-    const installmentValue = parseMoneyInput(currentForm.installmentValue, { allowZero: false });
     const totalInstallments = Number(currentForm.totalInstallments);
+    const installmentValue = installmentValueOf(currentForm);
     if (installmentValue === null || !Number.isInteger(totalInstallments) || totalInstallments < 1)
       return null;
 
@@ -57,6 +59,19 @@ const installmentFormHelpers = createFormHelpers<
     };
   },
 });
+
+/**
+ * Valor da parcela a partir do que foi digitado (USO-26): no modo "total", o total dividido
+ * pelo número de parcelas, arredondado ao centavo. `null` se faltar valor ou parcelas.
+ */
+export function installmentValueOf(form: InstallmentFormState): number | null {
+  const typed = parseMoneyInput(form.installmentValue, { allowZero: false });
+  if (typed === null) return null;
+  if (form.valueMode !== 'total') return typed;
+  const count = Number(form.totalInstallments);
+  if (!Number.isInteger(count) || count < 1) return null;
+  return Math.round((typed * 100) / count) / 100;
+}
 
 export const createInstallmentEmptyForm = installmentFormHelpers.createEmptyForm;
 export const createInstallmentEditForm = installmentFormHelpers.createEditForm;

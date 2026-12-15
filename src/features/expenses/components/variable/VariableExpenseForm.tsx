@@ -5,6 +5,7 @@ import { MoneyInput } from '../../../../shared/ui/inputs/MoneyInput';
 import { normalizeCardName } from '../../../../shared/lib/i18n';
 import { variableCategoryOptions, withCurrentOption } from '../../../../shared/ui/constants';
 import { Input } from '../../../../shared/ui/inputs';
+import { t } from '../../i18n';
 import type { VariableExpenseFormState } from './variableExpenseForm';
 
 interface VariableExpenseFormProps {
@@ -29,22 +30,22 @@ export function VariableExpenseForm({ form, setForm, cards }: VariableExpenseFor
     <>
       <div className="form-grid">
         <Input
-          label="Descrição"
+          label={t('form.description')}
           value={form.name}
           onChange={update('name')}
-          placeholder="Mercado, farmácia, restaurante..."
+          placeholder={t('form.descriptionPlaceholder')}
           autoFocus
         />
         <MoneyInput
-          label="Valor"
+          label={t('form.amount')}
           value={form.amount}
           onChange={(value) => setForm((prev) => ({ ...prev, amount: value }))}
         />
       </div>
       <div className="form-grid tri">
-        <Input label="Data" type="date" value={form.date} onChange={update('date')} />
+        <Input label={t('form.date')} type="date" value={form.date} onChange={update('date')} />
         <label className="field">
-          <span>Categoria</span>
+          <span>{t('form.category')}</span>
           <select value={form.category} onChange={update('category')}>
             {variableCategoryOptions(form.category).map((option) => (
               <option key={option.value} value={option.value}>
@@ -54,7 +55,7 @@ export function VariableExpenseForm({ form, setForm, cards }: VariableExpenseFor
           </select>
         </label>
         <label className="field">
-          <span>Pagamento</span>
+          <span>{t('form.payment')}</span>
           <select
             value={form.paymentMethod}
             onChange={(e: ChangeEvent<HTMLSelectElement>) =>
@@ -82,7 +83,7 @@ export function VariableExpenseForm({ form, setForm, cards }: VariableExpenseFor
       <div className="form-grid">
         {form.paymentMethod === 'cartao' ? (
           <label className="field">
-            <span>Cartão</span>
+            <span>{t('form.card')}</span>
             <select value={form.card} onChange={update('card')}>
               {cards.map((card) => (
                 <option key={card.id} value={card.id}>
@@ -93,10 +94,10 @@ export function VariableExpenseForm({ form, setForm, cards }: VariableExpenseFor
           </label>
         ) : null}
         <label className="field">
-          <span>Status</span>
+          <span>{t('form.status')}</span>
           <select value={form.paid} onChange={update('paid')}>
-            <option value="true">Pago</option>
-            <option value="false">Pendente</option>
+            <option value="true">{t('form.paid')}</option>
+            <option value="false">{t('form.toPay')}</option>
           </select>
         </label>
       </div>

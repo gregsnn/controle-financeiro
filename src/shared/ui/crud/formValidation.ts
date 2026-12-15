@@ -8,7 +8,7 @@ export const FORM_MESSAGES = {
   amountNegative: 'O valor não pode ser negativo. Digite sem o sinal de menos.',
   amountTooLarge: 'Valor acima de R$ 1.000.000,00. Confira os zeros.',
   amountInvalid: 'Não entendi o valor. Use vírgula para os centavos, como 25,90.',
-  day: 'O dia precisa ser um número inteiro de 1 a 31.',
+  day: 'Use um dia de 1 a 31.',
   startMonth: 'Escolha o mês de início.',
   totalInstallments: 'O total de parcelas precisa ser um número inteiro maior que zero.',
   date: 'Escolha uma data válida.',

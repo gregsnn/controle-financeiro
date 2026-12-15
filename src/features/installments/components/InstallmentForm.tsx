@@ -1,9 +1,18 @@
-import type { ChangeEvent, Dispatch, SetStateAction } from 'react';
+import {
+  useId,
+  type ChangeEvent,
+  type Dispatch,
+  type KeyboardEvent,
+  type SetStateAction,
+} from 'react';
 import { DEFAULT_CARD_ID } from '../../../shared/domain/constants';
 import type { CardBillItem } from '../../../shared/domain/types';
+import { formatBRL } from '../../../shared/lib/format/currency';
 import { normalizeCardName } from '../../../shared/lib/i18n';
 import { MoneyInput } from '../../../shared/ui/inputs/MoneyInput';
 import { Input } from '../../../shared/ui/inputs';
+import { t } from '../i18n';
+import { installmentValueOf } from './installmentFormHelpers';
 
 export type InstallmentFormState = {
   name: string;
@@ -13,6 +22,11 @@ export type InstallmentFormState = {
   card: string;
   /** Id do parcelamento em edição (para validar o total contra a parcela atual). */
   editingId?: string;
+  /**
+   * O que o campo de valor guarda (USO-26): a parcela (padrão) ou o total da compra, que
+   * vira parcela ao salvar (total ÷ parcelas).
+   */
+  valueMode?: 'parcela' | 'total';
 };
 
 interface InstallmentFormProps {
@@ -30,33 +44,87 @@ function buildCardOptions(cards: CardBillItem[], selectedCard: string) {
     selectedCard !== DEFAULT_CARD_ID &&
     !options.some((option) => option.value === selectedCard)
   ) {
-    options.unshift({ value: selectedCard, label: `${selectedCard} (removido)` });
+    options.unshift({
+      value: selectedCard,
+      label: t('form.cardRemoved', { name: selectedCard }),
+    });
   }
 
-  return [{ value: '', label: 'Sem cartão' }, ...options];
+  return [{ value: '', label: t('card.noneOption') }, ...options];
 }
 
 export function InstallmentForm({ form, setForm, cards }: InstallmentFormProps) {
   const cardOptions = buildCardOptions(cards, form.card);
+  const total = form.valueMode === 'total';
+  const modeId = useId();
+  const choose = (valueMode: 'parcela' | 'total') => setForm((prev) => ({ ...prev, valueMode }));
+  const onArrows = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    event.preventDefault();
+    const next = total ? 'parcela' : 'total';
+    choose(next);
+    const radios = event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]');
+    radios[next === 'parcela' ? 0 : 1]?.focus();
+  };
+  // Mostra a conta feita: "10x de R$ 300,00" (total) ou "Total: R$ 3.000,00" (parcela).
+  const value = installmentValueOf(form);
+  const count = Number(form.totalInstallments);
+  const hasCount = Number.isInteger(count) && count >= 1;
+  const hint =
+    value === null || !hasCount
+      ? t(total ? 'form.hintTotal' : 'form.hintParcela')
+      : total
+        ? t('form.resultTotal', { count, amount: formatBRL(value) })
+        : t('form.resultParcela', { amount: formatBRL(value * count) });
 
   return (
     <>
-      <div className="form-grid tri">
+      <div className="form-grid">
         <Input
-          label="Nome"
+          label={t('form.name')}
           value={form.name}
           onChange={(e: ChangeEvent<HTMLInputElement>) =>
             setForm((prev) => ({ ...prev, name: e.target.value }))
           }
-          placeholder="HBO, Teclado, Kit PC..."
+          placeholder={t('form.namePlaceholder')}
         />
+        <div className="field">
+          <span id={modeId}>{t('form.valueMode')}</span>
+          <div
+            className="segmented"
+            role="radiogroup"
+            aria-labelledby={modeId}
+            onKeyDown={onArrows}
+          >
+            <button
+              type="button"
+              role="radio"
+              aria-checked={!total}
+              tabIndex={total ? -1 : 0}
+              onClick={() => choose('parcela')}
+            >
+              {t('form.modeParcela')}
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={total}
+              tabIndex={total ? 0 : -1}
+              onClick={() => choose('total')}
+            >
+              {t('form.modeTotal')}
+            </button>
+          </div>
+        </div>
+      </div>
+      <div className="form-grid">
         <MoneyInput
-          label="Valor da parcela"
+          label={t(total ? 'form.totalValue' : 'form.parcelaValue')}
           value={form.installmentValue}
           onChange={(value) => setForm((prev) => ({ ...prev, installmentValue: value }))}
         />
         <Input
-          label="Total de parcelas"
+          label={t('form.count')}
           type="number"
           min="1"
           step="1"
@@ -64,12 +132,15 @@ export function InstallmentForm({ form, setForm, cards }: InstallmentFormProps) 
           onChange={(e: ChangeEvent<HTMLInputElement>) =>
             setForm((prev) => ({ ...prev, totalInstallments: e.target.value }))
           }
-          placeholder="12"
+          placeholder={t('form.countPlaceholder')}
         />
       </div>
+      <p className="field-hint" aria-live="polite">
+        {hint}
+      </p>
       <div className="form-grid">
         <Input
-          label="Mês de início"
+          label={t('form.startMonth')}
           type="month"
           value={form.startMonth}
           onChange={(e: ChangeEvent<HTMLInputElement>) =>
@@ -77,13 +148,13 @@ export function InstallmentForm({ form, setForm, cards }: InstallmentFormProps) 
           }
         />
         <label className="field">
-          <span>Cartão</span>
+          <span>{t('form.card')}</span>
           <select
             value={form.card === DEFAULT_CARD_ID ? '' : form.card}
             onChange={(e: ChangeEvent<HTMLSelectElement>) =>
               setForm((prev) => ({ ...prev, card: e.target.value }))
             }
-            aria-label="Cartão"
+            aria-label={t('form.card')}
           >
             {cardOptions.map((option) => (
               <option key={option.value} value={option.value}>

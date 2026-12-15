@@ -49,7 +49,7 @@ const SCOPE_LABELS: ScopeLabels = {
   forwardOnlyHint: (month) => t('form.scopeForwardOnlyHint', { month }),
 };
 
-/** Nova receita: valor grande no topo verde, nome, dia e "Todo mês / Só {mês}". */
+/** Nova receita: nome, valor grande em verde, dia e "Todo mês / Só {mês}". */
 export function RevenueForm({ form, setForm, scopeChoice }: RevenueFormProps) {
   const month = form.startMonth ? formatMonthName(form.startMonth) : '';
   const day = Number(form.paymentDay);
@@ -81,8 +81,18 @@ export function RevenueForm({ form, setForm, scopeChoice }: RevenueFormProps) {
       : amountProblem === 'tooLarge'
         ? FORM_MESSAGES.amountTooLarge
         : null;
+  // USO-26: mesma ordem dos outros formulários: Nome, Valor, Dia.
   return (
     <>
+      <Input
+        label={t('form.name')}
+        value={form.name}
+        onChange={(e: ChangeEvent<HTMLInputElement>) =>
+          setForm((prev) => ({ ...prev, name: e.target.value }))
+        }
+        placeholder={t('form.namePlaceholder')}
+        data-autofocus
+      />
       <div className="field modal-hero">
         <label htmlFor={amountId}>{t('form.amount')}</label>
         <span className="hero-input">
@@ -96,11 +106,10 @@ export function RevenueForm({ form, setForm, scopeChoice }: RevenueFormProps) {
             onBlur={() => setForm((prev) => ({ ...prev, amount: formatMoneyOnBlur(prev.amount) }))}
             inputMode="decimal"
             autoComplete="off"
-            placeholder="0,00"
+            placeholder={t('form.amountPlaceholder')}
             id={amountId}
             aria-invalid={amountWarning ? true : undefined}
             aria-describedby={amountWarning ? `${amountId}-warn` : undefined}
-            data-autofocus
           />
         </span>
         {amountWarning ? (
@@ -109,14 +118,6 @@ export function RevenueForm({ form, setForm, scopeChoice }: RevenueFormProps) {
           </small>
         ) : null}
       </div>
-      <Input
-        label={t('form.name')}
-        value={form.name}
-        onChange={(e: ChangeEvent<HTMLInputElement>) =>
-          setForm((prev) => ({ ...prev, name: e.target.value }))
-        }
-        placeholder={t('form.namePlaceholder')}
-      />
       <Input
         label={t('form.day')}
         type="number"

@@ -8,6 +8,7 @@ import {
   getDateFormat,
 } from '../../../../shared/lib/format/intl';
 import { normalizeCardName } from '../../../../shared/lib/i18n';
+import { dayLevel, dayReference } from '../../../../shared/selectors/monthMargin';
 import { getExpenseCard } from '../../../../shared/selectors/summarySelectors';
 import { useFinanceActions, useFinanceSelector } from '../../../../shared/state/hooks';
 import {
@@ -69,8 +70,7 @@ function dayTitle(date: string, today: string): string {
 
 type Filter = 'tudo' | 'acima' | 'cartoes' | 'pix';
 const FILTERS: Filter[] = ['tudo', 'acima', 'cartoes', 'pix'];
-/** Mesmos níveis do Mapa do mês: no plano, até 1,5× ("perto") e acima. */
-const NEAR_RATIO = 1.5;
+/** Mesma régua do Mapa do mês (DADOS-21): dentro, quase no limite e acima. */
 type DayLevel = 'ok' | 'near' | 'over' | 'none';
 
 /** Lançamentos: gastos variáveis do mês agrupados por dia, com ações de 44 px. */
@@ -148,22 +148,16 @@ export function EntriesScreen() {
     sorted.forEach((item) => byDay.set(item.date, [...(byDay.get(item.date) ?? []), item]));
     return [...byDay.entries()].map(([date, dayItems]) => {
       const dayTotal = dayItems.reduce((sum, item) => sum + Number(item.amount || 0), 0);
-      // Hoje, a cota de verdade (o que sobra dividido pelos dias que faltam); nos outros
-      // dias, o plano por dia do mês, o mesmo do Mapa do mês.
-      const plan = date === today && margin.cota !== null ? margin.cota : margin.perDayPlan;
-      const level: DayLevel =
-        plan === null
-          ? 'none'
-          : dayTotal <= plan && plan > 0
-            ? 'ok'
-            : plan > 0 && dayTotal <= plan * NEAR_RATIO
-              ? 'near'
-              : 'over';
+      // A mesma régua do Mapa do mês (DADOS-21): hoje, o que dava para gastar hoje; nos
+      // outros dias, o plano do dia.
+      const plan =
+        date === today ? dayReference(margin, Number(date.slice(8, 10))) : margin.perDayPlan;
+      const level: DayLevel = plan === null ? 'none' : dayLevel(dayTotal, plan);
       return { date, dayItems, dayTotal, plan, level };
     });
-  }, [sorted, today, margin.cota, margin.perDayPlan]);
+  }, [sorted, today, margin]);
   const groups = days
-    .filter((day) => filter !== 'acima' || day.level === 'over' || day.level === 'near')
+    .filter((day) => filter !== 'acima' || day.level === 'over')
     .map((day) => ({
       ...day,
       shown: day.dayItems.filter((item) =>
@@ -234,8 +228,8 @@ export function EntriesScreen() {
           <h2>{t('entries.title')}</h2>
           <p className="num">
             {sorted.length === 1
-              ? t('entries.summaryOne', { amount: formatBRL(total) })
-              : t('entries.summary', { count: sorted.length, amount: formatBRL(total) })}
+              ? t('entries.summaryOne', { amount: formatBRL(total), month })
+              : t('entries.summary', { count: sorted.length, amount: formatBRL(total), month })}
           </p>
         </div>
         <button type="button" className="btn btn-soft" onClick={crud.openCreate}>
@@ -252,12 +246,13 @@ export function EntriesScreen() {
         </div>
       ) : groups.length === 0 ? (
         <div className="list entries-empty">
-          <p className="empty">{t('entries.filterEmpty')}</p>
+          <p className="empty">{t('entries.filterEmpty', { month })}</p>
         </div>
       ) : null}
       {groups.map(({ date, shown, dayTotal, plan, level }) => {
         const title = dayTitle(date, today);
-        const noRoom = isToday(date) && plan === 0;
+        const todayRow = isToday(date);
+        const noRoom = todayRow && plan === 0;
         const ratio = plan ? Math.min(100, (dayTotal / plan) * 100) : 100;
         return (
           <section key={date} aria-label={title} className={`list day-card ${level}`}>
@@ -267,7 +262,11 @@ export function EntriesScreen() {
                 <span className="tot num">
                   <b>{formatBRL(dayTotal)}</b>
                   {plan ? (
-                    <span className="of">{t('entries.ofPlan', { plan: formatBRL(plan) })}</span>
+                    <span className="of">
+                      {t(todayRow ? 'entries.ofToday' : 'entries.ofPlan', {
+                        plan: formatBRL(plan),
+                      })}
+                    </span>
                   ) : null}
                 </span>
               </div>
@@ -280,10 +279,12 @@ export function EntriesScreen() {
                     {noRoom
                       ? t('entries.noRoomToday')
                       : level === 'ok'
-                        ? t('entries.onPlan')
+                        ? t(todayRow ? 'entries.onToday' : 'entries.onPlan')
                         : level === 'near'
-                          ? t('entries.nearPlan', { amount: formatBRL(dayTotal - plan) })
-                          : t('entries.abovePlan', { amount: formatBRL(dayTotal - plan) })}
+                          ? t('entries.nearPlan')
+                          : t(todayRow ? 'entries.aboveToday' : 'entries.abovePlan', {
+                              amount: formatBRL(dayTotal - plan),
+                            })}
                   </span>
                 </>
               ) : null}

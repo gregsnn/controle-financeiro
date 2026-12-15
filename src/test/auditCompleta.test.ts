@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OverflowMenu } from '../app/components/OverflowMenu';
@@ -34,6 +34,21 @@ import { parseReceiptCaptureSource } from '../features/capture/engine/ocr/receip
 import { getExpenseCard } from '../shared/selectors/summarySelectors';
 import { isAnyModalOpen, ModalShell } from '../shared/ui/modals';
 import App from '../app/App';
+import { importErrorText } from '../app/lib/backupSummary';
+import { CaptureImpact } from '../features/capture/components/CaptureImpact';
+import { CaptureLive, liveImpact } from '../features/capture/components/CaptureLive';
+import type { CaptureDraft } from '../features/capture/engine/types';
+import { EntriesScreen } from '../features/expenses';
+import {
+  createInstallmentEmptyForm,
+  installmentValueOf,
+} from '../features/installments/components/installmentFormHelpers';
+import { MonthMap } from '../features/today/components/MonthMap';
+import { PaceHero } from '../features/today/components/PaceHero';
+import { projectLeftover } from '../features/today/components/projection';
+import type { FinanceData } from '../shared/domain/types';
+import { dayLevel, selectMonthMargin, simulateSpend } from '../shared/selectors/monthMargin';
+import { selectFirstUse, selectMonthView, selectViewMonthMargin } from '../shared/state/selectors';
 import { ALLOWED_PAYMENT_METHODS, PAYMENT_METHOD_LABELS } from '../shared/domain/constants';
 import { validateBackup, NOT_A_BACKUP } from '../shared/persistence/backup/backupValidation';
 import { buildExportData } from '../shared/persistence/backup/exportData';
@@ -553,7 +568,7 @@ describe('DADOS-19: fatura vencida e não paga continua visível nos meses segui
     expect([faces.card_inter.which, faces.card_inter.value]).toEqual(['earlier', 399.9]);
   });
 
-  it('paga, sai da lista; a vencida aparece em Cartões com "Marcar fatura como paga"', async () => {
+  it('paga, sai da lista; a vencida aparece em Cartões com "Paguei a fatura de …"', async () => {
     const { store } = await renderWithStore(createElement(CardsScreen), {
       now: JAN_1,
       data: {
@@ -567,7 +582,7 @@ describe('DADOS-19: fatura vencida e não paga continua visível nos meses segui
     expect(within(santander).getAllByText('Vencida há 22 dias').length).toBeGreaterThan(0);
     fireEvent.click(
       within(santander).getByRole('button', {
-        name: /Marcar fatura como paga: Santander, Fatura fechada em 3 de dezembro/,
+        name: /Paguei a fatura de dezembro: Santander, Fatura fechada em 3 de dezembro/,
       })
     );
     const state = store.getState();
@@ -1318,10 +1333,10 @@ describe('TELAS-18: Ctrl+K não abre por cima de outro diálogo; Esc fecha só o
     expect(below).not.toHaveBeenCalled();
   });
 
-  it('com "Adicionar fixa" aberto, Ctrl+K não abre o Anotar e o que foi digitado fica', async () => {
+  it('com "Adicionar conta fixa" aberto, Ctrl+K não abre o Anotar e o que foi digitado fica', async () => {
     window.history.replaceState(null, '', '/#/compromissos');
     await renderWithStore(createElement(App), { now: TODAY, data: { cards: [card()] } });
-    fireEvent.click(await screen.findByRole('button', { name: 'Adicionar fixa' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Adicionar conta fixa' }));
     const form = screen.getByRole('dialog');
     const name = within(form).getAllByRole('textbox')[0];
     fireEvent.change(name, { target: { value: 'Plano de saude' } });
@@ -1329,5 +1344,452 @@ describe('TELAS-18: Ctrl+K não abre por cima de outro diálogo; Esc fecha só o
     expect(screen.queryByRole('dialog', { name: 'Anotar gasto' })).not.toBeInTheDocument();
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(name).toHaveValue('Plano de saude');
+  });
+});
+
+// ---------------------------------------------------------------------------------------
+// Etapa 4 · Um vocabulário e números que concordam
+// ---------------------------------------------------------------------------------------
+
+/** 15/12: Salário 7.500, Aluguel 1.650 (livre 5.850, plano do dia R$ 188,71). */
+const etapa4Data = (extra: Partial<FinanceData> = {}): Partial<FinanceData> => ({
+  revenues: [revenue()],
+  fixedExpenses: [fixed()],
+  variableExpenses: [
+    variable({ id: 'v1', name: 'Mercado', amount: 150, date: '2026-12-02' }),
+    variable({ id: 'v2', name: 'Jantar', amount: 300, date: '2026-12-05' }),
+  ],
+  ...extra,
+  // Já usa o app desde novembro (o primeiro mês de uso é outro caso, DADOS-33).
+  ...(extra.variableExpenses?.length === 0
+    ? {}
+    : {
+        variableExpenses: [
+          variable({
+            id: 'v0',
+            name: 'Feira',
+            amount: 80,
+            date: '2026-11-20',
+            monthKey: '2026-11',
+          }),
+          ...(extra.variableExpenses ?? [
+            variable({ id: 'v1', name: 'Mercado', amount: 150, date: '2026-12-02' }),
+            variable({ id: 'v2', name: 'Jantar', amount: 300, date: '2026-12-05' }),
+          ]),
+        ],
+      }),
+});
+
+/** Margem de dezembro com uma fatura informada acima do lançado de `gap` reais. */
+async function marginWithGap(gap: number) {
+  const { store } = await createTestStore({ now: DEC_15, data: etapa4Data() });
+  const state = store.getState();
+  return selectMonthMargin({
+    monthView: selectMonthView(state),
+    monthKey: state.viewMonth,
+    today: state.today,
+    billGap: gap,
+    firstUse: selectFirstUse(state),
+  });
+}
+
+const draftOf = (amount: number) =>
+  ({
+    id: 'd',
+    rawText: '',
+    intent: 'variableExpense',
+    confidence: 'high',
+    warnings: [],
+    fields: { amount },
+    missingFields: [],
+    alternatives: [],
+  }) as unknown as CaptureDraft;
+
+describe('DADOS-20: o mesmo "por dia" na prévia, na confirmação e no Hoje', () => {
+  it('Q = sobra ÷ dias depois de hoje, igual na prévia e na confirmação', async () => {
+    const { store } = await createTestStore({ now: DEC_15, data: etapa4Data() });
+    const margin = selectViewMonthMargin(store.getState());
+    // Sobra 5.850 − 450 = 5.400; depois de hoje faltam 16 dias: 337,50 por dia.
+    expect(margin.S).toBe(5400);
+    expect(margin.Q).toBe(337.5);
+    const live = liveImpact(draftOf(200), margin, '2026-12-15')!;
+    const after = simulateSpend(margin, 200);
+    expect(live.after.Q).toBe(after.Q);
+    expect(after.Q).toBe(325);
+
+    const { unmount } = render(createElement(CaptureLive, live));
+    expect(
+      screen.getByText('Pode gastar por dia (a partir de amanhã)').nextSibling
+    ).toHaveTextContent(/R\$\s337,50\s*R\$\s325,00/);
+    unmount();
+    render(
+      createElement(CaptureImpact, {
+        before: margin,
+        after,
+        monthKey: '2026-12',
+        saved: 'Mercado, R$ 200,00',
+        canUndo: true,
+        onUndo: () => {},
+        onAnother: () => {},
+      })
+    );
+    expect(screen.getByText(/por dia, a partir de amanhã: R\$\s325,00/)).toBeInTheDocument();
+    expect(screen.getByText(/R\$\s337,50 por dia a partir de amanhã/)).toBeInTheDocument();
+  });
+
+  it('o Hoje diz o mesmo número', async () => {
+    const { container } = await renderWithStore(
+      createElement(TodayScreen, {
+        onAddRevenue: vi.fn(),
+        onOpenCards: vi.fn(),
+        onOpenCommitments: vi.fn(),
+      }),
+      { now: DEC_15, data: etapa4Data() }
+    );
+    expect(container.querySelector('.hero-foot')).toHaveTextContent(/R\$\s337,50 por dia/);
+  });
+});
+
+describe('DADOS-21 / USO-20: uma régua só para o dia no Mapa do mês e em Lançamentos', () => {
+  // Hoje 250: acima do plano do dia (188,71), dentro do que podia hoje (≈ 333).
+  const data = () =>
+    etapa4Data({
+      variableExpenses: [
+        variable({ id: 'v1', name: 'Mercado', amount: 150, date: '2026-12-02' }),
+        variable({ id: 'v2', name: 'Jantar', amount: 300, date: '2026-12-05' }),
+        variable({ id: 'v3', name: 'Loja', amount: 250, date: '2026-12-15' }),
+      ],
+    });
+
+  it('hoje fica "dentro" nas duas telas; o dia passado acima do plano diz "+ R$ X"', async () => {
+    const today = await renderWithStore(
+      createElement(TodayScreen, {
+        onAddRevenue: vi.fn(),
+        onOpenCards: vi.fn(),
+        onOpenCommitments: vi.fn(),
+      }),
+      { now: DEC_15, data: data() }
+    );
+    expect(today.container.querySelector('.map-bar.today')).toHaveClass('ok');
+    today.unmount();
+
+    await renderWithStore(createElement(EntriesScreen), { now: DEC_15, data: data() });
+    const todayGroup = screen.getByRole('region', { name: /^Hoje/ });
+    expect(within(todayGroup).getByText('Dentro do que podia hoje')).toBeInTheDocument();
+    expect(within(todayGroup).getByText(/que podia gastar hoje/)).toBeInTheDocument();
+    const dinner = screen.getByRole('region', { name: /sábado, 5/i });
+    expect(within(dinner).getByText(/do plano do dia/)).toBeInTheDocument();
+    expect(within(dinner).getByText(/^Acima do plano: \+ R\$\s111,29$/)).toBeInTheDocument();
+    expect(screen.queryByText(/Perto do plano/)).toBeNull();
+  });
+
+  it('"quase no limite" só para quem não passou; passou é sempre "acima"', () => {
+    expect(dayLevel(160, 188.71)).toBe('near');
+    expect(dayLevel(188.71, 188.71)).toBe('near');
+    expect(dayLevel(188.72, 188.71)).toBe('over');
+    expect(dayLevel(100, 188.71)).toBe('ok');
+  });
+});
+
+describe('DADOS-22: "a mais/a menos que o previsto" conta a fatura informada acima do lançado', () => {
+  it('o selo soma o gasto e a fatura além do lançado', async () => {
+    // Previsto até hoje: 5.850 × 15 ÷ 31 = 2.830,65; gasto 450 → 2.380,65 a menos.
+    expect((await marginWithGap(0)).diff).toBeCloseTo(450 - 2830.65, 2);
+    // Com R$ 548,10 de fatura além do lançado: 1.832,55 a menos.
+    const margin = await marginWithGap(548.1);
+    expect(margin.diff).toBeCloseTo(450 + 548.1 - 2830.65, 2);
+    render(
+      createElement(PaceHero, {
+        margin,
+        monthKey: '2026-12',
+        onAddRevenue: vi.fn(),
+        onOpenCommitments: vi.fn(),
+      })
+    );
+    expect(
+      screen.getByText(/^R\$\s1\.832,55 a menos que o previsto até hoje$/)
+    ).toBeInTheDocument();
+  });
+});
+
+describe('DADOS-23: "Estourou" só quando o mês passou do livre', () => {
+  it('ritmo alto com sobra é "Apertando"', async () => {
+    const margin = await marginWithGap(3000);
+    expect(margin.S).toBeGreaterThan(0);
+    expect(margin.r).toBeGreaterThan(1.2);
+    expect(margin.status).toBe('warn');
+    expect((await marginWithGap(6000)).status).toBe('over');
+  });
+});
+
+describe('DADOS-24: falta no mês sem "corte por dia"; previsão sem repetir gasto pontual', () => {
+  it('o herói diz quanto falta, e a previsão não multiplica a viagem', async () => {
+    const data = etapa4Data({
+      variableExpenses: [
+        variable({ id: 'v1', name: 'Mercado', amount: 150, date: '2026-12-02' }),
+        variable({ id: 'v2', name: 'Viagem', amount: 6000, date: '2026-12-15' }),
+      ],
+    });
+    const { container } = await renderWithStore(
+      createElement(TodayScreen, {
+        onAddRevenue: vi.fn(),
+        onOpenCards: vi.fn(),
+        onOpenCommitments: vi.fn(),
+      }),
+      { now: DEC_15, data }
+    );
+    // Sobra 5.850 − 6.150 = −300.
+    expect(container.querySelector('.hero-foot')).toHaveTextContent(
+      /Faltam R\$\s300,00 para fechar o mês no zero/
+    );
+    expect(container.querySelector('.hero-foot')).not.toHaveTextContent(/corte/i);
+    // Ritmo sem a viagem: 150 em 15 dias = 10 por dia; 16 dias depois de hoje = 160.
+    expect(
+      screen.getByText(/^Se continuar assim, faltam R\$\s460,00 no fim do mês$/)
+    ).toBeInTheDocument();
+  });
+
+  it('projectLeftover deixa de fora o dia com gasto pontual grande', async () => {
+    const { store } = await createTestStore({ now: DEC_15, data: etapa4Data() });
+    const margin = selectViewMonthMargin(store.getState());
+    const daily = new Array(31).fill(0);
+    daily[1] = 150;
+    daily[4] = 300;
+    expect(projectLeftover(margin, daily)).toEqual({
+      amount: 5400 - (450 / 15) * 16,
+      oneOff: false,
+    });
+    daily[9] = 5000;
+    expect(projectLeftover({ ...margin, S: 400 }, daily)?.oneOff).toBe(true);
+  });
+});
+
+describe('DADOS-27: dias acima no mapa não contam os "quase no limite"', () => {
+  it('um dia quase no limite e um acima: "1 dia acima do plano"', () => {
+    const daily = [150, 280].concat(new Array(28).fill(0));
+    render(createElement(MonthMap, { daily, plan: 158.01, day: 30 }));
+    expect(screen.getByText('1 dia acima do plano')).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: /1 quase no limite e 1 acima do plano do dia/ })
+    ).toBeInTheDocument();
+  });
+});
+
+describe('DADOS-28: herói muda cor, selo e sinal quando hoje passou do que podia', () => {
+  it('mostra o valor negativo, troca o selo e não diz "você gastou menos"', async () => {
+    const data = etapa4Data({
+      variableExpenses: [
+        variable({ id: 'v1', name: 'Mercado', amount: 150, date: '2026-12-02' }),
+        variable({ id: 'v2', name: 'Loja', amount: 400, date: '2026-12-15' }),
+      ],
+    });
+    const { container } = await renderWithStore(
+      createElement(TodayScreen, {
+        onAddRevenue: vi.fn(),
+        onOpenCards: vi.fn(),
+        onOpenCommitments: vi.fn(),
+      }),
+      { now: DEC_15, data }
+    );
+    expect(screen.getByText('Hoje você passou do que podia gastar')).toBeInTheDocument();
+    expect(screen.getByText('Passou hoje')).toBeInTheDocument();
+    expect(screen.queryByText('No ritmo')).toBeNull();
+    expect(container.querySelector('.hero.cota.ok')).toBeNull();
+    expect(container.querySelector('.amount.over')).toHaveTextContent(/64,71/);
+    expect(container.querySelector('.amount.over small')).toHaveTextContent('−');
+    expect(container.querySelector('.hero-foot')).not.toHaveTextContent('gastou menos');
+  });
+});
+
+describe('DADOS-29: último dia e receita ainda não recebida', () => {
+  it('no último dia diz que é a sobra do mês, não um valor para gastar hoje', async () => {
+    await renderWithStore(
+      createElement(TodayScreen, {
+        onAddRevenue: vi.fn(),
+        onOpenCards: vi.fn(),
+        onOpenCommitments: vi.fn(),
+      }),
+      { now: () => new Date(2026, 11, 31, 20), data: etapa4Data() }
+    );
+    expect(screen.getByText('Último dia do mês: sobram')).toBeInTheDocument();
+    expect(screen.getByText(/não um valor para gastar hoje/)).toBeInTheDocument();
+  });
+
+  it('com receita a receber, mostra quanto daria hoje sem ela', async () => {
+    await renderWithStore(
+      createElement(TodayScreen, {
+        onAddRevenue: vi.fn(),
+        onOpenCards: vi.fn(),
+        onOpenCommitments: vi.fn(),
+      }),
+      {
+        now: DEC_15,
+        data: etapa4Data({
+          revenues: [
+            revenue(),
+            revenue({ id: 'rev_freela', name: 'Freela', baseAmount: 1200, paymentDay: 20 }),
+          ],
+        }),
+      }
+    );
+    expect(
+      screen.getByText(/ainda a receber, já contados acima\. Sem esse dinheiro, hoje/)
+    ).toBeInTheDocument();
+  });
+});
+
+describe('DADOS-33 / DADOS-41: primeiro dia de uso e dia 1 sem falsa economia', () => {
+  it('sem gasto anotado, em 15/12, não diz "a menos que o previsto" nem "gastou menos"', async () => {
+    const { container } = await renderWithStore(
+      createElement(TodayScreen, {
+        onAddRevenue: vi.fn(),
+        onOpenCards: vi.fn(),
+        onOpenCommitments: vi.fn(),
+        onOpenCapture: vi.fn(),
+      }),
+      { now: DEC_15, data: etapa4Data({ variableExpenses: [] }) }
+    );
+    expect(screen.queryByText(/a menos que o previsto/)).toBeNull();
+    expect(container.querySelector('.hero-foot')).not.toHaveTextContent('gastou menos');
+    expect(container.querySelector('.hero-foot')).toHaveTextContent(/começou a anotar no dia 15/);
+    expect(screen.getByRole('button', { name: 'Anotar o que já gastou' })).toBeInTheDocument();
+  });
+
+  it('no dia 1 não há "a menos que o previsto"', async () => {
+    await renderWithStore(
+      createElement(TodayScreen, {
+        onAddRevenue: vi.fn(),
+        onOpenCards: vi.fn(),
+        onOpenCommitments: vi.fn(),
+      }),
+      {
+        now: () => new Date(2027, 0, 1, 10),
+        data: etapa4Data(),
+      }
+    );
+    expect(screen.queryByText(/que o previsto/)).toBeNull();
+  });
+});
+
+describe('DADOS-34: fixas acima das receitas: o mesmo rombo no herói e no menu', () => {
+  it('o número grande é o "Falta no mês" da conta', async () => {
+    const { container } = await renderWithStore(
+      createElement(TodayScreen, {
+        onAddRevenue: vi.fn(),
+        onOpenCards: vi.fn(),
+        onOpenCommitments: vi.fn(),
+      }),
+      { now: DEC_15, data: etapa4Data({ revenues: [revenue({ baseAmount: 1500 })] }) }
+    );
+    // Livre 1.500 − 1.650 = −150; com os gastos (450), faltam 600.
+    expect(container.querySelector('.hero .amount')).toHaveTextContent('R$600,00');
+    expect(container.querySelector('.hero .say')).toHaveTextContent(
+      /maiores que as receitas em R\$\s150,00\. Com os gastos, faltam R\$\s600,00\./
+    );
+    expect(screen.getAllByText('Falta no mês').length).toBeGreaterThan(1);
+  });
+});
+
+describe('TELAS-05 / USO-04: título de Hoje e blocos dizem o mês visto', () => {
+  it('novembro "fechado", janeiro "previsão"; vencimentos e faturas com o mês', async () => {
+    const { store } = await renderWithStore(
+      createElement(TodayScreen, {
+        onAddRevenue: vi.fn(),
+        onOpenCards: vi.fn(),
+        onOpenCommitments: vi.fn(),
+      }),
+      { now: DEC_15, data: etapa4Data({ cards: [card()] }) }
+    );
+    expect(
+      screen.getByRole('heading', { level: 2, name: /^Hoje, terça, 15 de dezembro/ })
+    ).toBeInTheDocument();
+    act(() => store.actions.changeMonth(-1));
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Novembro de 2026 · fechado' })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Vencimentos de novembro' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Faturas de novembro' })).toBeInTheDocument();
+    act(() => store.actions.changeMonth(2));
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Janeiro de 2027 · previsão' })
+    ).toBeInTheDocument();
+  });
+});
+
+describe('USO-19: Lançamentos vazio no computador não fala de "barra acima"', () => {
+  it('manda usar Anotar gasto ou Novo gasto', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    try {
+      await renderWithStore(createElement(EntriesScreen), { now: DEC_15, data: {} });
+      expect(
+        screen.getByText('Nenhum gasto em dezembro ainda. Use Anotar gasto (Ctrl K) ou Novo gasto.')
+      ).toBeInTheDocument();
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+});
+
+describe('USO-21: erros de importação em linguagem de gente', () => {
+  it('JSON inválido e valor inválido numa conta fixa', () => {
+    expect(importErrorText('arquivo: JSON inválido', NOT_A_BACKUP)).toBe(
+      'Este arquivo não é um backup do Controle Financeiro. Nada foi alterado.'
+    );
+    expect(importErrorText('fixedExpenses[0].amount: número finito', NOT_A_BACKUP)).toBe(
+      'O backup está com defeito (valor inválido numa conta fixa). Nada foi alterado.'
+    );
+  });
+});
+
+describe('USO-26: parcelamento aceita o total ou a parcela; mês de início preenchido', () => {
+  it('total ÷ parcelas vira a parcela; o mês visto já vem no início', () => {
+    const empty = createInstallmentEmptyForm('card_nu', '2026-12');
+    expect(empty.startMonth).toBe('2026-12');
+    expect(
+      installmentValueOf({
+        ...empty,
+        valueMode: 'total',
+        installmentValue: '3.000,00',
+        totalInstallments: '10',
+      })
+    ).toBe(300);
+    expect(
+      installmentValueOf({
+        ...empty,
+        valueMode: 'parcela',
+        installmentValue: '300',
+        totalInstallments: '10',
+      })
+    ).toBe(300);
+  });
+});
+
+describe('USO-28: "clique para mudar" no computador', () => {
+  it('com mouse, a dica diz "clique"', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query === '(pointer: fine)',
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    try {
+      await renderWithStore(createElement(CaptureSheet, { open: true, onClose: () => {} }), {
+        now: TODAY,
+        data: { cards: [card()] },
+      });
+      fireEvent.change(screen.getByLabelText('O que você gastou'), {
+        target: { value: 'mercado 30' },
+      });
+      expect(screen.getByText('Entendi assim (clique para mudar)')).toBeInTheDocument();
+    } finally {
+      window.matchMedia = original;
+    }
   });
 });

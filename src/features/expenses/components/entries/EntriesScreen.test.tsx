@@ -32,7 +32,7 @@ describe('EntriesScreen', () => {
   it('agrupa por dia com total e rótulos Hoje/Ontem', async () => {
     await renderWithStore(<EntriesScreen />, { now: TODAY, data });
 
-    expect(screen.getByText('4 gastos variáveis no mês, R$ 544,70')).toBeInTheDocument();
+    expect(screen.getByText('4 gastos em dezembro: R$ 544,70')).toBeInTheDocument();
     const todayGroup = screen.getByRole('region', { name: 'Hoje, segunda 14' });
     expect(within(todayGroup).getByText('R$ 46,40')).toBeInTheDocument();
     expect(within(todayGroup).getByText('Nubank')).toBeInTheDocument();
@@ -80,7 +80,7 @@ describe('EntriesScreen', () => {
     expect(row).toHaveAttribute('aria-expanded', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Excluir Uber, R$ 27,90?');
-    fireEvent.click(screen.getByRole('button', { name: 'Manter' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     expect(store.getState().data.variableExpenses).toHaveLength(4);
 
     fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));

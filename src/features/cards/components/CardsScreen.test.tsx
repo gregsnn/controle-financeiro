@@ -26,7 +26,7 @@ describe('CardsScreen', () => {
     expect(within(nubank).getByText('fecha dia 20 · vence dia 27')).toBeInTheDocument();
     expect(within(nubank).getByText('dia 20, em 6 dias')).toBeInTheDocument();
     expect(within(nubank).getByText('dia 27')).toBeInTheDocument();
-    expect(within(nubank).getByText(/dia 24 de 30/)).toBeInTheDocument();
+    expect(within(nubank).getByText(/entram nesta fatura/)).toBeInTheDocument();
     expect(within(nubank).queryByText(/mesmo ritmo/)).not.toBeInTheDocument();
   });
 
@@ -85,7 +85,7 @@ describe('CardsScreen', () => {
     const input = within(santander).getByLabelText('Dia de fechamento do Santander');
     fireEvent.change(input, { target: { value: '40' } });
     fireEvent.click(within(santander).getByRole('button', { name: 'Salvar fechamento' }));
-    expect(within(santander).getByText('Use um dia entre 1 e 31.')).toBeInTheDocument();
+    expect(within(santander).getByText('Use um dia de 1 a 31.')).toBeInTheDocument();
     fireEvent.change(input, { target: { value: '3' } });
     fireEvent.click(within(santander).getByRole('button', { name: 'Salvar fechamento' }));
 
@@ -140,7 +140,7 @@ describe('CardsScreen', () => {
     fireEvent.change(within(dialog).getByLabelText('Nome do cartão'), {
       target: { value: 'Nubank' },
     });
-    fireEvent.change(within(dialog).getByLabelText('Fatura deste mês'), {
+    fireEvent.change(within(dialog).getByLabelText('Valor da fatura no banco (opcional)'), {
       target: { value: '1500' },
     });
     fireEvent.change(within(dialog).getByLabelText('Dia de vencimento'), {
@@ -149,7 +149,7 @@ describe('CardsScreen', () => {
     fireEvent.change(within(dialog).getByLabelText('Dia de fechamento'), {
       target: { value: '2' },
     });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Adicionar' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Adicionar cartão' }));
 
     const nubank = screen.getByRole('article', { name: 'Nubank' });
     expect(within(nubank).getByText(/Fatura informada: R\$\s1\.500,00/)).toBeInTheDocument();

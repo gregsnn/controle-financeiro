@@ -11,7 +11,7 @@ describe('FixedCommitments', () => {
       data: { cards: [card({ id: 'amex', name: 'Amex' })] },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Adicionar fixa' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar conta fixa' }));
 
     const paymentSelect = screen.getByLabelText('Forma de pagamento') as HTMLSelectElement;
     expect(Array.from(paymentSelect.options).map((option) => option.textContent)).toContain('Amex');

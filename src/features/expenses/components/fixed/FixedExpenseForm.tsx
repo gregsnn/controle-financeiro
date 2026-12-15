@@ -79,22 +79,22 @@ export function FixedExpenseForm({ form, setForm, cards, scopeChoice }: FixedExp
     <>
       <div className="form-grid">
         <Input
-          label="Nome"
+          label={t('fixed.name')}
           value={form.name}
           onChange={(e: ChangeEvent<HTMLInputElement>) =>
             setForm((prev) => ({ ...prev, name: e.target.value }))
           }
-          placeholder="Internet, luz, aluguel..."
+          placeholder={t('fixed.namePlaceholder')}
         />
         <MoneyInput
-          label="Valor"
+          label={t('fixed.amount')}
           value={form.amount}
           onChange={(value) => setForm((prev) => ({ ...prev, amount: value }))}
         />
       </div>
       <div className="form-grid">
         <Input
-          label="Dia de vencimento"
+          label={t('fixed.dueDayLabel')}
           type="number"
           min="1"
           max="31"
@@ -103,10 +103,10 @@ export function FixedExpenseForm({ form, setForm, cards, scopeChoice }: FixedExp
           onChange={(e: ChangeEvent<HTMLInputElement>) =>
             setForm((prev) => ({ ...prev, dueDay: e.target.value }))
           }
-          placeholder="10"
+          placeholder={t('fixed.dueDayPlaceholder')}
         />
         <Input
-          label="Mês de início"
+          label={t('fixed.startMonth')}
           type="month"
           value={form.startMonth}
           onChange={(e: ChangeEvent<HTMLInputElement>) =>
@@ -149,7 +149,7 @@ export function FixedExpenseForm({ form, setForm, cards, scopeChoice }: FixedExp
           </label>
         ) : null}
         <label className="field">
-          <span>Categoria</span>
+          <span>{t('fixed.category')}</span>
           <select
             value={form.category}
             onChange={(e: ChangeEvent<HTMLSelectElement>) =>

@@ -180,7 +180,7 @@ export function InstallmentCommitments() {
         }}
         canErase={(item) => canEraseCommitment(item, today)}
         onErase={(id) => removal.erase('installments', id)}
-        emptyForm={() => createInstallmentEmptyForm(cards[0]?.id ?? '')}
+        emptyForm={() => createInstallmentEmptyForm(cards[0]?.id ?? '', monthKey)}
         toForm={createInstallmentEditForm}
         fromForm={buildInstallmentPayload}
         validate={(form) =>

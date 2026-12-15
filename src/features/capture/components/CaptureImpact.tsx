@@ -156,7 +156,7 @@ export function CaptureImpact({
           <Ruler
             V={after.tense === 'current' ? after.Vtoday : after.V}
             L={after.L}
-            E={after.E}
+            E={after.Ereal}
             day={after.tense === 'current' ? after.d : null}
             D={after.D}
             status={after.status}
