@@ -117,6 +117,9 @@ const TITLES = {
 } as const;
 
 export function impactTitle(saved: CaptureDraft): string {
+  if (saved.intent === 'markAsPaid' && saved.fields.paymentTargetType === 'revenue') {
+    return t('impact.titleReceived');
+  }
   const key = TITLES[saved.intent as keyof typeof TITLES];
   return t(key ?? 'impact.title');
 }

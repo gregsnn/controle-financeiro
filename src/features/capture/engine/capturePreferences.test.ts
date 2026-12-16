@@ -35,7 +35,7 @@ describe('capture preferences', () => {
       {
         ...EMPTY_CAPTURE_PREFERENCES,
         lastCategoryByText: { mercado: 'telefone' },
-        lastPaymentByText: { mercado: 'boleto' },
+        lastPaymentByText: { mercado: 'cartao' },
         lastCardByText: { mercado: 'itau' },
         lastRecurringByText: { mercado: true },
       }
@@ -44,7 +44,7 @@ describe('capture preferences', () => {
     expect(fields).toEqual(
       expect.objectContaining({
         category: 'telefone',
-        paymentMethod: 'boleto',
+        paymentMethod: 'cartao',
         card: 'itau',
         recurring: true,
       })
@@ -94,7 +94,7 @@ describe('capture preferences', () => {
         fields: {
           description: 'mercado',
           category: 'telefone',
-          paymentMethod: 'boleto',
+          paymentMethod: 'cartao',
           card: 'sicredi',
         },
       },
@@ -110,7 +110,7 @@ describe('capture preferences', () => {
     );
 
     expect(fields.category).toBe('telefone');
-    expect(fields.paymentMethod).toBe('boleto');
+    expect(fields.paymentMethod).toBe('cartao');
     expect(fields.card).toBe('sicredi');
   });
 });

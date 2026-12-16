@@ -1,14 +1,19 @@
 import { useEffect, useRef } from 'react';
 import type { FinanceData } from '../../shared/domain/types';
-import { validateBackup } from '../../shared/persistence/backup/backupValidation';
+import {
+  NOT_A_BACKUP,
+  validateBackup,
+  type BackupSummary,
+} from '../../shared/persistence/backup/backupValidation';
 import { decodeHashToState } from '../../shared/persistence/backup/exportData';
 import { t } from '../i18n';
+import { importErrorText } from '../lib/backupSummary';
 
 interface UseHashImportParams {
   /** Só processa o link depois que o estado do IndexedDB foi hidratado. */
   isReady: boolean;
-  /** Backup válido: o shell pede confirmação na interface antes de gravar. */
-  onValid: (data: FinanceData) => void;
+  /** Backup válido: o shell mostra o resumo e pede confirmação antes de gravar. */
+  onValid: (data: FinanceData, summary: BackupSummary) => void;
   onError: (message: string) => void;
 }
 
@@ -49,9 +54,9 @@ export function useHashImport({ isReady, onValid, onError }: UseHashImportParams
     const result = validateBackup(decoded);
     if (!result.ok) {
       console.error('Backup inválido:', result.errors);
-      onError(t('import.rejected', { reason: result.errors[0] ?? '' }));
+      onError(importErrorText(result.errors[0] ?? '', NOT_A_BACKUP));
       return;
     }
-    onValid(result.data);
+    onValid(result.data, result.summary);
   }, [isReady, onValid, onError]);
 }

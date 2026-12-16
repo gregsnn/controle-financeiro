@@ -27,8 +27,34 @@ export function isWorse(before: MonthMargin, after: MonthMargin): boolean {
   return RANK[before.status] >= 0 && RANK[after.status] > RANK[before.status];
 }
 
-function perDay(margin: MonthMargin) {
-  return margin.Q !== null && margin.S >= 0 ? formatBRL(margin.Q) : null;
+/** Sobra do mês, ou o que falta (sem sinal), na frase grande e no aviso lido. */
+function leftText(margin: MonthMargin) {
+  return margin.S >= 0
+    ? t('impact.left', { amount: formatBRL(margin.S) })
+    : t('impact.passed', { amount: formatBRL(-margin.S) });
+}
+
+/**
+ * DADOS-20: os mesmos números da prévia: "pode gastar hoje" e "por dia a partir de amanhã"
+ * (`Q`, a sobra dividida pelos dias depois de hoje). No futuro, a sobra pelos dias do mês.
+ */
+function perDayText(margin: MonthMargin): string | null {
+  if (margin.S < 0) return null;
+  if (margin.tense === 'future') {
+    return margin.Q !== null ? t('impact.perDayFuture', { perDay: formatBRL(margin.Q) }) : null;
+  }
+  if (margin.tense !== 'current' || margin.leftToday === null) return null;
+  const today = formatBRL(Math.max(margin.leftToday, 0));
+  return margin.Q !== null
+    ? t('impact.perDayCurrent', { today, perDay: formatBRL(margin.Q) })
+    : t('impact.todayOnly', { today });
+}
+
+function beforeText(before: MonthMargin): string {
+  if (before.S < 0) return t('impact.beforeShort', { amount: formatBRL(-before.S) });
+  return before.tense === 'current' && before.Q !== null
+    ? t('impact.beforePerDay', { amount: formatBRL(before.S), perDay: formatBRL(before.Q) })
+    : t('impact.before', { amount: formatBRL(before.S) });
 }
 
 /** Texto lido pela região de status do diálogo: salvo, quanto sobra e, se piorou, o aviso. */
@@ -43,11 +69,7 @@ export function impactAnnouncement(
   if (after.reason === 'noRevenue') {
     parts.push(t('impact.noRevenue', { month: formatMonthName(monthKey) }));
   } else {
-    parts.push(
-      after.S >= 0
-        ? t('impact.left', { amount: formatBRL(after.S) })
-        : t('impact.passed', { amount: formatBRL(after.S) })
-    );
+    parts.push(leftText(after));
     if (isWorse(before, after)) {
       parts.push(
         t('impact.worse', {
@@ -81,12 +103,9 @@ export function CaptureImpact({
 
   const neutral = after.reason === 'noRevenue';
   const worse = isWorse(before, after);
-  const afterPerDay = perDay(after);
-  const beforePerDay = perDay(before);
-  const above = after.Vtoday - after.E;
-  const beforeText = beforePerDay
-    ? t('impact.beforePerDay', { amount: formatBRL(before.S), perDay: beforePerDay })
-    : t('impact.before', { amount: formatBRL(before.S) });
+  const afterPerDay = perDayText(after);
+  // DADOS-22: o "acima do previsto" conta a fatura informada acima do lançado, como o status.
+  const above = after.diff;
 
   return (
     <div className="impact">
@@ -102,16 +121,10 @@ export function CaptureImpact({
         </p>
       ) : (
         <>
-          <p className={`impact-big${after.S < 0 ? ' over' : ''}`}>
-            {after.S >= 0
-              ? t('impact.left', { amount: formatBRL(after.S) })
-              : t('impact.passed', { amount: formatBRL(after.S) })}
-          </p>
-          <p className="impact-per">
-            {afterPerDay ? t('impact.perDay', { amount: afterPerDay }) : t('impact.perMonth')}
-          </p>
+          <p className={`impact-big${after.S < 0 ? ' over' : ''}`}>{leftText(after)}</p>
+          {afterPerDay ? <p className="impact-per">{afterPerDay}</p> : null}
           <p className="impact-delta">
-            {beforeText}
+            {beforeText(before)}
             {note ? ` ${note}` : ''}
           </p>
           {worse ? (
@@ -124,7 +137,7 @@ export function CaptureImpact({
                       from: t(`state.${before.status}`),
                       to: t(`state.${after.status}`),
                     }) +
-                    (after.tense === 'current' && above > 0
+                    (after.tense === 'current' && after.d >= 3 && above > 0
                       ? t('impact.worseAbove', { amount: formatBRL(above) })
                       : '')
                   }
@@ -143,7 +156,7 @@ export function CaptureImpact({
           <Ruler
             V={after.tense === 'current' ? after.Vtoday : after.V}
             L={after.L}
-            E={after.E}
+            E={after.Ereal}
             day={after.tense === 'current' ? after.d : null}
             D={after.D}
             status={after.status}

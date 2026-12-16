@@ -16,6 +16,8 @@ interface ExpandableRowProps {
   /** Mostra os três pontos (celular). */
   showMore?: boolean;
   selected?: boolean;
+  /** Id do item na linha (`data-row-id`), para abrir e rolar até ela vindo de outra tela. */
+  rowId?: string;
 }
 
 /** Linha de lista com ações à vista ao tocar (44 px ou mais em tudo). */
@@ -30,11 +32,12 @@ export function ExpandableRow({
   children,
   showMore = true,
   selected = false,
+  rowId,
 }: ExpandableRowProps) {
   const panelId = useId();
   return (
     <>
-      <div className={`row${selected ? ' sel' : ''}`}>
+      <div className={`row${selected ? ' sel' : ''}`} data-row-id={rowId}>
         <button
           type="button"
           className="row-main"

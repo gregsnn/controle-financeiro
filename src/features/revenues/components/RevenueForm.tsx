@@ -6,9 +6,21 @@ import {
   type SetStateAction,
 } from 'react';
 import { formatMonthName } from '../../../shared/lib/format/intl';
-import { applyMoneyMaskPreservingCaret } from '../../../shared/lib/format/moneyInput';
+import {
+  applyMoneyMaskPreservingCaret,
+  formatMoneyOnBlur,
+  moneyProblem,
+} from '../../../shared/lib/format/moneyInput';
+import { FORM_MESSAGES } from '../../../shared/ui/crud/formValidation';
 import { Input } from '../../../shared/ui/inputs';
+import {
+  ScopeField,
+  type EditScope,
+  type ScopeChoice,
+  type ScopeLabels,
+} from '../../../shared/ui/crud/ScopeField';
 import { t } from '../i18n';
+import { nextRovingIndex } from '../../../shared/ui/roving';
 
 export type RevenueFormState = {
   name: string;
@@ -16,15 +28,30 @@ export type RevenueFormState = {
   startMonth: string;
   paymentDay: string;
   recurring: boolean;
+  /** Id da receita em edição (para saber se ela já valia em meses passados). */
+  editingId?: string;
+  /** A partir de quando vale a mudança; padrão: deste mês em diante. */
+  scope?: EditScope;
 };
 
 interface RevenueFormProps {
   form: RevenueFormState;
   setForm: Dispatch<SetStateAction<RevenueFormState>>;
+  /** Pergunta "só este mês / daqui em diante" quando a edição mexeria em meses passados. */
+  scopeChoice?: ScopeChoice | null;
 }
 
-/** Nova receita: valor grande no topo verde, nome, dia e "Todo mês / Só {mês}". */
-export function RevenueForm({ form, setForm }: RevenueFormProps) {
+export const REVENUE_SCOPE_LABELS: ScopeLabels = {
+  label: t('form.scopeLabel'),
+  month: (month) => t('form.scopeMonth', { month }),
+  forward: (month) => t('form.scopeForward', { month }),
+  monthHint: (month) => t('form.scopeMonthHint', { month }),
+  forwardHint: (month) => t('form.scopeForwardHint', { month }),
+  forwardOnlyHint: (month) => t('form.scopeForwardOnlyHint', { month }),
+};
+
+/** Nova receita: nome, valor grande em verde, dia e "Todo mês / Só {mês}". */
+export function RevenueForm({ form, setForm, scopeChoice }: RevenueFormProps) {
   const month = form.startMonth ? formatMonthName(form.startMonth) : '';
   const day = Number(form.paymentDay);
   const hasDay = Number.isInteger(day) && day >= 1 && day <= 31;
@@ -40,16 +67,35 @@ export function RevenueForm({ form, setForm }: RevenueFormProps) {
   const amountId = useId();
   // Setas trocam a opção e levam o foco junto (padrão de radiogroup).
   const onArrows = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    const options = [true, false] as const;
+    const next = nextRovingIndex(event.key, form.recurring ? 0 : 1, options.length);
+    if (next === null) return;
     event.preventDefault();
-    const next = !form.recurring;
-    choose(next);
+    choose(options[next]);
     const radios = event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]');
-    radios[next ? 0 : 1]?.focus();
+    radios[next]?.focus();
   };
 
+  const amountProblem = moneyProblem(form.amount);
+  const amountWarning =
+    amountProblem === 'negative'
+      ? FORM_MESSAGES.amountNegative
+      : amountProblem === 'tooLarge'
+        ? FORM_MESSAGES.amountTooLarge
+        : null;
+  // USO-26: mesma ordem dos outros formulários: Nome, Valor, Dia.
   return (
     <>
+      <Input
+        required
+        label={t('form.name')}
+        value={form.name}
+        onChange={(e: ChangeEvent<HTMLInputElement>) =>
+          setForm((prev) => ({ ...prev, name: e.target.value }))
+        }
+        placeholder={t('form.namePlaceholder')}
+        data-autofocus
+      />
       <div className="field modal-hero">
         <label htmlFor={amountId}>{t('form.amount')}</label>
         <span className="hero-input">
@@ -60,22 +106,22 @@ export function RevenueForm({ form, setForm }: RevenueFormProps) {
             onChange={(e: ChangeEvent<HTMLInputElement>) =>
               setForm((prev) => ({ ...prev, amount: applyMoneyMaskPreservingCaret(e.target) }))
             }
-            inputMode="numeric"
+            onBlur={() => setForm((prev) => ({ ...prev, amount: formatMoneyOnBlur(prev.amount) }))}
+            inputMode="decimal"
             autoComplete="off"
-            placeholder="0,00"
+            placeholder={t('form.amountPlaceholder')}
             id={amountId}
-            data-autofocus
+            required
+            aria-invalid={amountWarning ? true : undefined}
+            aria-describedby={amountWarning ? `${amountId}-warn` : undefined}
           />
         </span>
+        {amountWarning ? (
+          <small className="field-warn" id={`${amountId}-warn`} role="alert">
+            {amountWarning}
+          </small>
+        ) : null}
       </div>
-      <Input
-        label={t('form.name')}
-        value={form.name}
-        onChange={(e: ChangeEvent<HTMLInputElement>) =>
-          setForm((prev) => ({ ...prev, name: e.target.value }))
-        }
-        placeholder={t('form.namePlaceholder')}
-      />
       <Input
         label={t('form.day')}
         type="number"
@@ -116,6 +162,15 @@ export function RevenueForm({ form, setForm }: RevenueFormProps) {
         </div>
         <p className="field-hint">{hint}</p>
       </div>
+      {scopeChoice ? (
+        <ScopeField
+          choice={scopeChoice}
+          scope={form.scope ?? 'forward'}
+          labels={REVENUE_SCOPE_LABELS}
+          tone="receita"
+          onChange={(scope) => setForm((prev) => ({ ...prev, scope }))}
+        />
+      ) : null}
     </>
   );
 }

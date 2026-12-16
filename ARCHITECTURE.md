@@ -259,6 +259,19 @@ Campos principais:
 `id` deve permanecer estavel ao editar nome ou vencimento, porque despesas fixas,
 despesas variaveis, parcelamentos e faturas referenciam cartoes por id.
 
+`createdOn` (opcional, `YYYY-MM-DD`) e gravado no cadastro: faturas que venceram
+antes dele nao sao cobradas. Cartoes antigos nao tem o campo.
+
+Situacao da fatura (`shared/selectors/cardCycle.ts`, `billStatus`): `open` (ciclo
+nao fechou), `closed`, `late`, `paid`, `beforeCard` ou `empty`. O valor da fatura e o
+maior entre o informado e o lancado (`billTotal`). O pagamento (`cardBillPayment`)
+grava o valor pago em `amount`; o que for lancado depois no mesmo ciclo reabre a fatura
+como "depois do pagamento" (pagamentos antigos, sem `amount`, valem a fatura inteira).
+No mes corrente, `selectEarlierBills` traz as faturas de ciclos anteriores ainda nao
+pagas (desde `createdOn`, no maximo 12 ciclos; sem `createdOn`, as que venceram a partir
+do mes anterior). Encerrar um parcelamento nunca tira a parcela de uma fatura ja fechada
+(`lastClosedBillMonth`); "Quitar" lanca o restante como gasto de hoje no cartao.
+
 `dueDay` e `closingDay` sao opcionais. O vencimento aparece nos cards de fatura.
 O fechamento e usado pela captura de parcelamentos para inferir o primeiro mes
 da compra quando houver data capturada. Se `closingDay` nao existir, a captura
@@ -301,7 +314,11 @@ Campos principais:
 - `notes`
 
 `startMonth` e o mes de validade inicial no dominio. Na UI, o usuario informa o
-dia de recebimento (`paymentDay`) e se a receita e recorrente. Receitas nao
+dia de recebimento (`paymentDay`) e se a receita e recorrente. No mes corrente a
+receita nao vira recebida sozinha: depois do dia ela fica `toConfirm` ("A confirmar")
+ate ser marcada; meses passados continuam recebidos por padrao. Editar valor ou dia de
+uma receita (ou fixa) que ja valia antes do mes visto pergunta "so este mes / daqui em
+diante" (`ScopeField`). Receitas nao
 recorrentes aparecem apenas no mes em que foram criadas. Receitas podem ter
 override mensal de valor e status mensal recebido/previsto.
 

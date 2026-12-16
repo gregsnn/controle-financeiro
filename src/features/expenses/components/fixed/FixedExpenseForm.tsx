@@ -1,10 +1,16 @@
-import type { ChangeEvent, Dispatch, SetStateAction } from 'react';
+import { type ChangeEvent, type Dispatch, type SetStateAction } from 'react';
 import type { CardBillItem } from '../../../../shared/domain/types';
 import { normalizeCardName } from '../../../../shared/lib/i18n';
-import { applyMoneyMaskPreservingCaret } from '../../../../shared/lib/format/moneyInput';
+import { MoneyInput } from '../../../../shared/ui/inputs/MoneyInput';
 import { categoryOptions } from '../../../../shared/ui/constants';
 import { Input } from '../../../../shared/ui/inputs';
+import {
+  ScopeField,
+  type ScopeChoice,
+  type ScopeLabels,
+} from '../../../../shared/ui/crud/ScopeField';
 import { t } from '../../i18n';
+import type { FixedEditScope } from './fixedEdit';
 
 export type FixedExpenseFormState = {
   name: string;
@@ -14,12 +20,29 @@ export type FixedExpenseFormState = {
   paymentMethod: string;
   card: string;
   category: string;
+  /** Id da fixa em edição (para saber se ela já valia em meses passados). */
+  editingId?: string;
+  /** A partir de quando vale a mudança (DADOS-14); padrão: deste mês em diante. */
+  scope?: FixedEditScope;
+};
+
+/** Pergunta "só este mês / daqui em diante", quando a edição mexeria em meses passados. */
+export type FixedScopeChoice = ScopeChoice;
+
+export const FIXED_SCOPE_LABELS: ScopeLabels = {
+  label: t('fixed.scopeLabel'),
+  month: (month) => t('fixed.scopeMonth', { month }),
+  forward: (month) => t('fixed.scopeForward', { month }),
+  monthHint: (month) => t('fixed.scopeMonthHint', { month }),
+  forwardHint: (month) => t('fixed.scopeForwardHint', { month }),
+  forwardOnlyHint: (month) => t('fixed.scopeForwardOnlyHint', { month }),
 };
 
 interface FixedExpenseFormProps {
   form: FixedExpenseFormState;
   setForm: Dispatch<SetStateAction<FixedExpenseFormState>>;
   cards: CardBillItem[];
+  scopeChoice?: FixedScopeChoice | null;
 }
 
 function buildPaymentOptions(cards: CardBillItem[], selectedPaymentMethod: string) {
@@ -48,7 +71,7 @@ function buildCardOptions(cards: CardBillItem[], selectedCard: string) {
 
   return options;
 }
-export function FixedExpenseForm({ form, setForm, cards }: FixedExpenseFormProps) {
+export function FixedExpenseForm({ form, setForm, cards, scopeChoice }: FixedExpenseFormProps) {
   const paymentOptions = buildPaymentOptions(cards, form.paymentMethod);
   const cardOptions = buildCardOptions(cards, form.card);
 
@@ -56,28 +79,24 @@ export function FixedExpenseForm({ form, setForm, cards }: FixedExpenseFormProps
     <>
       <div className="form-grid">
         <Input
-          label="Nome"
+          required
+          label={t('fixed.name')}
           value={form.name}
           onChange={(e: ChangeEvent<HTMLInputElement>) =>
             setForm((prev) => ({ ...prev, name: e.target.value }))
           }
-          placeholder="Internet, luz, aluguel..."
+          placeholder={t('fixed.namePlaceholder')}
         />
-        <Input
-          label="Valor"
-          type="text"
+        <MoneyInput
+          required
+          label={t('fixed.amount')}
           value={form.amount}
-          onChange={(e: ChangeEvent<HTMLInputElement>) =>
-            setForm((prev) => ({ ...prev, amount: applyMoneyMaskPreservingCaret(e.target) }))
-          }
-          inputMode="numeric"
-          autoComplete="off"
-          placeholder="0,00"
+          onChange={(value) => setForm((prev) => ({ ...prev, amount: value }))}
         />
       </div>
       <div className="form-grid">
         <Input
-          label="Dia de vencimento"
+          label={t('fixed.dueDayLabel')}
           type="number"
           min="1"
           max="31"
@@ -86,10 +105,11 @@ export function FixedExpenseForm({ form, setForm, cards }: FixedExpenseFormProps
           onChange={(e: ChangeEvent<HTMLInputElement>) =>
             setForm((prev) => ({ ...prev, dueDay: e.target.value }))
           }
-          placeholder="10"
+          placeholder={t('fixed.dueDayPlaceholder')}
         />
         <Input
-          label="Mês de início"
+          required
+          label={t('fixed.startMonth')}
           type="month"
           value={form.startMonth}
           onChange={(e: ChangeEvent<HTMLInputElement>) =>
@@ -114,6 +134,9 @@ export function FixedExpenseForm({ form, setForm, cards }: FixedExpenseFormProps
             ))}
           </select>
         </label>
+        {cards.length === 0 ? (
+          <p className="field-hint form-span">{t('fixed.noCardHint')}</p>
+        ) : null}
         {form.paymentMethod === 'cartao' ? (
           <label className="field">
             <span>{t('fixed.card')}</span>
@@ -132,7 +155,7 @@ export function FixedExpenseForm({ form, setForm, cards }: FixedExpenseFormProps
           </label>
         ) : null}
         <label className="field">
-          <span>Categoria</span>
+          <span>{t('fixed.category')}</span>
           <select
             value={form.category}
             onChange={(e: ChangeEvent<HTMLSelectElement>) =>
@@ -147,6 +170,14 @@ export function FixedExpenseForm({ form, setForm, cards }: FixedExpenseFormProps
           </select>
         </label>
       </div>
+      {scopeChoice ? (
+        <ScopeField
+          choice={scopeChoice}
+          scope={form.scope ?? 'forward'}
+          labels={FIXED_SCOPE_LABELS}
+          onChange={(scope) => setForm((prev) => ({ ...prev, scope }))}
+        />
+      ) : null}
     </>
   );
 }

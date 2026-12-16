@@ -9,6 +9,7 @@ import {
 } from '../domain/reducers';
 import type { EntityName, FinanceEntities } from '../domain/types';
 import { createFinanceId } from '../lib/ids';
+import { lastClosedBillMonth } from '../selectors/cardCycle';
 import type { FinanceActions, StoreState } from './financeStore';
 import { FACTORIES, type CrudEntity, type EntityLists } from './storeData';
 
@@ -29,7 +30,8 @@ type EntityActionNames =
   | 'discard'
   | 'restore'
   | 'upsertMonthOverride'
-  | 'clearMonthOverride';
+  | 'clearMonthOverride'
+  | 'restoreOverrides';
 
 /** CRUD das entidades e dos overrides do mês (sempre via `commit`, depois da hidratação). */
 export function createEntityActions({
@@ -46,11 +48,17 @@ export function createEntityActions({
     if (ids.length > 0) commit('monthOverrides', [], ids);
   };
 
-  /** Parcela: encerra e apaga só os pagamentos de meses em que ela deixou de aparecer. */
+  /**
+   * Parcela: encerra e apaga só os pagamentos de meses em que ela deixou de aparecer. A
+   * parcela que já está numa fatura fechada fica nela (DADOS-16).
+   */
   const removeInstallment = (id: string) => {
     const item = findItem('installments', id);
     if (!item) return;
-    const closed = closeInstallment(item, getState().viewMonth);
+    const { viewMonth, today, data } = getState();
+    const card = data.cards.find((entry) => entry.id === item.card);
+    const keepThrough = card ? lastClosedBillMonth(card, today) : null;
+    const closed = closeInstallment(item, viewMonth, keepThrough);
     commit('installments', [closed]);
     const lastMonth = closed.closedAt;
     const payments = findMatchingOverrides(getState().data.monthOverrides, {
@@ -109,6 +117,17 @@ export function createEntityActions({
           createFinanceId('ovr')
         );
         commit('monthOverrides', [override]);
+      });
+    },
+
+    restoreOverrides(items) {
+      whenReady(() => {
+        if (items.length > 0) {
+          commit(
+            'monthOverrides',
+            items.map((item) => ({ ...item, deletedAt: null }))
+          );
+        }
       });
     },
 

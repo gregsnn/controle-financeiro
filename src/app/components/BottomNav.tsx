@@ -27,7 +27,7 @@ export function BottomNav({ current, onNavigate }: NavProps) {
           <span className="pill">
             <Icon name={destination.icon} />
           </span>
-          {t(destination.labelKey)}
+          <span className="tab-label">{t(destination.labelKey)}</span>
         </a>
       ))}
     </nav>

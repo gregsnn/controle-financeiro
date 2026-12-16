@@ -8,6 +8,13 @@ html {
   -webkit-text-size-adjust: 100%;
 }
 
+/* TELAS-13: no ultrawide o texto cresce um pouco (a tipografia é toda em rem). */
+@media (min-width: 2400px) {
+  html {
+    font-size: 112.5%;
+  }
+}
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -228,6 +235,21 @@ svg.i {
   margin-top: 2px;
 }
 
+.pagehead-text {
+  min-width: 0;
+}
+
+/* TELAS-21: o botão de criar é o mesmo em toda tela, no cabeçalho, à direita do título. */
+.page-add {
+  flex: none;
+  padding: 0 18px 0 14px;
+}
+
+.page-add svg.i {
+  width: 18px;
+  height: 18px;
+}
+
 .sec {
   display: flex;
   justify-content: space-between;
@@ -321,7 +343,10 @@ svg.i {
   line-height: 1.4;
 }
 
-.tx .tag:not(.pix):not(.debito):not(.boleto):not(.late):not(.soon):not(.brand):not(.bank) {
+.tx
+  .tag:not(.pix):not(.debito):not(.boleto):not(.dinheiro):not(.vale):not(.late):not(.soon):not(
+    .brand
+  ):not(.bank) {
   color: var(--ink);
 }
 
@@ -593,46 +618,9 @@ svg.i {
   padding-left: var(--s-2);
 }
 
-.month-amount {
-  flex-basis: 100%;
-  display: flex;
-  align-items: flex-end;
-  gap: var(--s-2);
-  flex-wrap: wrap;
-}
-
-.month-amount .field {
-  flex: 1;
-  min-width: 160px;
-}
-
-.commitments {
-  max-width: 760px;
-}
-
 .field .req {
   color: var(--ink-2);
   font-weight: 400;
-}
-
-/* ---------- Compromissos agrupados por urgência ---------- */
-.clist.grouped {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: var(--s-3);
-}
-
-.csum {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.csum-tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
-  gap: 6px;
 }
 
 .csum-tile {
@@ -683,54 +671,29 @@ svg.i {
   color: var(--cat-mercado);
 }
 
-.csum-bar {
-  display: flex;
-  gap: 2px;
-  height: 8px;
-  border-radius: 4px;
-  overflow: hidden;
-  background: transparent;
-}
-
-.csum-bar span,
 .cgroup-head .dot {
   background: var(--ink-3);
 }
 
-.csum-bar .late,
 .cgroup-head .dot.late {
   background: var(--bar-over);
 }
 
-.csum-bar .soon,
 .cgroup-head .dot.soon {
   background: var(--bar-warn);
 }
 
-.csum-bar .card,
-.csum-bar .brand,
 .cgroup-head .dot.card,
 .cgroup-head .dot.brand {
   background: var(--brand);
 }
 
-.csum-bar .later {
-  background: var(--ink-2);
-}
-
-.csum-bar .receita,
 .cgroup-head .dot.receita {
   background: var(--receita);
 }
 
-.csum-bar .done,
 .cgroup-head .dot.done {
   background: var(--bar-ok);
-}
-
-.csum-note {
-  font-size: var(--t-12);
-  color: var(--ink-3);
 }
 
 .cgroup {
@@ -750,14 +713,6 @@ svg.i {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-}
-
-.cgroup-head h4 {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  font-size: 15px;
-  font-weight: 700;
 }
 
 .cgroup-count {
@@ -794,15 +749,6 @@ svg.i {
 
 .row .tx .meter-seg i.on {
   background: var(--brand);
-}
-
-.row .card-note {
-  flex: none;
-  width: 44px;
-  font-size: 11px;
-  line-height: 1.2;
-  color: var(--ink-3);
-  text-align: center;
 }
 
 .row.done .tx b {
@@ -873,43 +819,7 @@ svg.i {
   }
 }
 
-.cgroups {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.csum-tile.total {
-  display: none;
-}
-
 @media (min-width: 1024px) {
-  .cgroups {
-    display: block;
-    columns: 2;
-    column-gap: var(--s-4);
-  }
-
-  .cgroups > .cgroup {
-    break-inside: avoid;
-    margin-bottom: var(--s-3);
-  }
-
-  .csum-tiles {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
-  }
-
-  .csum-tile.total {
-    display: flex;
-  }
-
-  .csum-bar,
-  .csum-note {
-    display: none;
-  }
-
   .cgroup .tx > span {
     display: flex;
     flex-wrap: wrap;
@@ -927,7 +837,7 @@ svg.i {
 }
 
 .cgroup .val {
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 700;
   padding-right: var(--s-1);
 }

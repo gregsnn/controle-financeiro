@@ -84,10 +84,10 @@ describe('CaptureSheet', () => {
       await screen.findByText(/^Salvo: Mercado, R\$\s230,00 em 3x no Nubank$/)
     ).toBeInTheDocument();
     expect(store.getState().data.installments).toHaveLength(1);
-    expect(screen.getByText(/^Sobram R\$\s3\.023,33$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Sobra do mês: R\$\s3\.023,33$/)).toBeInTheDocument();
     expect(
       screen.getByText(
-        /Antes: R\$\s3\.100,00 e R\$\s172,22\/dia\. Só a parcela de R\$\s76,67 pesa em dezembro\./
+        /Antes: sobra de R\$\s3\.100,00 e R\$\s182,35 por dia a partir de amanhã\. Só a parcela de R\$\s76,67 pesa em dezembro\./
       )
     ).toBeInTheDocument();
 
@@ -112,7 +112,7 @@ describe('CaptureSheet', () => {
     expect(screen.getByRole('status')).toHaveTextContent(
       /^Salvo: Jantar, R\$\s500,00 no Pix\. .*Seu mês passou de No ritmo para Apertando\.$/
     );
-    expect(screen.getByText(/Você está R\$\s100,00 acima do esperado para hoje/)).toBeVisible();
+    expect(screen.getByText(/Você está R\$\s100,00 acima do previsto até hoje/)).toBeVisible();
 
     fireEvent.click(screen.getByRole('button', { name: 'Anotar outro' }));
     expect(screen.getByLabelText('O que você gastou')).toHaveValue('');
@@ -125,13 +125,16 @@ describe('CaptureSheet', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Salvar/ }));
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      "Não achei o valor. Escreva algo como 'mercado 230'."
+      'Falta o valor. Escreva algo como "mercado 230".'
     );
     expect(store.getState().data.variableExpenses).toHaveLength(0);
   });
 
   it('frase ambígua vai para a conferência completa em vez de salvar', async () => {
-    const { store } = await renderSheet();
+    // Com um cartão só, "cartão" é ele; com dois, a pessoa escolhe.
+    const { store } = await renderSheet({
+      cards: [card(), card({ id: 'card_sa', name: 'Santander' })],
+    });
 
     type('cartao 200');
     fireEvent.click(screen.getByRole('button', { name: /salvar/i }));
@@ -153,14 +156,14 @@ describe('CaptureSheet', () => {
     );
   });
 
-  it('oferece repetir o último gasto quando o campo está vazio', async () => {
+  it('oferece repetir os gastos recentes quando o campo está vazio', async () => {
     await renderSheet();
 
     type('padaria 20 pix');
     fireEvent.click(screen.getByRole('button', { name: /^Salvar/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Anotar outro' }));
 
-    fireEvent.click(screen.getByRole('button', { name: /Repetir o último/ }));
-    expect(screen.getByLabelText('O que você gastou')).toHaveValue('padaria 20,00 pix');
+    fireEvent.click(screen.getByRole('button', { name: /Repetir Padaria/ }));
+    expect(screen.getByLabelText('O que você gastou')).toHaveValue('Padaria 20,00 pix');
   });
 });

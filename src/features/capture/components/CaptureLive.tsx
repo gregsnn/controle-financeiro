@@ -27,9 +27,11 @@ interface CaptureLiveProps {
   after: MonthMargin;
 }
 
-/** Cota dos dias depois de hoje: a de hoje já começou e não muda com um gasto novo. */
-const nextCota = (margin: MonthMargin) =>
-  margin.dr > 1 ? Math.max(margin.S, 0) / (margin.dr - 1) : null;
+/**
+ * Por dia a partir de amanhã: o `Q` da margem, o mesmo número da confirmação e do Hoje
+ * (DADOS-20). O de hoje já começou e não muda com um gasto novo.
+ */
+const nextCota = (margin: MonthMargin) => margin.Q;
 
 const signed = (value: number) => (value < 0 ? `− ${formatBRL(-value)}` : formatBRL(value));
 
@@ -83,8 +85,8 @@ export function CaptureLive({ before, after }: CaptureLiveProps) {
       </span>
       {after.S < 0 || next === null ? (
         <div className="live-row">
-          <span>{t('live.free')}</span>
-          <b className="num">{signed(after.S)}</b>
+          <span>{after.S < 0 ? t('live.short') : t('live.free')}</span>
+          <b className="num">{formatBRL(Math.abs(after.S))}</b>
         </div>
       ) : (
         <div className="live-row">

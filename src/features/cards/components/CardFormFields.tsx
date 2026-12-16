@@ -1,6 +1,9 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { detectBankColor } from '../../../shared/lib/bankColors';
-import { applyMoneyMaskPreservingCaret } from '../../../shared/lib/format/moneyInput';
+import {
+  applyMoneyMaskPreservingCaret,
+  formatMoneyOnBlur,
+} from '../../../shared/lib/format/moneyInput';
 import type { CrudMode } from '../../../shared/ui/crud/useEntityCrud';
 import type { CardFormState } from './cardForm';
 import { t } from '../i18n';
@@ -55,6 +58,7 @@ export function CardFormFields({ mode, form, setForm }: CardFormFieldsProps) {
           value={form.name}
           onChange={(e) => set('name')(e.target.value)}
           autoComplete="off"
+          required
         />
       </label>
       {isCreate ? (
@@ -63,9 +67,10 @@ export function CardFormFields({ mode, form, setForm }: CardFormFieldsProps) {
           <input
             className="card-bill-add-input"
             type="text"
-            placeholder="0,00"
+            placeholder={t('form.billPlaceholder')}
             value={form.bill}
             onChange={(e) => set('bill')(applyMoneyMaskPreservingCaret(e.target))}
+            onBlur={() => set('bill')(formatMoneyOnBlur(form.bill))}
             inputMode="decimal"
             autoComplete="off"
           />

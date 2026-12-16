@@ -66,56 +66,37 @@ function backspace(input: HTMLInputElement) {
 }
 
 describe('campo de valor: cursor ao digitar', () => {
-  it('digitar 370000 num campo vazio vira 3.700,00', () => {
+  it('digitar 7500 num campo vazio fica 7500, com o cursor no fim', () => {
     render(<MoneyField />);
     const input = screen.getByLabelText('Valor') as HTMLInputElement;
     input.focus();
 
-    typeAtCaret(input, '370000');
+    typeAtCaret(input, '7500');
 
-    expect(input.value).toBe('3.700,00');
+    expect(input.value).toBe('7500');
     expect(input.selectionStart).toBe(input.value.length);
   });
 
-  it('cada dígito entra pela direita, com o cursor no fim', () => {
+  it('letra digitada no meio some e o cursor fica no lugar', () => {
     render(<MoneyField />);
     const input = screen.getByLabelText('Valor') as HTMLInputElement;
     input.focus();
-
-    const seen: string[] = [];
-    for (const digit of '3700') {
-      typeAtCaret(input, digit);
-      seen.push(input.value);
-      expect(input.selectionStart).toBe(input.value.length);
-    }
-    expect(seen).toEqual(['0,03', '0,37', '3,70', '37,00']);
+    typeAtCaret(input, '3200');
+    input.setSelectionRange(2, 2);
+    typeAtCaret(input, 'x');
+    expect(input.value).toBe('3200');
+    expect(input.selectionStart).toBe(2);
   });
 
-  it('editar no meio mantém o cursor junto do dígito editado', () => {
+  it('editar no meio e apagar com backspace não mexem no resto', () => {
     render(<MoneyField />);
     const input = screen.getByLabelText('Valor') as HTMLInputElement;
     input.focus();
-    typeAtCaret(input, '320000');
-    expect(input.value).toBe('3.200,00');
-
-    // cursor logo depois do "2": 3.2|00,00
-    input.setSelectionRange(3, 3);
-    typeAtCaret(input, '5');
-    expect(input.value).toBe('32.500,00');
-    expect(input.value.slice(0, input.selectionStart ?? 0)).toBe('32.5');
-
+    typeAtCaret(input, '10,5');
+    input.setSelectionRange(2, 2);
+    typeAtCaret(input, '0');
+    expect(input.value).toBe('100,5');
     backspace(input);
-    expect(input.value).toBe('3.200,00');
-    expect(input.value.slice(0, input.selectionStart ?? 0)).toBe('3.2');
-  });
-
-  it('apagar com backspace no fim tira o último dígito', () => {
-    render(<MoneyField />);
-    const input = screen.getByLabelText('Valor') as HTMLInputElement;
-    input.focus();
-    typeAtCaret(input, '370000');
-    backspace(input);
-    expect(input.value).toBe('370,00');
-    expect(input.selectionStart).toBe(input.value.length);
+    expect(input.value).toBe('10,5');
   });
 });

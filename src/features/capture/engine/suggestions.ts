@@ -54,8 +54,8 @@ export function buildCaptureSuggestions(
   if (draft.intent === 'variableExpense' && !draft.fields.recurring) {
     suggestions.push({
       id: 'make-fixed',
-      label: 'Tornar fixa',
-      detail: 'Usar quando a despesa se repete',
+      label: 'Tornar conta fixa',
+      detail: 'Use quando o gasto se repete todo mês',
       draft: withDraftPatch(draft, {
         intent: 'fixedExpense',
         confidence: 'medium',
@@ -84,7 +84,7 @@ export function buildCaptureSuggestions(
     suggestions.push({
       id: 'mark-card-bill-paid',
       label: 'Marcar paga',
-      detail: 'Baixar esta fatura',
+      detail: 'Paguei esta fatura',
       draft: withDraftPatch(draft, {
         intent: 'markAsPaid',
         confidence: 'medium',

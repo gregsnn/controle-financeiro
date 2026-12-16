@@ -29,6 +29,18 @@ export interface CapturePaymentTarget {
   id: string;
   label: string;
   type: 'fixedExpense' | 'installment' | 'cardBill' | 'revenue';
+  /** Valor do item no mês visto (receitas e fixas). */
+  amount?: number;
+  /** Já recebida/paga no mês visto. */
+  done?: boolean;
+  /** Fatura: qual será marcada ("Fatura fechada", "Fatura aberta"...). */
+  detail?: string;
+  /** Fatura ainda aberta: a prévia avisa antes de marcar (DADOS-17). */
+  open?: boolean;
+  /** Fatura ainda aberta: dia em que fecha. */
+  closesDay?: number;
+  /** Fixa no cartão: nome do cartão (o aviso de gasto repetido diz "no Nubank"). */
+  cardName?: string;
 }
 
 export interface CaptureDraft {

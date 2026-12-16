@@ -32,12 +32,14 @@ describe('captura-2 e captura-7: datas inexistentes', () => {
   it('29 de fevereiro em ano não bissexto é inválida', () => {
     expect(parseCaptureDate('mercado 45,90 dia 29 de fevereiro', '2026-12', options)).toEqual({
       invalid: true,
+      text: '29/02',
     });
   });
 
   it('31/11 é inválida, não vira hoje', () => {
     expect(parseCaptureDate('mercado 45,90 31/11', '2026-12', options)).toEqual({
       invalid: true,
+      text: '31/11',
     });
   });
 

@@ -7,6 +7,8 @@ export interface ParsedCaptureDate {
   date?: string;
   /** A frase traz uma data que não existe (31/11, 29 de fevereiro de 2027). */
   invalid?: boolean;
+  /** Como a data inválida foi escrita ("31/02"), para explicar o erro (USO-14). */
+  text?: string;
 }
 
 const pad = (value: number) => String(value).padStart(2, '0');
@@ -80,7 +82,47 @@ function addDays(date: string, offset: number): string {
   return toLocalDate(new Date(year, month - 1, day + offset));
 }
 
-const RELATIVE_DAYS: Record<string, number> = { hoje: 0, ontem: -1, anteontem: -2 };
+const RELATIVE_DAYS: Record<string, number> = { hoje: 0, ontem: -1, anteontem: -2, amanha: 1 };
+
+/** Dias da semana (getDay: domingo = 0). "sexta" é a última sexta, contando hoje (DADOS-05). */
+const WEEKDAYS: Record<string, number> = {
+  domingo: 0,
+  segunda: 1,
+  terca: 2,
+  quarta: 3,
+  quinta: 4,
+  sexta: 5,
+  sabado: 6,
+};
+
+export const WEEKDAY_WORDS = Object.keys(WEEKDAYS);
+
+/** "segunda via", "quinta parcela": não é dia da semana. */
+const NOT_WEEKDAY_AFTER = new Set(['via', 'parcela', 'parcelas', 'vez', 'vezes', 'feirinha']);
+
+/** O token na posição é um dia da semana usado como data ("sexta", "sábado")? */
+export function weekdayAt(tokens: ReturnType<typeof tokenizeCaptureText>, index: number) {
+  const [word] = tokens[index].normalized.split('-');
+  const clean = word.replace(/[^a-z]/g, '');
+  if (!Object.prototype.hasOwnProperty.call(WEEKDAYS, clean)) return null;
+  const next = tokens[index + 1]?.normalized.replace(/[^a-z]/g, '');
+  if (next && NOT_WEEKDAY_AFTER.has(next)) return null;
+  return WEEKDAYS[clean];
+}
+
+function weekdayToken(tokens: ReturnType<typeof tokenizeCaptureText>): number | null {
+  for (let index = 0; index < tokens.length; index += 1) {
+    const weekday = weekdayAt(tokens, index);
+    if (weekday !== null) return weekday;
+  }
+  return null;
+}
+
+function lastWeekday(today: string, weekday: number): string {
+  const [year, month, day] = today.split('-').map(Number);
+  const current = new Date(year, month - 1, day).getDay();
+  return addDays(today, -((current - weekday + 7) % 7));
+}
 
 function toParsedDate(date: string): ParsedCaptureDate {
   return { day: Number(date.slice(8, 10)), date };
@@ -99,13 +141,15 @@ function parseSlashDate(
 
   const day = Number(match[1]);
   const month = Number(match[2]);
-  if (!isValidMonthDay(day) || month < 1 || month > 12) return { invalid: true };
+  const text = match[0];
+  if (!isValidMonthDay(day) || month < 1 || month > 12) return { invalid: true, text };
   const year = match[3]
     ? match[3].length === 2
       ? `20${match[3]}`
       : match[3]
     : nearestYear(month, monthKey);
-  return buildDate(day, month, year);
+  const parsed = buildDate(day, month, year);
+  return parsed.invalid ? { ...parsed, text } : parsed;
 }
 
 export function parseCaptureDate(
@@ -115,10 +159,14 @@ export function parseCaptureDate(
 ): ParsedCaptureDate | null {
   const tokens = tokenizeCaptureText(input);
 
-  const relative = tokens.find((token) => token.normalized in RELATIVE_DAYS);
+  const relative = tokens.find((token) =>
+    Object.prototype.hasOwnProperty.call(RELATIVE_DAYS, token.normalized.replace(/[.,;:!?]+$/, ''))
+  );
   if (relative) {
     const base = options.today || toLocalDate();
-    return toParsedDate(addDays(base, RELATIVE_DAYS[relative.normalized]));
+    return toParsedDate(
+      addDays(base, RELATIVE_DAYS[relative.normalized.replace(/[.,;:!?]+$/, '')])
+    );
   }
 
   const slashDate = parseSlashDate(input, monthKey, options);
@@ -148,10 +196,13 @@ export function parseCaptureDate(
         if (!explicitMonth) {
           // "dia 31" sem mês: o dia do mês visto. Fixas usam só o dia (vence todo mês).
           const lastDay = daysInMonth(monthKey);
-          return day > lastDay ? { day, invalid: true } : { day, date: `${monthKey}-${pad(day)}` };
+          return day > lastDay
+            ? { day, invalid: true, text: `${day}/${monthKey.slice(5, 7)}` }
+            : { day, date: `${monthKey}-${pad(day)}` };
         }
         const month = Number(explicitMonth);
-        return buildDate(day, month, explicitYear || nearestYear(month, monthKey));
+        const parsed = buildDate(day, month, explicitYear || nearestYear(month, monthKey));
+        return parsed.invalid ? { ...parsed, text: `${day}/${pad(month)}` } : parsed;
       }
     }
 
@@ -162,8 +213,19 @@ export function parseCaptureDate(
     if (month && isValidMonthDay(day)) {
       const monthIndex = next === 'de' ? index + 2 : index + 1;
       const explicitYear = explicitYearAfter(tokens, monthIndex);
-      return buildDate(day, Number(month), explicitYear || nearestYear(Number(month), monthKey));
+      const parsed = buildDate(
+        day,
+        Number(month),
+        explicitYear || nearestYear(Number(month), monthKey)
+      );
+      return parsed.invalid ? { ...parsed, text: `${day}/${month}` } : parsed;
     }
+  }
+
+  // "padaria 12 sexta": a sexta mais recente (hoje, se hoje for sexta).
+  const weekday = weekdayToken(tokens);
+  if (weekday !== null) {
+    return toParsedDate(lastWeekday(options.today || toLocalDate(), weekday));
   }
 
   return null;

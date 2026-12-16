@@ -38,8 +38,9 @@ describe('moneyInput.ts', () => {
   });
 
   describe('applyMoneyMask', () => {
-    it('applies mask to digits', () => {
-      expect(applyMoneyMask('123456')).toBe('1.234,56');
+    it('não reformata enquanto digita (sem modo centavos)', () => {
+      expect(applyMoneyMask('123456')).toBe('123456');
+      expect(applyMoneyMask('10,5')).toBe('10,5');
     });
 
     it('returns empty for empty input', () => {
@@ -48,8 +49,9 @@ describe('moneyInput.ts', () => {
       expect(applyMoneyMask(undefined)).toBe('');
     });
 
-    it('ignores non-digit characters', () => {
-      expect(applyMoneyMask('abc123def')).toBe('1,23');
+    it('tira letras e mantém o sinal de menos para avisar', () => {
+      expect(applyMoneyMask('abc123def')).toBe('123');
+      expect(applyMoneyMask('-50')).toBe('-50');
     });
 
     it('keeps caret near the edited digit after masking', () => {

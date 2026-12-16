@@ -52,6 +52,8 @@ const fixedExpenseFormHelpers = createFormHelpers<
       item.paymentMethod === 'cartao' ? item.card || 'cartao' : resolvePaymentMethod(item),
     card: item.card || '',
     category: item.category || 'outro',
+    editingId: item.id,
+    scope: 'forward',
   }),
   buildPayload: (currentForm, cards) => {
     const amount = parseMoneyInput(currentForm.amount, { allowZero: false });

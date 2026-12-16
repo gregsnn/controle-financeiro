@@ -1,1 +1,4 @@
-export { InstallmentCommitments } from './components/InstallmentCommitments';
+export {
+  InstallmentCommitments,
+  useInstallmentCommitments,
+} from './components/InstallmentCommitments';

@@ -1,0 +1,147 @@
+/* Contas do mês (TELAS-03, 07, 24): grade com posições fixas. */
+.cboard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  margin-top: var(--s-3);
+}
+
+.cboard-list,
+.cboard-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  min-width: 0;
+}
+
+.cboard.is-desktop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 420px);
+  align-items: start;
+  gap: var(--s-4);
+}
+
+.cboard.is-desktop .cboard-side {
+  position: sticky;
+  top: var(--s-4);
+}
+
+.cboard-side .detail {
+  position: static;
+  max-height: calc(100vh - 2 * var(--s-4));
+  overflow: auto;
+}
+
+.cgroup-head h3 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.cgroup-toggle {
+  flex: none;
+  min-height: var(--touch);
+  color: var(--brand-text);
+  font-size: var(--t-14);
+  font-weight: 600;
+}
+
+.cgroup-note {
+  padding: 0 14px 8px;
+  font-size: var(--t-13);
+  color: var(--ink-2);
+}
+
+.cgroup-bank + .cgroup-bank {
+  border-top: 1px solid var(--divider);
+}
+
+.cgroup-bank-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 6px 14px;
+}
+
+.cgroup-bank-head .num {
+  font-size: var(--t-14);
+  font-weight: 600;
+}
+
+.cgroup-bill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  min-height: var(--touch);
+  color: var(--brand-text);
+  font-size: var(--t-14);
+  font-weight: 600;
+}
+
+.cgroup-card .row .val {
+  color: var(--ink-2);
+}
+
+/* Resumo único (TELAS-23): igual no computador e no celular. */
+.csum-one {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: var(--s-3);
+}
+
+@media (min-width: 600px) {
+  .csum-one {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.csum-one .csum-tile b {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.csum-count {
+  margin-top: 6px;
+  font-size: var(--t-13);
+  color: var(--ink-2);
+}
+
+.commit-filter {
+  margin-top: var(--s-3);
+}
+
+/* TELAS-15: em grupos estreitos (celular de 320–360 px), a linha ganha dois andares: o nome e
+   o prazo usam toda a largura, e o valor desce para baixo do nome. As etiquetas quebram linha
+   em vez de cortar ("termina em mar/2027"). */
+.cgroup {
+  container: cgroup / inline-size;
+}
+
+@container cgroup (max-width: 25rem) {
+  .cgroup .row-main {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+
+  .cgroup .row-main > .tx {
+    flex: 1 1 calc(100% - 36px - var(--s-3));
+  }
+
+  .cgroup .row-main > .val {
+    margin-left: calc(36px + var(--s-3));
+  }
+
+  .cgroup .row .tx .tag {
+    white-space: normal;
+    overflow: visible;
+  }
+
+  .cgroup .tx b {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

@@ -2,8 +2,8 @@ import { formatMoney } from '../../../shared/lib/utils';
 import type { CaptureDraft, CapturePreview, CapturePreviewField } from './types';
 
 const INTENT_TITLES: Record<CaptureDraft['intent'], string> = {
-  variableExpense: 'Despesa variável',
-  fixedExpense: 'Despesa fixa',
+  variableExpense: 'Gasto',
+  fixedExpense: 'Conta fixa',
   installment: 'Parcelamento',
   revenue: 'Receita',
   cardBill: 'Fatura de cartão',

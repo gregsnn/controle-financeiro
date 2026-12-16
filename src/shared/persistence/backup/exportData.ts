@@ -4,6 +4,7 @@ import {
   normalizeInstallment,
   normalizeRevenue,
   normalizeVariableExpense,
+  readSettingsExtras,
 } from '../../domain/normalizers';
 import type { FinanceData, MonthOverride } from '../../domain/types';
 import { nowISO, toLocalDate, toMonthKey } from '../../lib/dates';
@@ -82,7 +83,7 @@ export function buildFinanceDataFromBackup(input: unknown): FinanceData {
     revenues: records(toArray(root.revenues)).map(normalizeRevenue),
     monthOverrides: legacy.monthOverrides,
     cards: Array.isArray(root.cards) ? normalizeCards(root.cards) : legacy.cards,
-    settings: { theme: legacy.theme },
+    settings: { theme: legacy.theme, ...readSettingsExtras(settings) },
     meta: {
       schemaVersion: financeSchemaVersion,
       createdAt: toDate(meta.createdAt, base.meta.createdAt),
@@ -143,15 +144,20 @@ export async function generateExportLink(data: FinanceData, flush: Flush): Promi
   return `${baseUrl}#import=${encoded}`;
 }
 
-/** Baixa o backup JSON do estado em memória, depois de gravar o pendente. */
-export async function downloadJSON(data: FinanceData, flush: Flush): Promise<void> {
+/**
+ * Baixa o backup JSON do estado em memória, depois de gravar o pendente. Devolve o nome do
+ * arquivo, para o aviso de confirmação (USO-22).
+ */
+export async function downloadJSON(data: FinanceData, flush: Flush): Promise<string> {
   await flush();
   const backup = buildExportData(data);
   const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `finance-backup-${toLocalDate()}.json`;
+  const fileName = `controle-financeiro-backup-${toLocalDate()}.json`;
+  a.download = fileName;
   a.click();
   URL.revokeObjectURL(url);
+  return fileName;
 }

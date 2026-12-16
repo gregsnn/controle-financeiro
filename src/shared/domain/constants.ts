@@ -13,7 +13,18 @@ export const OVERRIDE_TYPES = {
 
 export type OverrideType = (typeof OVERRIDE_TYPES)[keyof typeof OVERRIDE_TYPES];
 
-export const ALLOWED_PAYMENT_METHODS = ['boleto', 'pix', 'debito', 'cartao'] as const;
+/**
+ * Formas de pagamento conhecidas. "dinheiro" e "vale" (VR/VA) entraram depois (DADOS-10):
+ * registros e backups antigos só têm as quatro primeiras e continuam valendo como estão.
+ */
+export const ALLOWED_PAYMENT_METHODS = [
+  'boleto',
+  'pix',
+  'debito',
+  'cartao',
+  'dinheiro',
+  'vale',
+] as const;
 
 export type PaymentMethod = (typeof ALLOWED_PAYMENT_METHODS)[number];
 
@@ -23,6 +34,8 @@ export const PAYMENT_METHODS = [
   'debito',
   'boleto',
   'cartao',
+  'dinheiro',
+  'vale',
 ] as const satisfies readonly PaymentMethod[];
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
@@ -30,6 +43,8 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   debito: 'Débito',
   boleto: 'Boleto',
   cartao: 'Cartão',
+  dinheiro: 'Dinheiro',
+  vale: 'Vale (VR/VA)',
 };
 
 export function isPaymentMethod(value: string): value is PaymentMethod {

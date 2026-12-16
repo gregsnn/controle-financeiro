@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon, type IconName } from '../../shared/ui/icons/Icon';
 import { t } from '../i18n';
 
@@ -7,20 +8,69 @@ interface OverflowMenuProps {
   onDownload: () => void;
   onImportFile: (file: File) => void;
   onReset: () => void;
+  /** Situação do backup (USO-22): linha do "Baixar backup" e lembrete quando atrasado. */
+  backup?: { hint: string; due: boolean };
+  /** Lista de atalhos (USO-24); só no computador. */
+  onShortcuts?: () => void;
 }
 
 /** Menu secundário: backup (link, arquivo), importar e apagar tudo. */
-export function OverflowMenu({ onExport, onDownload, onImportFile, onReset }: OverflowMenuProps) {
+export function OverflowMenu({
+  onExport,
+  onDownload,
+  onImportFile,
+  onReset,
+  backup,
+  onShortcuts,
+}: OverflowMenuProps) {
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState<CSSProperties>({ visibility: 'hidden' });
+
+  // TELAS-02: o menu abre por cima de tudo (fora da barra do topo) e sempre dentro da
+  // tela: alinhado ao botão, deslocado para caber na largura e, sem espaço embaixo,
+  // aberto para cima ou com rolagem.
+  useLayoutEffect(() => {
+    if (!open) return undefined;
+    const place = () => {
+      const button = buttonRef.current?.getBoundingClientRect();
+      const menu = menuRef.current;
+      if (!button || !menu) return;
+      const margin = 8;
+      const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
+      const viewportHeight = window.innerHeight;
+      const width = Math.min(menu.offsetWidth, viewportWidth - margin * 2);
+      const preferredLeft =
+        button.left + width <= viewportWidth - margin ? button.left : button.right - width;
+      const left = Math.max(margin, Math.min(preferredLeft, viewportWidth - margin - width));
+      const height = menu.scrollHeight;
+      const below = viewportHeight - button.bottom - margin - 4;
+      const above = button.top - margin - 4;
+      const openUp = height > below && above > below;
+      const room = openUp ? above : below;
+      setPosition({
+        left,
+        top: openUp ? Math.max(margin, button.top - 4 - Math.min(height, room)) : button.bottom + 4,
+        maxHeight: Math.max(room, 120),
+      });
+    };
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return undefined;
     const items = () =>
-      Array.from(rootRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
+      Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
     items()[0]?.focus();
     const handleKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -28,7 +78,9 @@ export function OverflowMenu({ onExport, onDownload, onImportFile, onReset }: Ov
         buttonRef.current?.focus();
         return;
       }
-      if (!rootRef.current?.contains(document.activeElement)) return;
+      const inside = (node: Node | null) =>
+        Boolean(rootRef.current?.contains(node) || menuRef.current?.contains(node));
+      if (!inside(document.activeElement)) return;
       if (event.key === 'Tab') {
         // Padrão menu button (APG): Tab fecha o menu e segue a ordem a partir do botão.
         setOpen(false);
@@ -53,7 +105,10 @@ export function OverflowMenu({ onExport, onDownload, onImportFile, onReset }: Ov
       }
     };
     const handlePointer = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (!rootRef.current?.contains(target) && !menuRef.current?.contains(target)) {
+        setOpen(false);
+      }
     };
     window.addEventListener('keydown', handleKey);
     window.addEventListener('pointerdown', handlePointer);
@@ -63,19 +118,33 @@ export function OverflowMenu({ onExport, onDownload, onImportFile, onReset }: Ov
     };
   }, [open]);
 
-  const item = (icon: IconName, label: string, onClick: () => void, danger = false) => (
+  const item = (
+    icon: IconName,
+    label: string,
+    onClick: () => void,
+    danger = false,
+    hint?: string,
+    warn = false
+  ) => (
     <button
       type="button"
       role="menuitem"
       tabIndex={-1}
-      className={`menu-item${danger ? ' danger' : ''}`}
+      className={`menu-item${danger ? ' danger' : ''}${warn ? ' warn' : ''}`}
       onClick={() => {
         setOpen(false);
         onClick();
       }}
     >
       <Icon name={icon} />
-      {label}
+      {hint ? (
+        <span className="menu-text">
+          {label}
+          <small>{hint}</small>
+        </span>
+      ) : (
+        label
+      )}
     </button>
   );
 
@@ -84,12 +153,15 @@ export function OverflowMenu({ onExport, onDownload, onImportFile, onReset }: Ov
       <button
         ref={buttonRef}
         type="button"
-        className="iconbtn"
-        aria-label={t('menu.open')}
+        className={`iconbtn${backup?.due ? ' has-dot' : ''}`}
+        aria-label={t(backup?.due ? 'menu.openDue' : 'menu.open')}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          setPosition({ visibility: 'hidden' });
+          setOpen((value) => !value);
+        }}
         onKeyDown={(event) => {
           if (event.key === 'ArrowDown' && !open) {
             event.preventDefault();
@@ -99,14 +171,44 @@ export function OverflowMenu({ onExport, onDownload, onImportFile, onReset }: Ov
       >
         <Icon name="more" />
       </button>
-      {open ? (
-        <div className="menu" role="menu" id={menuId} aria-label={t('menu.open')}>
-          {item('share', t('menu.export'), onExport)}
-          {item('download', t('menu.download'), onDownload)}
-          {item('file', t('menu.import'), () => fileRef.current?.click())}
-          {item('trash', t('menu.reset'), onReset, true)}
-        </div>
-      ) : null}
+      {open
+        ? createPortal(
+            <div
+              ref={menuRef}
+              className="menu"
+              role="menu"
+              id={menuId}
+              aria-label={t('menu.open')}
+              style={position}
+            >
+              {item('share', t('menu.export'), onExport, false, t('menu.exportHint'))}
+              {item(
+                'download',
+                t('menu.download'),
+                onDownload,
+                false,
+                backup
+                  ? backup.due
+                    ? `${backup.hint}. ${t('backup.due')}`
+                    : backup.hint
+                  : undefined,
+                backup?.due
+              )}
+              {item(
+                'file',
+                t('menu.import'),
+                () => fileRef.current?.click(),
+                false,
+                t('menu.importHint')
+              )}
+              {onShortcuts
+                ? item('list', t('menu.shortcuts'), onShortcuts, false, t('menu.shortcutsHint'))
+                : null}
+              {item('trash', t('menu.reset'), onReset, true)}
+            </div>,
+            document.body
+          )
+        : null}
       <input
         ref={fileRef}
         className="sr-only"

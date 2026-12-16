@@ -215,6 +215,22 @@
   font-weight: 600;
 }
 
+.capture-review-note {
+  font-size: var(--t-14);
+  color: var(--ink-2);
+}
+
+.capture-review-note.warn {
+  color: var(--warn);
+}
+
+.capture-review-unknown {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
 .capture-review-error {
   color: var(--over);
   font-size: var(--t-14);
@@ -262,7 +278,7 @@
   padding: var(--s-4) var(--mpad) var(--s-2);
   background: var(--receita);
   color: var(--on-brand);
-  font-size: 18px;
+  font-size: 1.125rem;
   font-weight: 700;
 }
 
@@ -302,7 +318,7 @@
 }
 
 .field.modal-hero .hero-input b {
-  font-size: 34px;
+  font-size: 2.125rem;
   font-weight: 700;
 }
 
@@ -313,7 +329,7 @@
   border-radius: 0;
   background: transparent;
   color: var(--on-brand);
-  font-size: 38px;
+  font-size: 2.375rem;
   font-weight: 700;
   letter-spacing: -1px;
   font-variant-numeric: tabular-nums;
@@ -361,7 +377,7 @@
 .segmented [role='radio'] {
   min-height: var(--touch);
   border-radius: 10px;
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 600;
   color: var(--ink-2);
 }
@@ -387,4 +403,52 @@
 .field-hint {
   font-size: var(--t-13);
   color: var(--ink-3);
+}
+
+/* Campo de valor com o aviso logo abaixo (negativo, acima do limite). */
+.money-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.field-warn {
+  font-size: var(--t-13);
+  line-height: 1.35;
+  color: var(--warn);
+}
+
+/* Dica que ocupa a linha inteira da grade (ex.: "Paga no cartão?", USO-25). */
+.form-grid > .form-span {
+  grid-column: 1 / -1;
+  order: 1;
+}
+
+/* TELAS-20: primeiro Voltar com algo digitado. */
+.modal-backnote {
+  margin: 0 0 var(--s-3);
+  padding: 8px 12px;
+  border-radius: var(--r-md);
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: var(--t-14);
+  font-weight: 500;
+}
+
+/* TELAS-29: campos obrigatórios com * no rótulo (o leitor de tela ouve pelo `required`). */
+.field:has(> input:required) > span:first-child::after,
+.field:has(input:required) > label::after {
+  content: ' *' / '';
+  color: var(--over);
+}
+
+.form-required-note {
+  margin: 0 0 var(--s-2);
+  font-size: var(--t-12);
+  color: var(--ink-2);
+}
+
+.form-required-note:not(:has(~ * input:required)) {
+  display: none;
 }

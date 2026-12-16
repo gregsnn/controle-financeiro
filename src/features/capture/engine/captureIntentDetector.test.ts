@@ -30,7 +30,7 @@ describe('capture intent detector', () => {
     expect(result.draft.intent).toBe('markAsPaid');
     expect(result.draft.confidence).toBe('low');
     expect(result.draft.missingFields).toEqual(['target']);
-    expect(result.draft.warnings).toContain('Baixa ambigua: revise o item que foi pago.');
+    expect(result.draft.warnings).toContain('Não sei qual conta foi paga. Escolha na lista.');
   });
 
   it.each([

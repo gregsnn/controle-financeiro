@@ -13,8 +13,12 @@ export function sentenceCase(value: string): string {
   return lower.charAt(0).toUpperCase() + lower.slice(1);
 }
 
-/** Só a primeira letra em maiúscula, o resto como veio ("padaria" → "Padaria", "FH6" fica). */
+/**
+ * Só a primeira letra em maiúscula, o resto como veio ("padaria" → "Padaria", "FH6" fica).
+ * Marcas que começam em minúscula seguida de maiúscula ficam como são ("iFood", "iPhone").
+ */
 export function capitalizeFirst(value: string): string {
+  if (/^\p{Ll}\p{Lu}/u.test(value)) return value;
   return value.charAt(0).toLocaleUpperCase('pt-BR') + value.slice(1);
 }
 

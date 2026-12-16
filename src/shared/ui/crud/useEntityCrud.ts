@@ -1,4 +1,6 @@
 import { useRef, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react';
+import { announce } from '../announce';
+import { t as tBoard } from './i18n';
 
 export type CrudMode = 'create' | 'edit';
 
@@ -19,10 +21,14 @@ function focusFirstInvalid(target: EventTarget | null | undefined) {
   invalid?.focus();
 }
 
+/** Desfaz uma remoção (encerrar/excluir). */
+export type UndoRemoval = () => void;
+
 export interface EntityCrudActions<TPayload> {
   add: (payload: TPayload) => Promise<void> | void;
   update: (id: string, payload: TPayload) => Promise<void> | void;
-  remove: (id: string) => Promise<void> | void;
+  /** Pode devolver a função que desfaz a remoção (o "Desfazer" do aviso). */
+  remove: (id: string) => Promise<void | UndoRemoval> | void | UndoRemoval;
 }
 
 export interface UseEntityCrudOptions<TItem extends { id: string }, TForm, TPayload> {
@@ -43,6 +49,15 @@ export interface UseEntityCrudOptions<TItem extends { id: string }, TForm, TPayl
   /** Depois de gravar com sucesso (ex.: salvar preferências). */
   onSaved?: (payload: TPayload, mode: CrudMode) => void;
 }
+
+const savedAnnouncement = (payload: unknown, mode: CrudMode) => {
+  const name =
+    payload && typeof payload === 'object' && 'name' in payload
+      ? String((payload as { name: unknown }).name ?? '').trim()
+      : '';
+  if (!name) return tBoard('saved.plain');
+  return tBoard(mode === 'edit' ? 'saved.edit' : 'saved.create', { name });
+};
 
 /**
  * Padrão único de CRUD (lista, formulário em modal e confirmação de exclusão)
@@ -98,6 +113,8 @@ export function useEntityCrud<TItem extends { id: string }, TForm, TPayload>({
       if (modal.mode === 'edit' && modal.itemId) await actions.update(modal.itemId, payload);
       else await actions.add(payload);
       onSaved?.(payload, modal.mode);
+      // TELAS-31: o leitor de tela ouve que salvou (o formulário fecha e some da tela).
+      announce(savedAnnouncement(payload, modal.mode));
       setModal(null);
       setForm(emptyForm());
     } finally {
@@ -105,9 +122,10 @@ export function useEntityCrud<TItem extends { id: string }, TForm, TPayload>({
     }
   };
 
-  const confirmDelete = async () => {
-    if (deleteTarget) await actions.remove(deleteTarget.id);
+  const confirmDelete = async (): Promise<UndoRemoval | undefined> => {
+    const undo = deleteTarget ? await actions.remove(deleteTarget.id) : undefined;
     setDeleteTarget(null);
+    return typeof undo === 'function' ? undo : undefined;
   };
 
   return {

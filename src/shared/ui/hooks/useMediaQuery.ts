@@ -17,3 +17,8 @@ export function useMediaQuery(query: string): boolean {
 export const DESKTOP_QUERY = '(min-width: 1024px)';
 
 export const useIsDesktop = () => useMediaQuery(DESKTOP_QUERY);
+
+/** Monitor ultrawide (TELAS-13): Hoje em 3 colunas. */
+export const WIDE_QUERY = '(min-width: 2400px)';
+
+export const useIsWide = () => useMediaQuery(WIDE_QUERY);

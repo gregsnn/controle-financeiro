@@ -32,7 +32,7 @@ describe('EntriesScreen', () => {
   it('agrupa por dia com total e rótulos Hoje/Ontem', async () => {
     await renderWithStore(<EntriesScreen />, { now: TODAY, data });
 
-    expect(screen.getByText('4 gastos variáveis no mês, R$ 544,70')).toBeInTheDocument();
+    expect(screen.getByText('4 gastos em dezembro: R$ 544,70')).toBeInTheDocument();
     const todayGroup = screen.getByRole('region', { name: 'Hoje, segunda 14' });
     expect(within(todayGroup).getByText('R$ 46,40')).toBeInTheDocument();
     expect(within(todayGroup).getByText('Nubank')).toBeInTheDocument();
@@ -55,14 +55,14 @@ describe('EntriesScreen', () => {
     expect(screen.queryByText('Padaria')).not.toBeInTheDocument();
   });
 
-  it('Por categoria mostra a barra e abre a lista com os valores', async () => {
+  it('Por categoria mostra a barra e, como legenda, a lista com os valores', async () => {
     await renderWithStore(<EntriesScreen />, { now: TODAY, data });
 
-    const toggle = screen.getByRole('button', { name: /Por categoria/ });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('img', { name: /Gastos do mês por categoria/ })).toBeInTheDocument();
+    const block = screen.getByRole('region', { name: 'Por categoria' });
+    expect(
+      within(block).getByRole('img', { name: /Por categoria, só os gastos/i })
+    ).toBeInTheDocument();
+    expect(within(block).getAllByRole('listitem').length).toBeGreaterThan(0);
   });
 
   it('excluir pede confirmação na linha e oferece Desfazer', async () => {
@@ -74,17 +74,17 @@ describe('EntriesScreen', () => {
       { now: TODAY, data }
     );
 
-    const row = screen.getByRole('button', { name: /Uber/ });
-    expect(row).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(row);
-    expect(row).toHaveAttribute('aria-expanded', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Excluir Uber, R$ 27,90?');
-    fireEvent.click(screen.getByRole('button', { name: 'Manter' }));
+    // TELAS-08: no celular o gasto abre numa folha de baixo, com Editar e Excluir.
+    fireEvent.click(screen.getByRole('button', { name: /Uber/ }));
+    const sheet = screen.getByRole('dialog', { name: 'Uber' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Excluir' }));
+    expect(within(sheet).getByRole('alert')).toHaveTextContent('Excluir Uber, R$ 27,90?');
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Cancelar' }));
     expect(store.getState().data.variableExpenses).toHaveLength(4);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Excluir' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Excluir' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(store.getState().data.variableExpenses).toHaveLength(3);
     expect(screen.getByRole('status')).toHaveTextContent('Excluído.');
 
@@ -99,16 +99,8 @@ describe('EntriesScreen', () => {
     ).toBeInTheDocument();
   });
 
-  it('novo gasto pelo formulário guarda as preferências do último lançamento', async () => {
-    const { store } = await renderWithStore(<EntriesScreen />, {
-      now: TODAY,
-      data: { cards: [card()] },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Novo gasto' }));
-    const dialog = screen.getByRole('dialog', { name: 'Novo gasto' });
-    fireEvent.change(within(dialog).getByLabelText('Descrição'), { target: { value: 'Café' } });
-    fireEvent.change(within(dialog).getByLabelText('Valor'), { target: { value: '8,50' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Adicionar gasto' }));
-    expect(store.getState().data.variableExpenses[0]).toMatchObject({ name: 'Café', amount: 8.5 });
+  it('não tem mais "Novo gasto": registrar é pelo Anotar gasto (TELAS-09)', async () => {
+    await renderWithStore(<EntriesScreen />, { now: TODAY, data: { cards: [card()] } });
+    expect(screen.queryByRole('button', { name: 'Novo gasto' })).not.toBeInTheDocument();
   });
 });

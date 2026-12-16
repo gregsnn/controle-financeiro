@@ -5,11 +5,15 @@ import { parseMonthKey } from '../lib/dates';
 import { memoizeByRefs } from '../lib/memo';
 import { buildMonthView } from '../selectors/buildMonth';
 import {
+  billStatus,
   projectCardBill,
   selectCardCycle,
   selectCardBillGaps,
-  selectClosedCycle,
+  selectEarlierBills,
+  selectPayableBill,
+  type BillStatus,
   type CardBillGap,
+  type CardCycleBill,
   type OpenCycle,
   type ProjectedCardBill,
 } from '../selectors/cardCycle';
@@ -26,6 +30,7 @@ export const selectTheme = (state: StoreState) => state.data.settings.theme;
 export const selectFixedExpenses = (state: StoreState) => state.data.fixedExpenses;
 export const selectVariableExpenses = (state: StoreState) => state.data.variableExpenses;
 export const selectInstallments = (state: StoreState) => state.data.installments;
+export const selectRevenues = (state: StoreState) => state.data.revenues;
 export const selectMonthOverrides = (state: StoreState) => state.data.monthOverrides;
 
 const viewDate = memoizeByRefs((viewMonth: string) => parseMonthKey(viewMonth));
@@ -156,19 +161,40 @@ export const selectViewMonthBillGaps = (state: StoreState) =>
     state.viewMonth
   );
 
+const firstUse = memoizeByRefs((items: StoreState['data']['variableExpenses']) =>
+  items.reduce<string | null>(
+    (first, item) =>
+      item.deletedAt || !item.date || (first !== null && item.date >= first) ? first : item.date,
+    null
+  )
+);
+
+/**
+ * Data do primeiro gasto anotado (qualquer mês), ou `null` sem nenhum: o "início do uso"
+ * do esperado no mês corrente (DADOS-33/41).
+ */
+export const selectFirstUse = (state: StoreState) => firstUse(state.data.variableExpenses);
+
 const monthMargin = memoizeByRefs(
-  (view: MonthView, viewMonth: string, today: string, gaps: CardBillGap[]) =>
+  (view: MonthView, viewMonth: string, today: string, gaps: CardBillGap[], first: string | null) =>
     selectMonthMargin({
       monthView: view,
       monthKey: viewMonth,
       today,
       billGap: gaps.reduce((total, item) => total + Math.round(item.gap * 100), 0) / 100,
+      firstUse: first,
     })
 );
 
 /** Margem do mês visualizado (Hoje, impacto da captura e menu lateral). */
 export const selectViewMonthMargin = (state: StoreState) =>
-  monthMargin(selectMonthView(state), state.viewMonth, state.today, selectViewMonthBillGaps(state));
+  monthMargin(
+    selectMonthView(state),
+    state.viewMonth,
+    state.today,
+    selectViewMonthBillGaps(state),
+    selectFirstUse(state)
+  );
 
 const dailySpend = memoizeByRefs((view: MonthView, viewMonth: string) =>
   selectDailySpend(view, viewMonth)
@@ -191,24 +217,29 @@ const cardProjections = memoizeByRefs(
     cards.map((card) => {
       const data = { fixedExpenses, variableExpenses, installments, monthOverrides };
       const cycle = selectCardCycle(card, viewMonth, today);
-      const closedCycle = selectClosedCycle(card, viewMonth, today);
+      const bill = projectCardBill(card, cycle, data);
       return {
         card,
         cycle,
-        bill: projectCardBill(card, cycle, data),
-        closed: closedCycle
-          ? { cycle: closedCycle, bill: projectCardBill(card, closedCycle, data) }
-          : null,
+        bill,
+        status: billStatus(card, cycle, bill, monthOverrides, today),
+        // Faturas anteriores não pagas só aparecem no mês corrente (DADOS-19).
+        earlier: viewMonth === today.slice(0, 7) ? selectEarlierBills(card, data, today) : [],
       };
     })
 );
 
 export interface CardProjection {
   card: StoreState['data']['cards'][number];
+  /** Ciclo mostrado: o aberto hoje, no mês corrente; nos outros, o que fecha no mês visto. */
   cycle: OpenCycle;
   bill: ProjectedCardBill;
-  /** Fatura que fechou neste mês antes de hoje (só no mês corrente). */
-  closed: { cycle: OpenCycle; bill: ProjectedCardBill } | null;
+  status: BillStatus;
+  /**
+   * Faturas de ciclos anteriores que ainda pedem atenção (fechadas ou vencidas e não
+   * pagas; a que fechou neste mês, mesmo paga). Mais antiga primeiro; só no mês corrente.
+   */
+  earlier: CardCycleBill[];
 }
 
 /**
@@ -218,6 +249,41 @@ export interface CardProjection {
 export const selectCardProjections = (state: StoreState) =>
   cardProjections(
     selectCards(state),
+    state.data.fixedExpenses,
+    state.data.variableExpenses,
+    state.data.installments,
+    state.data.monthOverrides,
+    state.viewMonth,
+    state.today
+  );
+
+const payableBills = memoizeByRefs(
+  (
+    cards: StoreState['data']['cards'],
+    fixedExpenses: StoreState['data']['fixedExpenses'],
+    variableExpenses: StoreState['data']['variableExpenses'],
+    installments: StoreState['data']['installments'],
+    monthOverrides: StoreState['data']['monthOverrides'],
+    viewMonth: string,
+    today: string
+  ): Record<string, CardCycleBill> =>
+    Object.fromEntries(
+      cards.map((card) => [
+        card.id,
+        selectPayableBill(
+          card,
+          { fixedExpenses, variableExpenses, installments, monthOverrides },
+          viewMonth,
+          today
+        ),
+      ])
+    )
+);
+
+/** A fatura que "paguei {cartão}" marca, por cartão (a anterior não paga, ou a mostrada). */
+export const selectPayableBills = (state: StoreState) =>
+  payableBills(
+    state.data.cards,
     state.data.fixedExpenses,
     state.data.variableExpenses,
     state.data.installments,

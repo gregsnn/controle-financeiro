@@ -131,7 +131,7 @@ describe('capture parser primitives', () => {
 
     expect(result.draft.intent).toBe('installment');
     expect(result.draft.fields).toMatchObject({
-      description: 'iphone 16 pro',
+      description: 'iPhone 16 pro',
       amount: 400,
       amountRole: 'installmentValue',
       day: 1,

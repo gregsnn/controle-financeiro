@@ -46,9 +46,13 @@ export function buildCardPayload(form: CardFormState): CardFormPayload | null {
   };
 }
 
-/** Cartão novo a partir do formulário (id derivado do nome, cor do banco detectada). */
-export function createCard(payload: CardFormPayload): CardBillItem {
+/**
+ * Cartão novo a partir do formulário (id derivado do nome, cor do banco detectada). Guarda
+ * o dia do cadastro: faturas que venceram antes dele não são cobradas (DADOS-25).
+ */
+export function createCard(payload: CardFormPayload, today?: string): CardBillItem {
   const card: CardBillItem = { id: createCardId(payload.name), name: payload.name };
+  if (today) card.createdOn = today;
   const color = detectBankColor(payload.name);
   if (color) card.color = color;
   if (payload.dueDay !== null) card.dueDay = payload.dueDay;

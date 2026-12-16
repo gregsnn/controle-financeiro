@@ -47,3 +47,13 @@ export function daysInMonth(key: string): number {
 export function nowISO(): string {
   return new Date().toISOString();
 }
+
+/**
+ * Dia em que um compromisso do dia `day` cai no mês `key`: o dia 31 em fevereiro vira o
+ * último dia do mês (28 ou 29), como a fatura do cartão já fazia. `null` sem dia.
+ */
+export function effectiveDay(day: number | null | undefined, key: string): number | null {
+  const value = Number(day);
+  if (!Number.isInteger(value) || value < 1) return null;
+  return Math.min(value, daysInMonth(key));
+}

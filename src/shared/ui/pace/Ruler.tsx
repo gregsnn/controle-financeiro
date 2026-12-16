@@ -37,7 +37,7 @@ export function Ruler({ V, L, E, day, D, status, withReading = true }: RulerProp
       : status === 'over' && V > L
         ? t('ruler.readOver', money)
         : diff <= 0
-          ? t('ruler.readBelow', { ...money, diff: formatBRL(diff) })
+          ? t('ruler.readBelow', { ...money, diff: formatBRL(Math.abs(diff)) })
           : t('ruler.readAbove', { ...money, diff: formatBRL(diff) });
 
   return (

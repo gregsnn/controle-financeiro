@@ -75,7 +75,7 @@ describe('margem com fatura acima do lançado', () => {
     variableExpenses: [variable('mercado', '2026-12-10', 1002.35)],
   } as unknown as MonthView;
 
-  it('a diferença sai da sobra e acende o vermelho', () => {
+  it('a diferença sai da sobra e acende o alerta (DADOS-23: "Apertando", não "Estourou", com sobra)', () => {
     const base = selectMonthMargin({ monthView: view, monthKey: '2026-12', today: '2026-12-14' });
     const withGap = selectMonthMargin({
       monthView: view,
@@ -87,7 +87,9 @@ describe('margem com fatura acima do lançado', () => {
     expect(withGap.G).toBe(3510.05);
     expect(withGap.V).toBe(1002.35);
     expect(withGap.S).toBeCloseTo(387.6, 2);
-    expect(withGap.status).toBe('over');
+    expect(withGap.status).toBe('warn');
+    // DADOS-22: a diferença para o previsto conta a fatura acima do lançado.
+    expect(withGap.diff).toBeCloseTo(1002.35 + 3510.05 - withGap.Ereal, 2);
   });
 
   it('o impacto ao vivo mantém a fatura na conta', () => {

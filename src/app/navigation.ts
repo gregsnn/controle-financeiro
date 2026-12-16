@@ -28,12 +28,16 @@ export interface Route {
 
 const ROUTE_IDS = new Set<string>(DESTINATIONS.map((destination) => destination.id));
 
+/** Nomes alternativos: a tela Compromissos virou "Contas do mês" (`#/contas` também abre). */
+const ROUTE_ALIASES: Record<string, RouteId> = { contas: 'compromissos' };
+
 /** Lê a rota do hash. Links de importação (`#import=`) e hashes desconhecidos caem em Hoje. */
 export function parseRoute(hash: string): Route {
   const match = /^#\/([a-z]+)(?:\?(.*))?$/.exec(hash);
-  if (!match || !ROUTE_IDS.has(match[1])) return { id: DEFAULT_ROUTE, params: {} };
+  const id = match ? (ROUTE_ALIASES[match[1]] ?? match[1]) : '';
+  if (!match || !ROUTE_IDS.has(id)) return { id: DEFAULT_ROUTE, params: {} };
   const params = Object.fromEntries(new URLSearchParams(match[2] ?? ''));
-  return { id: match[1] as RouteId, params };
+  return { id: id as RouteId, params };
 }
 
 export function routeHash(id: RouteId, params: Record<string, string> = {}): string {

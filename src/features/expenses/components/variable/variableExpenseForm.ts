@@ -22,7 +22,10 @@ export type VariableExpenseFormState = {
   category: string;
   paymentMethod: string;
   card: string;
-  paid: string;
+  /** Legado: o pago do gasto vem da forma de pagamento (DADOS-39), não de um campo. */
+  paid?: string;
+  /** A pessoa escolheu a categoria: o nome para de sugerir outra. */
+  categoryChosen?: boolean;
   /** Não aparece no formulário, mas é preservada ao editar (ex.: notas do cupom lido). */
   notes: string;
 };
@@ -108,7 +111,6 @@ export function emptyVariableExpenseForm(
     category: preferences.category || 'outro',
     paymentMethod,
     card: defaultCardId,
-    paid: paymentMethod === 'cartao' ? 'false' : 'true',
     notes: '',
   };
 }
@@ -123,7 +125,7 @@ export function variableExpenseToForm(item: VariableExpense): VariableExpenseFor
     category: item.category || 'outro',
     paymentMethod: item.paymentMethod === 'cartao' ? 'cartao' : item.paymentMethod || 'pix',
     card: item.card || '',
-    paid: item.paid ? 'true' : 'false',
+    categoryChosen: true,
     notes: item.notes || '',
   };
 }
@@ -145,7 +147,8 @@ export function buildVariableExpensePayload(
     category: form.category || 'outro',
     paymentMethod,
     card: paymentMethod === 'cartao' ? form.card || null : null,
-    paid: form.paid === 'true',
+    // DADOS-39: o "pago" do gasto não é um campo. Cartão é pago com a fatura; o resto já saiu.
+    paid: paymentMethod !== 'cartao',
     notes: form.notes,
   };
 }
@@ -153,7 +156,12 @@ export function buildVariableExpensePayload(
 /** Rótulo do pagamento na lista: nome do cartão ou meio conhecido (desconhecido → Boleto). */
 export function variablePaymentLabel(item: VariableExpense, cardLabelMap: Record<string, string>) {
   if (item.paymentMethod === 'cartao') return cardLabelMap[item.card || ''] || 'Cartão';
-  if (item.paymentMethod === 'pix' || item.paymentMethod === 'debito') {
+  if (
+    item.paymentMethod === 'pix' ||
+    item.paymentMethod === 'debito' ||
+    item.paymentMethod === 'dinheiro' ||
+    item.paymentMethod === 'vale'
+  ) {
     return PAYMENT_METHOD_LABELS[item.paymentMethod];
   }
   return PAYMENT_METHOD_LABELS.boleto;
@@ -161,4 +169,21 @@ export function variablePaymentLabel(item: VariableExpense, cardLabelMap: Record
 
 export function formatExpenseDate(date: string | undefined, fallback: string) {
   return date ? date.split('-').reverse().join('/') : fallback;
+}
+
+/**
+ * Faixa de datas aceita para um gasto (DADOS-40): até 10 anos para trás e até 1 ano à
+ * frente de hoje. Um ano digitado errado (2099) gravava o gasto longe, sem aviso.
+ */
+export function variableDateRange(today: string): { min: string; max: string } {
+  const year = Number(today.slice(0, 4));
+  const rest = today.slice(4);
+  const max = rest === '-02-29' ? `${year + 1}-02-28` : `${year + 1}${rest}`;
+  return { min: `${year - 10}-01-01`, max };
+}
+
+export function isDateInRange(date: string, today: string): boolean {
+  if (!date) return true;
+  const { min, max } = variableDateRange(today);
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= min && date <= max;
 }

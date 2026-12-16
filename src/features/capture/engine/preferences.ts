@@ -149,18 +149,38 @@ export function applyCapturePreferences(
   if (preferredCategory && context.categories[preferredCategory]) {
     nextFields.category = preferredCategory;
   }
-  if (preferredCard && cardIds.has(preferredCard)) {
+  // DADOS-01: o que a frase diz vence o que o app aprendeu. Forma de pagamento ou cartão
+  // escritos ("uber 23 nubank", "farmácia 45,90 débito") não são trocados pela última usada;
+  // a preferência só preenche o que a frase não disse.
+  const writtenPayment = Boolean(fields.paymentMethod);
+  const writtenCard = Boolean(fields.card);
+  const canUseCard = !writtenPayment || fields.paymentMethod === 'cartao';
+  if (!writtenCard && canUseCard && preferredCard && cardIds.has(preferredCard)) {
     nextFields.card = preferredCard;
   }
   // "Cartão" sem um cartão conhecido viraria um gasto no crédito de cartão nenhum.
   if (
+    !writtenPayment &&
+    !writtenCard &&
     preferredPayment &&
     paymentMethods.has(preferredPayment) &&
     (preferredPayment !== 'cartao' || nextFields.card)
   ) {
     nextFields.paymentMethod = preferredPayment;
   }
-  if (typeof preferences.lastRecurringByText[key] === 'boolean') {
+  // Cartão lembrado com forma lembrada que não é cartão (Pix): fica só a forma.
+  if (
+    !writtenCard &&
+    nextFields.card &&
+    nextFields.paymentMethod &&
+    nextFields.paymentMethod !== 'cartao'
+  ) {
+    delete nextFields.card;
+  }
+  if (
+    typeof fields.recurring !== 'boolean' &&
+    typeof preferences.lastRecurringByText[key] === 'boolean'
+  ) {
     nextFields.recurring = preferences.lastRecurringByText[key];
   }
 

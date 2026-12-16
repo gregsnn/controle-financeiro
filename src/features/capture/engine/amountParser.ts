@@ -6,6 +6,13 @@ export interface ParsedAmount {
   raw: string;
   /** "-50": estorno/crédito não é gasto; a captura recusa em vez de gravar 50 positivo. */
   negative?: boolean;
+  /** "mercado 0": a pessoa escreveu zero (a mensagem diz que precisa ser maior que zero). */
+  zero?: boolean;
+  /**
+   * Número entre duas palavras que podiam ser nome de produto ("uber 15 xyz"): fica como
+   * valor (antes era descartado e a frase perdia o valor), mas pede conferência.
+   */
+  doubtful?: boolean;
 }
 
 const isNegativeToken = (raw: string) => /^[-−–]\s*(?:r\$\s*)?\d/i.test(raw);
@@ -61,13 +68,29 @@ const MODEL_CONTEXT_STOP_WORDS = new Set([
   ...AMOUNT_NOISE_WORDS,
 ]);
 
-function looksLikeModelWord(value?: string) {
+function looksLikeModelWord(value: string | undefined, extra: ReadonlySet<string>) {
   const cleaned = value?.replace(/[^\w]/g, '');
-  return Boolean(cleaned && /^[a-zA-Z]+$/.test(cleaned) && !MODEL_CONTEXT_STOP_WORDS.has(cleaned));
+  return Boolean(
+    cleaned &&
+    /^[a-zA-Z]+$/.test(cleaned) &&
+    !MODEL_CONTEXT_STOP_WORDS.has(cleaned) &&
+    !extra.has(cleaned)
+  );
 }
 
-export function parseAmount(input: string): ParsedAmount | null {
+const NO_WORDS: ReadonlySet<string> = new Set();
+
+/**
+ * Valor da frase. `knownWords` são palavras que a frase pode ter além do nome (nomes e
+ * apelidos dos cartões cadastrados): ao redor do número, elas não o tornam "modelo".
+ */
+export function parseAmount(
+  input: string,
+  knownWords: ReadonlySet<string> = NO_WORDS
+): ParsedAmount | null {
   const tokens = tokenizeCaptureText(input);
+  let modelCandidate: ParsedAmount | null = null;
+  let zero: ParsedAmount | null = null;
 
   for (let index = 0; index < tokens.length; index += 1) {
     const token = tokens[index];
@@ -84,9 +107,13 @@ export function parseAmount(input: string): ParsedAmount | null {
     if (/^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test(token.normalized)) continue;
     if (
       /^\d+$/.test(token.normalized) &&
-      looksLikeModelWord(previous) &&
-      looksLikeModelWord(next)
+      looksLikeModelWord(previous, knownWords) &&
+      looksLikeModelWord(next, knownWords)
     ) {
+      const value = parseNumericValue(token.raw);
+      if (value !== null && !modelCandidate) {
+        modelCandidate = { amount: value, raw: token.raw, doubtful: true };
+      }
       continue;
     }
     if (previous === 'dia' || previous === 'vence' || next === 'vezes') continue;
@@ -98,6 +125,10 @@ export function parseAmount(input: string): ParsedAmount | null {
       continue;
     }
 
+    if (/^(?:r\$)?0+(?:[.,]0+)?$/i.test(token.normalized) && !zero) {
+      zero = { amount: 0, raw: token.raw, zero: true };
+      continue;
+    }
     const amount = parseNumericValue(token.raw);
     if (amount !== null) {
       const multiplier = next === 'mil' ? 1000 : 1;
@@ -107,5 +138,6 @@ export function parseAmount(input: string): ParsedAmount | null {
     }
   }
 
-  return null;
+  // Nunca perder o número só porque sobrou uma palavra desconhecida (DADOS-05).
+  return modelCandidate ?? zero;
 }
