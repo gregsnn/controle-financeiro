@@ -36,6 +36,10 @@ npm run dev              # o app (porta 3000) repassa /api para a API
 npm run test:server      # testes da API contra o Postgres de TEST_DATABASE_URL
 ```
 
+Para usar o app com login localmente, ponha `VITE_BACKEND=api` no `.env`. Em produção, o
+`Dockerfile` gera uma imagem só (app + API) e `deploy/` sobe tudo numa VM com HTTPS e backup
+diário: veja [deploy/README.md](deploy/README.md).
+
 ## Onde está cada coisa
 
 Ver [ARCHITECTURE.md](ARCHITECTURE.md).

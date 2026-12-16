@@ -11,6 +11,8 @@ export interface Config {
   trustProxy: boolean;
   /** Se definida, só estes e-mails podem criar conta (o app é para poucas pessoas). */
   allowedEmails: string[] | null;
+  /** Pasta com o app já compilado (`dist`): o servidor entrega app e API no mesmo endereço. */
+  staticDir: string | null;
 }
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
@@ -31,5 +33,6 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
           .map((item) => item.trim().toLowerCase())
           .filter(Boolean)
       : null,
+    staticDir: env.STATIC_DIR || null,
   };
 }
