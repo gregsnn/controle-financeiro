@@ -143,3 +143,50 @@ describe('writeQueue', () => {
     Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
   });
 });
+
+describe('writeQueue no modo com servidor', () => {
+  const memoryStorage = () => {
+    const map = new Map<string, string>();
+    return {
+      map,
+      getItem: (key: string) => map.get(key) ?? null,
+      setItem: (key: string, value: string) => void map.set(key, value),
+      removeItem: (key: string) => void map.delete(key),
+    };
+  };
+
+  it('isUnsaved/hasUnsavedSettings acompanham o que ainda não gravou', async () => {
+    const repo = new InMemoryFinanceRepository();
+    const queue = createWriteQueue(repo, 10_000);
+    queue.put('variableExpenses', item('a', 1));
+    queue.putSettings({ theme: 'dark' });
+    expect(queue.isUnsaved('variableExpenses', 'a')).toBe(true);
+    expect(queue.isUnsaved('variableExpenses', 'b')).toBe(false);
+    expect(queue.hasUnsavedSettings()).toBe(true);
+    await queue.flush();
+    expect(queue.isUnsaved('variableExpenses', 'a')).toBe(false);
+    expect(queue.hasUnsavedSettings()).toBe(false);
+  });
+
+  it('close guarda o pendente no diário da conta e para de gravar; recover regrava tudo', async () => {
+    vi.useFakeTimers();
+    const storage = memoryStorage();
+    const repo = new InMemoryFinanceRepository();
+    const putMany = vi.spyOn(repo.variableExpenses, 'putMany');
+    const options = { journalStorage: storage, journalKey: 'conta-1', recoverOverwrite: true };
+    const queue = createWriteQueue(repo, 250, 5000, options);
+    queue.put('variableExpenses', item('a', 1));
+    queue.close();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(putMany).not.toHaveBeenCalled();
+    expect(storage.map.has('conta-1')).toBe(true);
+    expect(storage.map.has('cf.pendingWrites.v1')).toBe(false);
+
+    // O servidor tem uma versão com `updatedAt` "mais novo" (relógio dele): regrava mesmo assim.
+    await repo.variableExpenses.put({ ...item('a', 0), updatedAt: '2099-01-01T00:00:00.000Z' });
+    putMany.mockClear();
+    await createWriteQueue(repo, 250, 5000, options).recover?.();
+    expect(putMany).toHaveBeenCalledWith([item('a', 1)]);
+    expect(storage.map.has('conta-1')).toBe(false);
+  });
+});

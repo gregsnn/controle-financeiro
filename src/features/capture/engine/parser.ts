@@ -1,3 +1,4 @@
+import { createId } from '../../../shared/lib/ids';
 import { parseAmount } from './amountParser';
 import { cardWords, findUnknownBank } from './bankWords';
 import { matchCard } from './cardMatcher';
@@ -20,16 +21,11 @@ import type { CaptureContext, CaptureDraft, CaptureResult } from './types';
 
 const UNKNOWN_DESTINATION_LABEL = 'Revisar lançamento';
 
-function createCaptureId() {
-  const random = Math.random().toString(36).slice(2, 9);
-  return `capture_${Date.now().toString(36)}_${random}`;
-}
-
 export function createCaptureDraft(rawText: string): CaptureDraft {
   const normalizedText = rawText.trim();
 
   return {
-    id: createCaptureId(),
+    id: createId('capture'),
     rawText: normalizedText,
     intent: 'unknown',
     confidence: 'low',

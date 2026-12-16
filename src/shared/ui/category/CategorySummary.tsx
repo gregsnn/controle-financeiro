@@ -5,6 +5,7 @@ import { CATEGORY_LABELS, VARIABLE_CATEGORIES } from '../constants';
 import { CategoryTile, categoryKey } from './CategoryTile';
 import { t } from './i18n';
 import './categorySummary.css';
+import { toCents } from '../../lib/money';
 
 export interface CategoryTotal {
   key: string;
@@ -24,7 +25,7 @@ export function categoryTotals(
   const cents = new Map<string, number>();
   items.forEach((item) => {
     const key = categoryKey(item.category);
-    cents.set(key, (cents.get(key) ?? 0) + Math.round(Number(item.amount || 0) * 100));
+    cents.set(key, (cents.get(key) ?? 0) + toCents(item.amount));
   });
   return [...cents.entries()]
     .filter(([, value]) => value > 0)

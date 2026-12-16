@@ -1,7 +1,7 @@
 import type { FinanceData } from '../domain/types';
 
 /** Versão do formato dos dados (igual à versão do banco Dexie). */
-export const financeSchemaVersion = 6;
+export const financeSchemaVersion = 7;
 
 /** Única definição do estado vazio. */
 export function emptyFinanceData(): FinanceData {
@@ -15,7 +15,7 @@ export function emptyFinanceData(): FinanceData {
     settings: { theme: 'light' },
     meta: {
       schemaVersion: financeSchemaVersion,
-      createdAt: new Date(),
+      createdAt: new Date().toISOString(),
       lastResetAt: null,
     },
   };

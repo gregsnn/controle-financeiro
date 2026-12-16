@@ -47,4 +47,26 @@ describe('OverflowMenu (padrão menu button)', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     expect(button).toHaveFocus();
   });
+
+  it('com conta logada, mostra "Sair da conta" com o e-mail', () => {
+    const onLogout = vi.fn();
+    render(
+      <OverflowMenu
+        onExport={vi.fn()}
+        onDownload={vi.fn()}
+        onImportFile={vi.fn()}
+        onReset={vi.fn()}
+        account={{ email: 'greg@exemplo.com', onLogout }}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Mais opções' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Sair da conta/ }));
+    expect(onLogout).toHaveBeenCalled();
+  });
+
+  it('sem conta (dados só no navegador), não há "Sair da conta"', () => {
+    renderMenu();
+    fireEvent.click(screen.getByRole('button', { name: 'Mais opções' }));
+    expect(screen.queryByRole('menuitem', { name: /Sair da conta/ })).not.toBeInTheDocument();
+  });
 });

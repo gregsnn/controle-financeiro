@@ -1,7 +1,7 @@
 import { PAYMENT_METHOD_LABELS, isPaymentMethod } from '../../domain/constants';
 import type { CardBillItem } from '../../domain/types';
 import { normalizeCardName } from '../../lib/i18n';
-import { getExpenseCard } from '../../selectors/summarySelectors';
+import { getExpenseCard } from '../../selectors/expenseCard';
 import { faceStyle } from '../cardFace/CardFaceView';
 import { t } from './i18n';
 

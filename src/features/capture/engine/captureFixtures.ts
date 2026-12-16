@@ -5,8 +5,8 @@ import { CATEGORIES } from '../../../shared/ui/constants';
 export const captureTestContext: CaptureContext = {
   currentMonthKey: '2026-05',
   cards: [
-    { id: 'nubank', name: 'Nubank', dueDay: 12 },
-    { id: 'itau', name: 'Itau', dueDay: 10 },
+    { id: 'nubank', name: 'Nubank', dueDay: 12, closingDay: 6 },
+    { id: 'itau', name: 'Itau', dueDay: 10, closingDay: 4 },
     { id: 'sicredi', name: 'Sicredi', dueDay: 5 },
   ],
   categories: CATEGORIES,
@@ -18,10 +18,10 @@ export const captureMatrixContext: CaptureContext = {
   today: '2026-12-14',
   currentMonthKey: '2026-12',
   cards: [
-    { id: 'nubank', name: 'Nubank', dueDay: 12 },
-    { id: 'itau', name: 'Itaú', dueDay: 10 },
-    { id: 'inter', name: 'Inter', dueDay: 8 },
-    { id: 'c6', name: 'C6', dueDay: 20 },
+    { id: 'nubank', name: 'Nubank', dueDay: 12, closingDay: 6 },
+    { id: 'itau', name: 'Itaú', dueDay: 10, closingDay: 4 },
+    { id: 'inter', name: 'Inter', dueDay: 8, closingDay: 2 },
+    { id: 'c6', name: 'C6', dueDay: 20, closingDay: 14 },
   ],
   categories: {
     ...CATEGORIES,

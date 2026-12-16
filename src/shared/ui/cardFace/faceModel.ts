@@ -7,6 +7,7 @@ import type {
   ProjectedCardBill,
 } from '../../selectors/cardCycle';
 import { t } from './i18n';
+import { fromCents, sumMoney, toCents } from '../../lib/money';
 
 export const dayDiff = (from: string, to: string) => {
   const [y1, m1, d1] = from.split('-').map(Number);
@@ -168,8 +169,7 @@ export function faceModel({
   );
   const shown = pending[0] ?? { cycle, bill, status };
   const many = pending.length > 1;
-  const pendingSum =
-    pending.reduce((sum, item) => sum + Math.round(item.status.remaining * 100), 0) / 100;
+  const pendingSum = sumMoney(pending.map((item) => item.status.remaining));
   const value = many ? pendingSum : billShownValue(shown.status);
   const label = many
     ? t('face.closedMany', { count: pending.length })
@@ -181,7 +181,7 @@ export function faceModel({
     !many && manual !== null && manual - shown.bill.launched > 0.005 && manual > 0
       ? shown.bill.launched / manual
       : null;
-  const shownToPay = SETTLED.has(status.state) ? 0 : Math.round(status.remaining * 100);
+  const shownToPay = SETTLED.has(status.state) ? 0 : toCents(status.remaining);
 
   return {
     which: pending.length > 0 ? 'earlier' : 'shown',
@@ -200,6 +200,6 @@ export function faceModel({
       : (shown.cycle.dueDate ?? shown.cycle.end),
     dates: datesLine(shown.cycle, today, viewMonth),
     pendingEarlier: pending.length,
-    toPay: (Math.round(pendingSum * 100) + shownToPay) / 100,
+    toPay: fromCents(toCents(pendingSum) + shownToPay),
   };
 }

@@ -1,4 +1,5 @@
 import Dexie, { type Table, type Transaction } from 'dexie';
+import { cleanLegacyRefs, type LegacyLists } from '../../domain/legacyCleanup';
 import type {
   Card,
   FixedExpense,
@@ -8,46 +9,21 @@ import type {
   Synced,
   VariableExpense,
 } from '../../domain/types';
-import { legacyCardBillOverrides, migrateTheme, normalizeCards } from '../../domain/migrations';
-import { toMonthKey } from '../../lib/dates';
 
 export const FINANCE_DB_NAME = 'controle-financeiro-v2-db';
-export const PRE_V6_BACKUP_ID = 'pre-v6';
 
 export interface KeyValueRow {
   key: string;
   value: unknown;
 }
 
-export interface BackupRow {
-  id: string;
-  createdAt: string;
-  /** Conteúdo bruto de cada tabela antes da migração. */
-  tables: Record<string, unknown[]>;
-}
-
-const LEGACY_STORES = {
-  fixedExpenses: 'id,active,startMonth,endMonth',
-  variableExpenses: 'id,monthKey,date,paymentMethod,card,paid',
-  installments: 'id,active,startMonth,closedAt',
-  revenues: 'id,active,startMonth,endMonth',
-  monthOverrides: 'id,type,itemId,monthKey',
-  settings: 'key',
-  meta: 'key',
-};
-
-/** Tabelas de entidades com `updatedAt`/`deletedAt` a partir da v6. */
-export const ENTITY_TABLES = [
+const LEGACY_TABLES = [
+  'cards',
   'fixedExpenses',
   'variableExpenses',
   'installments',
-  'revenues',
   'monthOverrides',
-  'cards',
-] as const;
-
-/** Tabelas que existiam até a v5 (entram no snapshot `pre-v6`). */
-const V5_TABLES = Object.keys(LEGACY_STORES);
+] as const satisfies readonly (keyof LegacyLists)[];
 
 export class FinanceDatabase extends Dexie {
   fixedExpenses!: Table<Synced<FixedExpense>, string>;
@@ -58,17 +34,11 @@ export class FinanceDatabase extends Dexie {
   cards!: Table<Synced<Card>, string>;
   settings!: Table<KeyValueRow, string>;
   meta!: Table<KeyValueRow, string>;
-  backups!: Table<BackupRow, string>;
 
-  constructor(name: string = FINANCE_DB_NAME, now: () => Date = () => new Date()) {
+  constructor(name: string = FINANCE_DB_NAME) {
     super(name);
-    // Versões antigas mantidas para o Dexie saber migrar qualquer banco existente.
-    this.version(1).stores(LEGACY_STORES);
-    // Versão 2 removida (tabela importedTransactions descontinuada).
-    this.version(3).stores(LEGACY_STORES);
-    this.version(5).stores(LEGACY_STORES);
-
-    this.version(6)
+    // Só o formato atual. A v7 apaga a tabela de backups da v6 e limpa referências antigas.
+    this.version(7)
       .stores({
         fixedExpenses: 'id,active,startMonth,endMonth,updatedAt',
         variableExpenses: 'id,monthKey,date,paymentMethod,card,paid,updatedAt',
@@ -78,56 +48,31 @@ export class FinanceDatabase extends Dexie {
         cards: 'id,updatedAt',
         settings: 'key',
         meta: 'key',
-        backups: 'id',
+        backups: null,
       })
-      .upgrade((tx) => upgradeToV6(tx, now()));
+      .upgrade(upgradeToV7);
   }
 }
 
-/**
- * Migração v5 → v6, toda dentro da transação de upgrade: qualquer erro aborta
- * e o banco continua em v5, sem perda.
- * 1) snapshot de todas as tabelas em `backups['pre-v6']`;
- * 2) `updatedAt ??= now` e `deletedAt ??= null` em todas as entidades;
- * 3) `settings.cardBills` → tabela `cards` (a chave sai de settings);
- * 4) tema `'premium'` → `'dark'`, senão `'light'`.
- */
-export async function upgradeToV6(tx: Transaction, now: Date): Promise<void> {
-  const nowIso = now.toISOString();
-
-  const tables: Record<string, unknown[]> = {};
-  for (const name of V5_TABLES) {
-    tables[name] = await tx.table(name).toArray();
+/** Migração v6 → v7: troca nomes de cartão pelo id e tira do settings o que não é usado. */
+export async function upgradeToV7(tx: Transaction): Promise<void> {
+  const lists = Object.fromEntries(
+    await Promise.all(
+      LEGACY_TABLES.map(async (name) => [name, await tx.table(name).toArray()] as const)
+    )
+  ) as unknown as LegacyLists;
+  const cleaned = cleanLegacyRefs(lists);
+  for (const name of LEGACY_TABLES) {
+    const changed = (cleaned[name] as { id: string }[]).filter(
+      (item, index) => item !== (lists[name] as { id: string }[])[index]
+    );
+    if (changed.length > 0) await tx.table(name).bulkPut(changed);
   }
-  await tx.table('backups').put({ id: PRE_V6_BACKUP_ID, createdAt: nowIso, tables });
-
-  const settingsTable = tx.table<KeyValueRow, string>('settings');
-  const settingsRows = await settingsTable.toArray();
-  const settings = Object.fromEntries(settingsRows.map((row) => [row.key, row.value]));
-
-  const cards = normalizeCards(settings.cardBills);
-  if (cards.length > 0) await tx.table('cards').bulkPut(cards);
-
-  const overrides = (await tx.table('monthOverrides').toArray()) as MonthOverride[];
-  const targetMonth =
-    typeof settings.currentMonthKey === 'string' && /^\d{4}-\d{2}$/.test(settings.currentMonthKey)
-      ? settings.currentMonthKey
-      : toMonthKey(now);
-  const legacyOverrides = legacyCardBillOverrides(settings.cardBills, overrides, targetMonth);
-  if (legacyOverrides.length > 0) await tx.table('monthOverrides').bulkPut(legacyOverrides);
-
-  await settingsTable.bulkDelete(['cardBills', 'currentMonthKey']);
-  await settingsTable.put({ key: 'theme', value: migrateTheme(settings.theme) });
-
-  for (const name of ENTITY_TABLES) {
-    await tx
-      .table(name)
-      .toCollection()
-      .modify((item: { updatedAt?: string; deletedAt?: string | null }) => {
-        item.updatedAt ??= nowIso;
-        item.deletedAt ??= null;
-      });
+  const settings = tx.table<KeyValueRow, string>('settings');
+  await settings.bulkDelete(['cardBills', 'currentMonthKey']);
+  const theme = await settings.get('theme');
+  if (theme && theme.value !== 'dark' && theme.value !== 'light') {
+    await settings.put({ key: 'theme', value: theme.value === 'premium' ? 'dark' : 'light' });
   }
-
-  await tx.table('meta').put({ key: 'schemaVersion', value: 6 });
+  await tx.table('meta').put({ key: 'schemaVersion', value: 7 });
 }

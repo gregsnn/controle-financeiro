@@ -145,13 +145,10 @@ export function validateBackup(input: unknown): BackupValidationResult {
   const errors: string[] = [];
 
   // DADOS-03: um JSON qualquer ({"nome": "lista"}) passava sem erro e apagava tudo.
-  // Backup de verdade traz ao menos uma das tabelas do app (v3), ou os cartões em
-  // `settings.cardBills` (v2).
-  const settingsValue = root.settings;
-  const hasKnownTable =
-    KNOWN_TABLES.some((table) => Array.isArray(root[table])) ||
-    (isRecord(settingsValue) && Array.isArray(settingsValue.cardBills));
-  if (!hasKnownTable) return { ok: false, errors: [NOT_A_BACKUP] };
+  // Backup de verdade traz ao menos uma das tabelas do app.
+  if (!KNOWN_TABLES.some((table) => Array.isArray(root[table]))) {
+    return { ok: false, errors: [NOT_A_BACKUP] };
+  }
 
   checkTable(root, 'fixedExpenses', errors, (c) =>
     c
@@ -181,9 +178,8 @@ export function validateBackup(input: unknown): BackupValidationResult {
       .monthKey('closedAt', { optional: true })
   );
 
-  checkTable(root, 'revenues', errors, (c, record) => {
-    // Backups antigos usam `amount` no lugar de `baseAmount`.
-    c.id().finite(record.baseAmount === undefined ? 'amount' : 'baseAmount');
+  checkTable(root, 'revenues', errors, (c) => {
+    c.id().finite('baseAmount');
     c.day('paymentDay').monthKey('startMonth', { optional: true });
     c.monthKey('endMonth', { optional: true });
   });
@@ -204,10 +200,6 @@ export function validateBackup(input: unknown): BackupValidationResult {
   const settings = root.settings;
   if (settings !== undefined && !isRecord(settings)) {
     errors.push('settings: deve ser um objeto');
-  } else if (settings && Array.isArray(settings.cardBills)) {
-    checkTable(settings, 'cardBills', errors, (c) =>
-      c.id().id('name').day('dueDay').day('closingDay')
-    );
   }
 
   if (errors.length > 0) return { ok: false, errors };

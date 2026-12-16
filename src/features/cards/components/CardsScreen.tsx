@@ -56,6 +56,7 @@ import {
   type CardFormState,
 } from './cardForm';
 import './CardsScreen.css';
+import { sumMoney } from '../../../shared/lib/money';
 
 const MODAL_LABELS = {
   create: { title: t('modal.createTitle'), submitLabel: t('modal.createSubmit') },
@@ -262,7 +263,7 @@ export function CardsScreen({
       }),
     }))
     .sort((a, b) => a.model.sortDate.localeCompare(b.model.sortDate) || a.index - b.index);
-  const total = ordered.reduce((sum, item) => sum + Math.round(item.model.toPay * 100), 0) / 100;
+  const total = sumMoney(ordered.map((item) => item.model.toPay));
   const isCurrent = monthKey === today.slice(0, 7);
   const pay = confirmPay?.entry;
 

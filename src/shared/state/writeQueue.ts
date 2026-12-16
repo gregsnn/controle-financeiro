@@ -27,6 +27,14 @@ export interface WriteQueue {
   journal?(): void;
   /** Regrava o diário deixado por uma página que fechou antes de gravar (na carga). */
   recover?(): Promise<void>;
+  /** O item ainda não foi confirmado pelo banco (a versão local vale mais que a remota). */
+  isUnsaved(entity: EntityName, id: string): boolean;
+  hasUnsavedSettings(): boolean;
+  /**
+   * Encerra a fila (sair da conta, sessão expirada): guarda o pendente no diário para a
+   * próxima carga e para de gravar e de tentar de novo.
+   */
+  close(): void;
 }
 
 /** Chave do diário de gravações pendentes (DADOS-13). */
@@ -47,6 +55,13 @@ interface JournalPayload {
 export interface WriteQueueOptions {
   /** Onde guardar o diário síncrono (sem ele, não há diário: testes e outros repos). */
   journalStorage?: JournalStorage | null;
+  /** Chave do diário (uma por conta no modo com servidor). */
+  journalKey?: string;
+  /**
+   * Na recuperação, regrava tudo do diário sem comparar `updatedAt` (com servidor, o
+   * relógio é do servidor e não dá para comparar com o do aparelho).
+   */
+  recoverOverwrite?: boolean;
 }
 
 type PendingEntities = { [K in EntityName]?: Map<string, Synced<FinanceEntities[K]>> };
@@ -62,6 +77,8 @@ export function createWriteQueue(
   options: WriteQueueOptions = {}
 ): WriteQueue {
   const journalStorage = options.journalStorage ?? null;
+  const journalKey = options.journalKey ?? WRITE_JOURNAL_KEY;
+  let closed = false;
   /** Tudo que foi agendado e ainda não foi confirmado pelo banco (pendente ou gravando). */
   const unsaved = new Map<string, JournalEntry>();
   let unsavedSettings: Settings | null = null;
@@ -159,7 +176,7 @@ export function createWriteQueue(
     if (settings && unsavedSettings === settings) unsavedSettings = null;
     if (journalStorage && unsaved.size === 0 && unsavedSettings === null) {
       try {
-        journalStorage.removeItem(WRITE_JOURNAL_KEY);
+        journalStorage.removeItem(journalKey);
       } catch {
         // Diário é best-effort.
       }
@@ -170,14 +187,14 @@ export function createWriteQueue(
     if (!journalStorage) return;
     try {
       if (unsaved.size === 0 && unsavedSettings === null) {
-        journalStorage.removeItem(WRITE_JOURNAL_KEY);
+        journalStorage.removeItem(journalKey);
         return;
       }
       const payload: JournalPayload = {
         entities: [...unsaved.values()],
         settings: unsavedSettings,
       };
-      journalStorage.setItem(WRITE_JOURNAL_KEY, JSON.stringify(payload));
+      journalStorage.setItem(journalKey, JSON.stringify(payload));
     } catch {
       // Sem espaço ou sem localStorage: segue só com a gravação normal.
     }
@@ -187,7 +204,7 @@ export function createWriteQueue(
     if (!journalStorage) return;
     let payload: JournalPayload | null = null;
     try {
-      const raw = journalStorage.getItem(WRITE_JOURNAL_KEY);
+      const raw = journalStorage.getItem(journalKey);
       payload = raw ? (JSON.parse(raw) as JournalPayload) : null;
     } catch {
       payload = null;
@@ -201,6 +218,10 @@ export function createWriteQueue(
       });
       for (const [entity, items] of byEntity) {
         const target: EntityRepository<Synced<FinanceEntities[EntityName]>> = repos[entity];
+        if (options.recoverOverwrite) {
+          await target.putMany(items);
+          continue;
+        }
         // Só regrava o que é mais novo que o que já está no banco.
         const stored = new Map(
           (await target.list({ includeDeleted: true })).map((item) => [item.id, item])
@@ -214,7 +235,7 @@ export function createWriteQueue(
       if (payload.settings) await repo.settings.put(payload.settings);
     }
     try {
-      journalStorage.removeItem(WRITE_JOURNAL_KEY);
+      journalStorage.removeItem(journalKey);
     } catch {
       // best-effort
     }
@@ -222,6 +243,7 @@ export function createWriteQueue(
 
   const schedule = (wait = delayMs) => {
     clearTimer();
+    if (closed) return;
     timer = setTimeout(() => {
       timer = null;
       void writePending();
@@ -256,6 +278,13 @@ export function createWriteQueue(
     },
     journal,
     recover,
+    isUnsaved: (entity, id) => unsaved.has(`${entity}:${id}`),
+    hasUnsavedSettings: () => unsavedSettings !== null,
+    close() {
+      journal();
+      clearTimer();
+      closed = true;
+    },
     async flush() {
       await writePending();
       await tail;

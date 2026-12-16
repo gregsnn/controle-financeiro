@@ -13,7 +13,7 @@ import {
   dayReference,
   usesTodayReference,
 } from '../../../../shared/selectors/monthMargin';
-import { getExpenseCard } from '../../../../shared/selectors/summarySelectors';
+import { getExpenseCard } from '../../../../shared/selectors/expenseCard';
 import { useFinanceActions, useFinanceSelector } from '../../../../shared/state/hooks';
 import {
   selectCards,

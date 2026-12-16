@@ -10,6 +10,7 @@ import { ExpandableRow } from '../list/ExpandableRow';
 import { t } from './i18n';
 import { PaidStatus } from './PaidStatus';
 import './commitmentBoard.css';
+import { sumMoney } from '../../lib/money';
 
 export type CommitmentKind = 'fixas' | 'parcelas' | 'receitas';
 
@@ -109,8 +110,7 @@ export function CommitmentBoard({ sources, focusId, onOpenBill }: CommitmentBoar
     group.rows.push(entry);
     cardGroups.set(key, group);
   });
-  const sum = (list: CommitmentEntry[]) =>
-    list.reduce((total, entry) => total + Math.round(entry.amount * 100), 0) / 100;
+  const sum = (list: CommitmentEntry[]) => sumMoney(list.map((entry) => entry.amount));
 
   const row = (entry: CommitmentEntry) => (
     <ExpandableRow

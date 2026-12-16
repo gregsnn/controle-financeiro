@@ -106,6 +106,29 @@ describe('buildMonthView', () => {
     expect(result.totals.saldo).toBe(880);
   });
 
+  it('soma em centavos, sem erro de arredondamento (0,10 + 0,20 = 0,30)', () => {
+    const expense = (id: string, amount: number) => ({
+      id,
+      name: id,
+      amount,
+      date: '2026-04-10',
+      monthKey: '2026-04',
+      category: 'outro',
+      paymentMethod: 'pix',
+      card: null,
+      paid: true,
+      notes: '',
+    });
+    const result = buildMonthView({
+      ...emptyFinanceData(),
+      currentDate: new Date('2026-04-15'),
+      variableExpenses: [expense('a', 0.1), expense('b', 0.2)],
+    });
+
+    expect(result.totals.despesasVariaveis).toBe(0.3);
+    expect(result.totals.saldo).toBe(-0.3);
+  });
+
   it('includes revenues with null endMonth (infinite) for future months', () => {
     const state = {
       ...emptyFinanceData(),

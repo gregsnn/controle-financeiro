@@ -1,5 +1,6 @@
-import { migrateLegacySettings, normalizeCards } from '../../domain/migrations';
+import { cleanLegacyRefs } from '../../domain/legacyCleanup';
 import {
+  normalizeCards,
   normalizeFixedExpense,
   normalizeInstallment,
   normalizeRevenue,
@@ -7,10 +8,10 @@ import {
   readSettingsExtras,
 } from '../../domain/normalizers';
 import type { FinanceData, MonthOverride } from '../../domain/types';
-import { nowISO, toLocalDate, toMonthKey } from '../../lib/dates';
+import { nowISO, toLocalDate } from '../../lib/dates';
 import { emptyFinanceData, financeSchemaVersion } from '../schema';
 
-/** Formato atual do backup. A v2 (cartões em `settings.cardBills`) continua aceita. */
+/** Formato do backup (o único aceito na importação). */
 export const EXPORT_VERSION = 3;
 
 export interface ExportData {
@@ -40,54 +41,41 @@ function toRecord(value: unknown): Record<string, unknown> {
   return isRecord(value) ? value : {};
 }
 
-function toDate(value: unknown, fallback: Date): Date {
-  if (value instanceof Date && !Number.isNaN(value.getTime())) return value;
-  if (typeof value === 'string' || typeof value === 'number') {
-    const parsed = new Date(value);
-    if (!Number.isNaN(parsed.getTime())) return parsed;
-  }
-  return fallback;
-}
-
-function toNullableDate(value: unknown): Date | null {
-  if (value === null || value === undefined || value === '') return null;
-  return toDate(value, new Date(NaN));
+/** Instante ISO válido (texto ou `Date`), ou `null`. */
+export function toIsoInstant(value: unknown): string | null {
+  const date =
+    value instanceof Date ? value : typeof value === 'string' && value ? new Date(value) : null;
+  return date && !Number.isNaN(date.getTime()) ? date.toISOString() : null;
 }
 
 const records = (list: unknown[]) => list.filter(isRecord);
 
-/**
- * Monta os dados a partir de um backup v2 ou v3 (já validado por `validateBackup`).
- * v2: cartões em `settings.cardBills` e tema `default|premium`; v3: tabela `cards`.
- */
+/** Monta os dados a partir de um backup v3 (já validado por `validateBackup`). */
 export function buildFinanceDataFromBackup(input: unknown): FinanceData {
   const root = isRecord(input) && isRecord(input.data) ? input.data : toRecord(input);
   const settings = toRecord(root.settings);
   const meta = toRecord(root.meta);
   const base = emptyFinanceData();
 
-  const targetMonth =
-    typeof settings.currentMonthKey === 'string' && /^\d{4}-\d{2}$/.test(settings.currentMonthKey)
-      ? settings.currentMonthKey
-      : toMonthKey();
-  const legacy = migrateLegacySettings(
-    settings,
-    records(toArray(root.monthOverrides)) as unknown as MonthOverride[],
-    targetMonth
-  );
-
-  return {
+  const lists = cleanLegacyRefs({
     fixedExpenses: records(toArray(root.fixedExpenses)).map(normalizeFixedExpense),
     variableExpenses: records(toArray(root.variableExpenses)).map(normalizeVariableExpense),
     installments: records(toArray(root.installments)).map(normalizeInstallment),
+    monthOverrides: records(toArray(root.monthOverrides)) as unknown as MonthOverride[],
+    cards: normalizeCards(root.cards),
+  });
+
+  return {
+    ...lists,
     revenues: records(toArray(root.revenues)).map(normalizeRevenue),
-    monthOverrides: legacy.monthOverrides,
-    cards: Array.isArray(root.cards) ? normalizeCards(root.cards) : legacy.cards,
-    settings: { theme: legacy.theme, ...readSettingsExtras(settings) },
+    settings: {
+      theme: settings.theme === 'dark' ? 'dark' : 'light',
+      ...readSettingsExtras(settings),
+    },
     meta: {
       schemaVersion: financeSchemaVersion,
-      createdAt: toDate(meta.createdAt, base.meta.createdAt),
-      lastResetAt: toNullableDate(meta.lastResetAt),
+      createdAt: toIsoInstant(meta.createdAt) ?? base.meta.createdAt,
+      lastResetAt: toIsoInstant(meta.lastResetAt),
     },
   };
 }
@@ -146,16 +134,21 @@ export async function generateExportLink(data: FinanceData, flush: Flush): Promi
 
 /**
  * Baixa o backup JSON do estado em memória, depois de gravar o pendente. Devolve o nome do
- * arquivo, para o aviso de confirmação (USO-22).
+ * arquivo, para o aviso de confirmação (USO-22). `day` é o dia do app (o mesmo que fica
+ * guardado como último backup).
  */
-export async function downloadJSON(data: FinanceData, flush: Flush): Promise<string> {
+export async function downloadJSON(
+  data: FinanceData,
+  flush: Flush,
+  day: string = toLocalDate()
+): Promise<string> {
   await flush();
   const backup = buildExportData(data);
   const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  const fileName = `controle-financeiro-backup-${toLocalDate()}.json`;
+  const fileName = `controle-financeiro-backup-${day}.json`;
   a.download = fileName;
   a.click();
   URL.revokeObjectURL(url);

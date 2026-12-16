@@ -12,8 +12,20 @@ import {
   readSettingsExtras,
 } from '../domain/normalizers';
 import { sortCards } from '../domain/reducers';
-import type { EntityName, FinanceData, FinanceEntities, Meta, Synced } from '../domain/types';
-import type { FinanceRepository, FinanceSnapshot } from '../persistence/financeRepository';
+import type {
+  EntityName,
+  FinanceData,
+  FinanceEntities,
+  Meta,
+  Settings,
+  Synced,
+} from '../domain/types';
+import type {
+  FinanceRepository,
+  FinanceSnapshot,
+  RawFinanceData,
+} from '../persistence/financeRepository';
+import { toIsoInstant } from '../persistence/backup/exportData';
 import { emptyFinanceData } from '../persistence/schema';
 
 /** Entidades com CRUD direto pela UI. */
@@ -56,6 +68,55 @@ export function toSnapshot(data: FinanceData, at: string): FinanceSnapshot {
   };
 }
 
+const NORMALIZERS: { [K in EntityName]: (item: Synced<FinanceEntities[K]>) => FinanceEntities[K] } =
+  {
+    fixedExpenses: (item) => normalizeFixedExpense(toRecord(item)),
+    variableExpenses: (item) => normalizeVariableExpense(toRecord(item)),
+    installments: (item) => normalizeInstallment(toRecord(item)),
+    revenues: (item) => normalizeRevenue(toRecord(item)),
+    monthOverrides: (item) => item,
+    cards: (item) => item,
+  };
+
+export function normalizeEntity<K extends EntityName>(
+  entity: K,
+  item: Synced<FinanceEntities[K]>
+): FinanceEntities[K] {
+  return NORMALIZERS[entity](item);
+}
+
+export function normalizeSettings(settings: Settings | null): Settings {
+  return {
+    theme: settings?.theme === 'dark' ? 'dark' : emptyFinanceData().settings.theme,
+    ...readSettingsExtras(settings),
+  };
+}
+
+export function normalizeFinanceData({ lists, settings, meta }: RawFinanceData): FinanceData {
+  return {
+    fixedExpenses: lists.fixedExpenses.map((item) => normalizeEntity('fixedExpenses', item)),
+    variableExpenses: lists.variableExpenses.map((item) =>
+      normalizeEntity('variableExpenses', item)
+    ),
+    installments: lists.installments.map((item) => normalizeEntity('installments', item)),
+    revenues: lists.revenues.map((item) => normalizeEntity('revenues', item)),
+    monthOverrides: lists.monthOverrides,
+    cards: sortCards(lists.cards),
+    settings: normalizeSettings(settings),
+    meta: normalizeMeta(meta),
+  };
+}
+
+export function normalizeMeta(meta: Meta | null): Meta {
+  const empty = emptyFinanceData().meta;
+  if (!meta) return empty;
+  return {
+    schemaVersion: meta.schemaVersion ?? empty.schemaVersion,
+    createdAt: toIsoInstant(meta.createdAt) ?? empty.createdAt,
+    lastResetAt: toIsoInstant(meta.lastResetAt),
+  };
+}
+
 /** Lê tudo do repositório e normaliza; `storedMeta` diz se a meta já existia. */
 export async function loadFinanceData(
   repo: FinanceRepository
@@ -79,19 +140,9 @@ export async function loadFinanceData(
     repo.settings.get(),
     repo.meta.get(),
   ]);
-  const empty = emptyFinanceData();
-  const data: FinanceData = {
-    fixedExpenses: fixedExpenses.map((item) => normalizeFixedExpense(toRecord(item))),
-    variableExpenses: variableExpenses.map((item) => normalizeVariableExpense(toRecord(item))),
-    installments: installments.map((item) => normalizeInstallment(toRecord(item))),
-    revenues: revenues.map((item) => normalizeRevenue(toRecord(item))),
-    monthOverrides,
-    cards: sortCards(cards),
-    settings: {
-      theme: settings?.theme === 'dark' ? 'dark' : empty.settings.theme,
-      ...readSettingsExtras(settings),
-    },
-    meta: meta ? { ...empty.meta, ...meta } : empty.meta,
+  const lists = { fixedExpenses, variableExpenses, installments, revenues, monthOverrides, cards };
+  return {
+    data: normalizeFinanceData({ lists, settings: settings ?? null, meta: meta ?? null }),
+    storedMeta: meta ?? null,
   };
-  return { data, storedMeta: meta ?? null };
 }

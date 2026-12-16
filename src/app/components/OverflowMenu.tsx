@@ -12,9 +12,11 @@ interface OverflowMenuProps {
   backup?: { hint: string; due: boolean };
   /** Lista de atalhos (USO-24); só no computador. */
   onShortcuts?: () => void;
+  /** Conta logada (modo com servidor): "Sair da conta", com o e-mail embaixo. */
+  account?: { email: string; onLogout: () => void };
 }
 
-/** Menu secundário: backup (link, arquivo), importar e apagar tudo. */
+/** Menu secundário: backup (link, arquivo), importar, sair da conta e apagar tudo. */
 export function OverflowMenu({
   onExport,
   onDownload,
@@ -22,6 +24,7 @@ export function OverflowMenu({
   onReset,
   backup,
   onShortcuts,
+  account,
 }: OverflowMenuProps) {
   const [open, setOpen] = useState(false);
   const menuId = useId();
@@ -203,6 +206,9 @@ export function OverflowMenu({
               )}
               {onShortcuts
                 ? item('list', t('menu.shortcuts'), onShortcuts, false, t('menu.shortcutsHint'))
+                : null}
+              {account
+                ? item('logout', t('menu.logout'), account.onLogout, false, account.email)
                 : null}
               {item('trash', t('menu.reset'), onReset, true)}
             </div>,

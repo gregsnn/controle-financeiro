@@ -6,6 +6,7 @@ import { addMonths, monthDiff, toMonthKey } from '../lib/dates';
 import { lastClosedBillMonth } from '../selectors/cardCycle';
 import type { CrudEntity, FinanceStore } from './financeStore';
 import { useFinanceStore } from './hooks';
+import { fromCents, toCents } from '../lib/money';
 
 /** Entidades de compromisso que podem ser encerradas ou excluídas com "Desfazer". */
 export type CommitmentEntity = Exclude<CrudEntity, 'variableExpenses'>;
@@ -46,7 +47,7 @@ export function planInstallmentSettle(
   const ended = item.closedAt ? current + monthDiff(item.startMonth, item.closedAt) : total;
   const count = Math.min(total, ended) - through;
   if (count <= 0) return null;
-  const amount = (count * Math.round(Number(item.installmentValue || 0) * 100)) / 100;
+  const amount = fromCents(count * toCents(item.installmentValue));
   return {
     closedAt: keep < item.startMonth ? addMonths(item.startMonth, -1) : keep,
     count,

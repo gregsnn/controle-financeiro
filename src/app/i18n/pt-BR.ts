@@ -3,6 +3,8 @@ export const appPtBR = {
   'app.loading': 'Carregando seus dados…',
   'app.loadError':
     'Não foi possível abrir os dados salvos neste navegador. Nada foi alterado; recarregue a página para tentar de novo.',
+  'app.loadErrorServer':
+    'Não foi possível abrir seus dados agora. Nada foi alterado; confira a internet e recarregue a página.',
   'app.skip': 'Pular para o conteúdo',
   'nav.label': 'Principal',
   'nav.hoje': 'Hoje',
@@ -22,6 +24,7 @@ export const appPtBR = {
   'menu.import': 'Restaurar backup',
   'menu.importHint': 'Troca os dados daqui pelos do arquivo .json',
   'menu.reset': 'Apagar todos os dados',
+  'menu.logout': 'Sair da conta',
   'menu.shortcuts': 'Atalhos do teclado',
   'menu.shortcutsHint': '1–4 trocam de tela, ← → mudam o mês',
   'shortcuts.title': 'Atalhos do teclado',
@@ -89,6 +92,8 @@ export const appPtBR = {
   'reset.title': 'Apagar todos os dados?',
   'reset.message':
     'Gastos, contas fixas, receitas, parcelamentos e cartões deste navegador serão apagados. Não dá para desfazer.',
+  'reset.messageServer':
+    'Gastos, contas fixas, receitas, parcelamentos e cartões da sua conta serão apagados em todos os aparelhos. Não dá para desfazer.',
   'reset.confirm': 'Apagar tudo',
   'reset.cancel': 'Cancelar',
   'reset.done': 'Dados apagados.',
@@ -105,4 +110,6 @@ export const appPtBR = {
   'toast.dismiss': 'Fechar aviso',
   'save.failed':
     'Não conseguimos salvar suas últimas alterações neste navegador. Vamos tentar de novo sozinhos; evite fechar a página até este aviso sumir.',
+  'save.failedServer':
+    'Não conseguimos salvar suas últimas alterações no servidor. Vamos tentar de novo sozinhos; evite fechar a página até este aviso sumir.',
 } as const;

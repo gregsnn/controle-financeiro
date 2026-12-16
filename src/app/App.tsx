@@ -3,6 +3,7 @@ import { CaptureSheet, captureBarLabels, suggestExpenseCategory } from '../featu
 import { CardsScreen } from '../features/cards';
 import { EntriesScreen, ExpenseCreateModal, type ExpenseFormPrefill } from '../features/expenses';
 import { RevenueCreateModal } from '../features/revenues';
+import { useSession } from '../features/auth';
 import { TodayScreen } from '../features/today';
 import type { FinanceData } from '../shared/domain/types';
 import {
@@ -62,6 +63,7 @@ export default function App() {
   const [confirmReset, setConfirmReset] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const isDesktop = useIsDesktop();
+  const session = useSession();
   // USO-22: quando foi o último backup, e o lembrete depois de 30 dias.
   const backupHint = useFinanceSelector((state) => backupStatus(state.data, state.today).hint);
   const backupDue = useFinanceSelector((state) => backupStatus(state.data, state.today).due);
@@ -126,7 +128,7 @@ export default function App() {
   if (status === 'error') {
     return (
       <div className="app-fallback">
-        <p role="alert">{t('app.loadError')}</p>
+        <p role="alert">{t(session ? 'app.loadErrorServer' : 'app.loadError')}</p>
       </div>
     );
   }
@@ -150,8 +152,9 @@ export default function App() {
     },
     onDownload: async () => {
       try {
-        const file = await downloadJSON(store.getState().data, store.actions.flush);
-        store.actions.markBackup(store.getState().today);
+        const { data, today } = store.getState();
+        const file = await downloadJSON(data, store.actions.flush, today);
+        store.actions.markBackup(today);
         notify(t('backup.saved', { file }));
       } catch (error) {
         console.error('Erro ao baixar o backup:', error);
@@ -173,6 +176,7 @@ export default function App() {
       }
     },
     onReset: () => setConfirmReset(true),
+    account: session ? { email: session.user.email, onLogout: session.logout } : undefined,
   };
 
   const goTo = (id: RouteId, params?: Record<string, string>) => {
@@ -293,7 +297,7 @@ export default function App() {
       <ConfirmModal
         open={confirmReset}
         title={t('reset.title')}
-        message={t('reset.message')}
+        message={t(session ? 'reset.messageServer' : 'reset.message')}
         confirmLabel={t('reset.confirm')}
         cancelLabel={t('reset.cancel')}
         onCancel={() => setConfirmReset(false)}

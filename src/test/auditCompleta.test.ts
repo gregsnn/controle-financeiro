@@ -32,7 +32,7 @@ import {
 import { CaptureReviewModal } from '../features/capture/components/CaptureReviewModal';
 import { CaptureSheet } from '../features/capture/components/CaptureSheet';
 import { parseReceiptCaptureSource } from '../features/capture/engine/ocr/receiptParser';
-import { getExpenseCard } from '../shared/selectors/summarySelectors';
+import { getExpenseCard } from '../shared/selectors/expenseCard';
 import { isAnyModalOpen, ModalShell } from '../shared/ui/modals';
 import App from '../app/App';
 import { ToastHost } from '../shared/ui/Toast';
@@ -2444,7 +2444,9 @@ describe('Etapa 7 · Conforto do dia a dia', () => {
     const old = new Date(2026, 9, 1, 12);
     const { store } = await renderWithStore(createElement(App), {
       now: DEC_15,
-      data: etapa4Data({ meta: { schemaVersion: 6, createdAt: old, lastResetAt: null } }),
+      data: etapa4Data({
+        meta: { schemaVersion: 7, createdAt: old.toISOString(), lastResetAt: null },
+      }),
     });
     const menuButton = screen.getAllByRole('button', { name: /^Mais opções/ })[0];
     expect(menuButton).toHaveAccessibleName(/faz tempo que você não baixa um backup/);

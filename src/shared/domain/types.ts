@@ -112,8 +112,10 @@ export interface Settings {
 
 export interface Meta {
   schemaVersion: number;
-  createdAt: Date;
-  lastResetAt: Date | null;
+  /** Instante ISO. */
+  createdAt: string;
+  /** Instante ISO do último "apagar tudo", ou `null`. */
+  lastResetAt: string | null;
 }
 
 /** Cartão persistido na tabela `cards`; `order` guarda a posição escolhida pelo usuário. */

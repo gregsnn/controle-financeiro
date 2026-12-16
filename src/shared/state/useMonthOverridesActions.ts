@@ -10,7 +10,7 @@ import {
   selectPayableBill,
   type OpenCycle,
 } from '../selectors/cardCycle';
-import { getExpenseCard } from '../selectors/summarySelectors';
+import { getExpenseCard } from '../selectors/expenseCard';
 import type { FinanceStore } from './financeStore';
 import { useFinanceStore } from './hooks';
 import { selectMonthView } from './selectors';

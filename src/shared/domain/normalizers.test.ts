@@ -94,7 +94,7 @@ describe('normalizers preservam valores desconhecidos', () => {
 
   it('tipos errados viram defaults em vez de vazar para o domínio', () => {
     const fixed = normalizeFixedExpense({ id: 'f', amount: '12.5', dueDay: 'x', active: 0 });
-    expect(fixed).toMatchObject({ amount: 12.5, dueDay: null, active: true, notes: '' });
-    expect(normalizeRevenue({ id: 'r', amount: 300 }).baseAmount).toBe(300);
+    expect(fixed).toMatchObject({ amount: 0, dueDay: null, active: true, notes: '' });
+    expect(normalizeRevenue({ id: 'r', baseAmount: '300' }).baseAmount).toBe(0);
   });
 });

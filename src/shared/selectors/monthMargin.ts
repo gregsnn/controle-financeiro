@@ -1,5 +1,6 @@
 import type { MonthView } from '../domain/types';
 import { daysInMonth } from '../lib/dates';
+import { toCents } from '../lib/money';
 
 /**
  * Margem do mês (spec, "Margem do mês: fórmulas"). Função pura: recebe a visão do mês,
@@ -127,9 +128,8 @@ export interface MonthMarginInput {
   firstUse?: string | null;
 }
 
-const cents = (value: unknown) => Math.round(Number(value || 0) * 100);
 const sumCents = <T>(items: readonly T[], pick: (item: T) => unknown) =>
-  items.reduce((total, item) => total + cents(pick(item)), 0);
+  items.reduce((total, item) => total + toCents(pick(item)), 0);
 const reais = (value: number) => value / 100;
 
 /** Totais do mês em centavos: tudo de que a margem depende. */
@@ -194,7 +194,7 @@ export function selectMonthMargin({
           (item) => item.amount
         )
       : 0;
-  const G = cents(billGap);
+  const G = toCents(billGap);
   return computeMargin({ tense, D, d, dr, R, Rrec, F, P, V, Vtoday, Vday, G, s });
 }
 
@@ -306,21 +306,21 @@ function computeMargin({
  * do "Anotar gasto", antes de salvar. Fora do mês corrente o gasto só pesa na sobra.
  */
 export function simulateSpend(margin: MonthMargin, amount: number): MonthMargin {
-  const add = cents(amount);
+  const add = toCents(amount);
   const current = margin.tense === 'current';
   return computeMargin({
     tense: margin.tense,
     D: margin.D,
     d: margin.d,
     dr: margin.dr,
-    R: cents(margin.R),
-    Rrec: cents(margin.Rrec),
-    F: cents(margin.F),
-    P: cents(margin.P),
-    V: cents(margin.V) + add,
-    Vtoday: cents(margin.Vtoday) + (current || margin.tense === 'past' ? add : 0),
-    Vday: cents(margin.Vday) + (current ? add : 0),
-    G: cents(margin.G),
+    R: toCents(margin.R),
+    Rrec: toCents(margin.Rrec),
+    F: toCents(margin.F),
+    P: toCents(margin.P),
+    V: toCents(margin.V) + add,
+    Vtoday: toCents(margin.Vtoday) + (current || margin.tense === 'past' ? add : 0),
+    Vday: toCents(margin.Vday) + (current ? add : 0),
+    G: toCents(margin.G),
     s: margin.startDay,
   });
 }
@@ -353,8 +353,8 @@ export const NEAR_RATIO = 0.8;
 export type DayLevel = 'ok' | 'near' | 'over';
 
 export function dayLevel(value: number, reference: number): DayLevel {
-  const spent = cents(value);
-  const ref = cents(reference);
+  const spent = toCents(value);
+  const ref = toCents(reference);
   if (spent > ref) return 'over';
   return ref > 0 && spent > ref * NEAR_RATIO ? 'near' : 'ok';
 }

@@ -106,14 +106,12 @@ export function installmentStartMonthFrom(draft: CaptureDraft, context: CaptureE
   const purchaseDay = Number(draft.fields.day || 0);
   const cardId = String(draft.fields.card || '');
   const card = context.cards?.find((item) => item.id === cardId);
-  const dueDay = Number(card?.dueDay || 0);
-  const explicitClosingDay = Number(card?.closingDay || 0);
-  const inferredClosingDay = explicitClosingDay || (dueDay > 6 ? dueDay - 6 : 0);
+  const closingDay = Number(card?.closingDay || 0);
 
-  if (!purchaseDay || !inferredClosingDay) return purchaseMonth;
+  if (!purchaseDay || !closingDay) return purchaseMonth;
 
   // Compra no próprio dia do fechamento ainda entra no ciclo atual (como em cardCycle).
-  return purchaseDay > inferredClosingDay ? addMonths(purchaseMonth, 1) : purchaseMonth;
+  return purchaseDay > closingDay ? addMonths(purchaseMonth, 1) : purchaseMonth;
 }
 
 export function installmentValueFrom(draft: CaptureDraft) {

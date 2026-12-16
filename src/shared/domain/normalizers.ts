@@ -1,7 +1,7 @@
 import { createFinanceId } from '../lib/ids';
 import { toMonthKey } from '../lib/dates';
 import { DEFAULT_CARD_ID } from './constants';
-import type { FixedExpense, Installment, Revenue, Settings, VariableExpense } from './types';
+import type { Card, FixedExpense, Installment, Revenue, Settings, VariableExpense } from './types';
 
 type RawRecord = Record<string, unknown>;
 
@@ -21,14 +21,9 @@ function nullableString(value: unknown): string | null {
   return nonEmptyString(value);
 }
 
-/** Número finito (aceita texto numérico de backups antigos) ou o fallback. */
+/** Número finito ou o fallback. */
 function numberOr<F extends number | null>(value: unknown, fallback: F): number | F {
-  if (isFiniteNumber(value)) return value;
-  if (isString(value) && value.trim() !== '') {
-    const parsed = Number(value);
-    if (Number.isFinite(parsed)) return parsed;
-  }
-  return fallback;
+  return isFiniteNumber(value) ? value : fallback;
 }
 
 function optionalBoolean(value: unknown): { value?: boolean } {
@@ -92,15 +87,12 @@ export function normalizeInstallment(item: RawRecord): Installment {
 }
 
 export function normalizeRevenue(item: RawRecord): Revenue {
-  const rest = { ...item };
-  delete rest.category;
-  const amount = numberOr(item.amount, null);
   const recurring = optionalBoolean(item.recurring).value;
   return {
-    ...rest,
+    ...item,
     id: nonEmptyString(item.id) ?? createFinanceId('rev'),
     name: stringOr(item.name, ''),
-    baseAmount: numberOr(item.baseAmount, amount ?? 0),
+    baseAmount: numberOr(item.baseAmount, 0),
     active: item.active !== false,
     startMonth: stringOr(item.startMonth, ''),
     paymentDay: numberOr(item.paymentDay, null),
@@ -134,9 +126,40 @@ export function normalizeVariableExpense(item: RawRecord): VariableExpense {
 
 const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Lê as preferências guardadas (repositório ou backup), aceitando formatos antigos. */
+/** Lê as preferências guardadas (repositório ou backup). */
 export function readSettingsExtras(raw: unknown): Pick<Settings, 'lastBackupAt'> {
   const value =
     raw && typeof raw === 'object' ? (raw as Record<string, unknown>).lastBackupAt : undefined;
   return typeof value === 'string' && DAY_KEY.test(value) ? { lastBackupAt: value } : {};
+}
+
+/** Normaliza a lista de cartões , preservando a ordem. */
+export function normalizeCards(value: unknown): Card[] {
+  if (!Array.isArray(value)) return [];
+
+  return value.flatMap((card, index) => {
+    if (!card || typeof card !== 'object') return [];
+    const record = card as Record<string, unknown>;
+    const id = typeof record.id === 'string' ? record.id.trim() : '';
+    const name = typeof record.name === 'string' ? record.name.trim() : '';
+    if (!id || !name) return [];
+
+    const normalized: Card = { id, name };
+    if (typeof record.color === 'string' && record.color.trim()) {
+      normalized.color = record.color.trim();
+    }
+    if (typeof record.dueDay === 'number' && Number.isFinite(record.dueDay)) {
+      normalized.dueDay = record.dueDay;
+    }
+    if (typeof record.closingDay === 'number' && Number.isFinite(record.closingDay)) {
+      normalized.closingDay = record.closingDay;
+    }
+    if (typeof record.createdOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(record.createdOn)) {
+      normalized.createdOn = record.createdOn;
+    }
+    normalized.order =
+      typeof record.order === 'number' && Number.isFinite(record.order) ? record.order : index;
+    if (typeof record.updatedAt === 'string') normalized.updatedAt = record.updatedAt;
+    return [normalized];
+  });
 }

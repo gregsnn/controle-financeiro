@@ -2,7 +2,7 @@ import type { MonthViewFixedExpense, MonthViewRevenue } from '../../../shared/do
 import { daysInMonth, effectiveDay } from '../../../shared/lib/dates';
 import { normalizeCardName } from '../../../shared/lib/i18n';
 import type { CardCycleBill } from '../../../shared/selectors/cardCycle';
-import { getExpenseCard } from '../../../shared/selectors/summarySelectors';
+import { getExpenseCard } from '../../../shared/selectors/expenseCard';
 import type { CardProjection } from '../../../shared/state/selectors';
 import { dayDiff } from '../../../shared/ui/cardFace/faceModel';
 

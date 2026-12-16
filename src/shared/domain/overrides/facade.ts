@@ -1,6 +1,6 @@
 import { OVERRIDE_TYPES } from '../constants';
 import type { MonthOverride, OverrideType } from '../types';
-import { filterByMonthAndType, findOverride, toAmountRecord } from './repository';
+import { filterByMonthAndType, toAmountRecord } from './repository';
 
 // Re-export for usage in selectors
 export { filterByMonthAndType, toAmountRecord };
@@ -16,28 +16,10 @@ interface OverrideActions {
   clearMonthOverride: (params: { type: OverrideType; itemId: string; monthKey: string }) => void;
 }
 
-export function getMonthCardBills(
-  monthOverrides: MonthOverride[],
-  monthKey: string
-): Record<string, number> {
-  return toAmountRecord(
-    filterByMonthAndType(monthOverrides, monthKey, OVERRIDE_TYPES.CARD_BILL_AMOUNT),
-    false
-  );
-}
-
 export function getMonthRevenueAmounts(monthOverrides: MonthOverride[], monthKey: string) {
   return toAmountRecord(
     filterByMonthAndType(monthOverrides, monthKey, OVERRIDE_TYPES.REVENUE_AMOUNT),
     true
-  );
-}
-
-export function getMonthRevenuePayments(monthOverrides: MonthOverride[], monthKey: string) {
-  return new Map(
-    filterByMonthAndType(monthOverrides, monthKey, OVERRIDE_TYPES.REVENUE_PAYMENT).map(
-      (override) => [override.itemId, override]
-    )
   );
 }
 
@@ -74,24 +56,4 @@ export function createOverrideMutations(currentKey: string, actions: OverrideAct
       }),
     setPaid,
   };
-}
-
-export function buildMonthPaymentMap(
-  monthOverrides: MonthOverride[],
-  monthKey: string,
-  type: OverrideType
-) {
-  return new Map(
-    filterByMonthAndType(monthOverrides, monthKey, type).map((override) => [
-      override.itemId,
-      override,
-    ])
-  );
-}
-
-export function isPaidForMonth(
-  monthOverrides: MonthOverride[],
-  identity: { type: OverrideType; itemId: string; monthKey: string }
-) {
-  return findOverride(monthOverrides, identity)?.paid === true;
 }

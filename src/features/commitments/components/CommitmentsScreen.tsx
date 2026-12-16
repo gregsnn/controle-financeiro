@@ -13,6 +13,7 @@ import { AddButton, PageHead } from '../../../shared/ui/layout/PageHead';
 import { ModalShell } from '../../../shared/ui/modals';
 import { t } from '../i18n';
 import { nextRovingIndex } from '../../../shared/ui/roving';
+import { sumMoney } from '../../../shared/lib/money';
 
 export type CommitmentSegment = 'tudo' | CommitmentKind;
 
@@ -36,8 +37,6 @@ const CHOICES: Record<CommitmentKind, { label: string; hint: string; glyph: stri
     glyph: 'receita',
   },
 };
-
-const cents = (value: number) => Math.round(value * 100);
 
 interface CommitmentsScreenProps {
   /** Fixas, parcelas e receitas, cada uma vinda da sua feature (montadas pelo shell). */
@@ -76,8 +75,7 @@ export function CommitmentsScreen({
   }, [createSource]);
 
   const all = sources.flatMap((source) => source.entries);
-  const sum = (list: typeof all) =>
-    list.reduce((total, entry) => total + cents(entry.amount), 0) / 100;
+  const sum = (list: typeof all) => sumMoney(list.map((entry) => entry.amount));
   const ins = all.filter((entry) => entry.flow === 'in');
   const outs = all.filter((entry) => entry.flow === 'out');
   const apart = outs.filter((entry) => entry.state !== 'card');

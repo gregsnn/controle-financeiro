@@ -47,4 +47,21 @@ export interface FinanceRepository extends EntityRepositories {
   clearAll(): Promise<void>;
 }
 
+/** O que veio do banco, ainda sem normalizar. */
+export interface RawFinanceData {
+  lists: SyncedLists;
+  settings: Settings | null;
+  meta: Meta | null;
+}
+
+/** O que mudou no servidor desde `cursor` anterior (com excluídos), ou tudo sem `since`. */
+export interface RemoteChanges extends RawFinanceData {
+  cursor: string;
+}
+
+/** Fonte remota do modo com servidor: tudo de uma vez ao abrir e só as mudanças depois. */
+export interface RemoteSync {
+  pull(since: string | null): Promise<RemoteChanges>;
+}
+
 export type { FinanceData };

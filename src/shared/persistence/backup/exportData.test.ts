@@ -7,7 +7,7 @@ import { emptyFinanceData, financeSchemaVersion } from '../schema';
 describe('exportData.ts - buildFinanceDataFromBackup', () => {
   it('builds a finance state from a complete exported backup', () => {
     const state = buildFinanceDataFromBackup({
-      version: 2,
+      version: 3,
       data: {
         fixedExpenses: [
           {
@@ -38,11 +38,8 @@ describe('exportData.ts - buildFinanceDataFromBackup', () => {
         ],
         revenues: [],
         monthOverrides: [],
-        settings: {
-          theme: 'premium',
-          cardBills: [{ id: 'amex', name: 'Amex', color: '#123456' }],
-          currentMonthKey: '2026-04',
-        },
+        cards: [{ id: 'amex', name: 'Amex', color: '#123456' }],
+        settings: { theme: 'dark' },
         meta: {
           schemaVersion: 2,
           createdAt: '2026-01-01T00:00:00.000Z',
@@ -61,7 +58,7 @@ describe('exportData.ts - buildFinanceDataFromBackup', () => {
 
   it('handles backup with empty arrays', () => {
     const state = buildFinanceDataFromBackup({
-      version: 2,
+      version: 3,
       data: {
         fixedExpenses: [],
         installments: [],
@@ -108,7 +105,7 @@ describe('exportData.ts - buildFinanceDataFromBackup', () => {
 
   it('handles backup with invalid/missing currentMonthKey', () => {
     const state = buildFinanceDataFromBackup({
-      version: 2,
+      version: 3,
       data: {
         fixedExpenses: [],
         installments: [],
@@ -119,12 +116,12 @@ describe('exportData.ts - buildFinanceDataFromBackup', () => {
       },
     });
 
-    expect(state.meta.createdAt).toBeInstanceOf(Date);
+    expect(Number.isNaN(Date.parse(state.meta.createdAt))).toBe(false);
   });
 
   it('handles backup with multiple revenues', () => {
     const state = buildFinanceDataFromBackup({
-      version: 2,
+      version: 3,
       data: {
         fixedExpenses: [],
         installments: [],
@@ -161,7 +158,7 @@ describe('exportData.ts - buildFinanceDataFromBackup', () => {
     const monthOverridesArray = [{ monthKey: '2026-02', income: 6000, expense: 3000 }];
 
     const state = buildFinanceDataFromBackup({
-      version: 2,
+      version: 3,
       data: {
         fixedExpenses: [],
         installments: [],
@@ -180,7 +177,7 @@ describe('exportData.ts - buildFinanceDataFromBackup', () => {
 
   it('handles backup with null and undefined values gracefully', () => {
     const state = buildFinanceDataFromBackup({
-      version: 2,
+      version: 3,
       data: {
         fixedExpenses: null,
         installments: undefined,
@@ -228,7 +225,7 @@ describe('exportData.ts - buildFinanceDataFromBackup', () => {
     const lastResetAtString = '2026-01-10T08:00:00.000Z';
 
     const state = buildFinanceDataFromBackup({
-      version: 2,
+      version: 3,
       data: {
         fixedExpenses: [],
         installments: [],
@@ -243,13 +240,13 @@ describe('exportData.ts - buildFinanceDataFromBackup', () => {
       },
     });
 
-    expect(state.meta.createdAt.toISOString()).toContain('2025-12-15');
-    expect(state.meta.lastResetAt?.toISOString()).toContain('2026-01-10');
+    expect(state.meta.createdAt).toBe(createdAtString);
+    expect(state.meta.lastResetAt).toBe(lastResetAtString);
   });
 
   it('handles lastResetAt as null correctly', () => {
     const state = buildFinanceDataFromBackup({
-      version: 2,
+      version: 3,
       data: {
         fixedExpenses: [],
         installments: [],
@@ -268,7 +265,7 @@ describe('exportData.ts - buildFinanceDataFromBackup', () => {
 
   it('handles empty string lastResetAt as null', () => {
     const state = buildFinanceDataFromBackup({
-      version: 2,
+      version: 3,
       data: {
         fixedExpenses: [],
         installments: [],
@@ -287,7 +284,7 @@ describe('exportData.ts - buildFinanceDataFromBackup', () => {
 
   it('handles invalid date strings gracefully', () => {
     const state = buildFinanceDataFromBackup({
-      version: 2,
+      version: 3,
       data: {
         fixedExpenses: [],
         installments: [],
@@ -303,22 +300,19 @@ describe('exportData.ts - buildFinanceDataFromBackup', () => {
 
     // When date string is invalid, toDate returns the fallback (base.meta.createdAt)
     // which is a valid Date from emptyFinanceState
-    expect(state.meta.createdAt).toBeInstanceOf(Date);
-    expect(!Number.isNaN(state.meta.createdAt.getTime())).toBe(true);
+    expect(Number.isNaN(Date.parse(state.meta.createdAt))).toBe(false);
   });
 
   it('merges backup settings with default settings', () => {
     const state = buildFinanceDataFromBackup({
-      version: 2,
+      version: 3,
       data: {
         fixedExpenses: [],
         installments: [],
         revenues: [],
         monthOverrides: [],
-        settings: {
-          theme: 'dark',
-          cardBills: [{ id: 'itau', name: 'Itaú' }],
-        },
+        cards: [{ id: 'itau', name: 'Itaú' }],
+        settings: { theme: 'dark' },
         meta: {},
       },
     });
@@ -385,8 +379,8 @@ describe('exportData.ts - buildExportData', () => {
       settings: { theme: 'light' },
       meta: {
         schemaVersion: financeSchemaVersion,
-        createdAt: new Date('2026-01-01'),
-        lastResetAt: new Date('2026-02-01'),
+        createdAt: '2026-01-01T00:00:00.000Z',
+        lastResetAt: '2026-02-01T00:00:00.000Z',
       },
     };
 
@@ -440,7 +434,7 @@ describe('exportData.ts - buildExportData', () => {
 describe('exportData.ts - Data integrity round-trip', () => {
   it('data should survive export and re-import cycle', () => {
     const originalBackup = {
-      version: 2,
+      version: 3,
       exportedAt: new Date().toISOString(),
       data: {
         fixedExpenses: [
@@ -480,7 +474,7 @@ describe('exportData.ts - Data integrity round-trip', () => {
           },
         ],
         monthOverrides: [],
-        settings: { theme: 'default', cardBills: [] },
+        settings: { theme: 'light' },
         meta: {
           schemaVersion: financeSchemaVersion,
           createdAt: '2026-01-01T00:00:00.000Z',
@@ -500,7 +494,7 @@ describe('exportData.ts - Data integrity round-trip', () => {
 
   it('multiple imports should produce consistent results', () => {
     const backupData = {
-      version: 2,
+      version: 3,
       data: {
         fixedExpenses: [
           {
@@ -528,7 +522,7 @@ describe('exportData.ts - Data integrity round-trip', () => {
 
     expect(firstImport.fixedExpenses[0].name).toBe(secondImport.fixedExpenses[0].name);
     expect(firstImport.fixedExpenses[0].amount).toBe(secondImport.fixedExpenses[0].amount);
-    expect(firstImport.meta.createdAt.getTime()).toBe(secondImport.meta.createdAt.getTime());
+    expect(firstImport.meta.createdAt).toBe(secondImport.meta.createdAt);
   });
 });
 
@@ -537,7 +531,7 @@ describe('exportData.ts - encodeStateToHash and decodeHashToState', () => {
     const { encodeStateToHash, decodeHashToState } = await import('./exportData');
 
     const testData = {
-      version: 2,
+      version: 3,
       exportedAt: new Date().toISOString(),
       data: {
         fixedExpenses: [
@@ -555,7 +549,7 @@ describe('exportData.ts - encodeStateToHash and decodeHashToState', () => {
         installments: [],
         revenues: [],
         monthOverrides: [],
-        settings: { theme: 'default', cardBills: [] },
+        settings: { theme: 'light' },
         meta: { schemaVersion: 3, createdAt: new Date(), lastResetAt: null },
       },
     };
@@ -568,7 +562,7 @@ describe('exportData.ts - encodeStateToHash and decodeHashToState', () => {
 
     const decoded = decodeHashToState(encoded) as ExportData | null;
     expect(decoded).toBeTruthy();
-    expect(decoded?.version).toBe(2);
+    expect(decoded?.version).toBe(3);
     expect((decoded?.data.fixedExpenses[0] as any)?.name).toBe('Test Expense');
     expect((decoded?.data.fixedExpenses[0] as any)?.card).toBe('nubank');
   });
@@ -577,7 +571,7 @@ describe('exportData.ts - encodeStateToHash and decodeHashToState', () => {
     const { encodeStateToHash, decodeHashToState } = await import('./exportData');
 
     const testData = {
-      version: 2,
+      version: 3,
       exportedAt: new Date().toISOString(),
       data: {
         fixedExpenses: [
@@ -595,7 +589,7 @@ describe('exportData.ts - encodeStateToHash and decodeHashToState', () => {
         installments: [],
         revenues: [],
         monthOverrides: [],
-        settings: { theme: 'default', cardBills: [] },
+        settings: { theme: 'light' },
         meta: { schemaVersion: 3, createdAt: new Date(), lastResetAt: null },
       },
     };
