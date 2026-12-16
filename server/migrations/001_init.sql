@@ -136,6 +136,7 @@ create table user_settings (
   user_id uuid primary key references users (id) on delete cascade,
   theme text not null default 'light' check (theme in ('light', 'dark')),
   last_backup_at date,
+  last_reset_at timestamptz,
   updated_at timestamptz not null default now()
 );
 

@@ -6,7 +6,8 @@ import { secureHeaders } from 'hono/secure-headers';
 import { timeout } from 'hono/timeout';
 import type { Config } from './config';
 import type { Sql } from './db';
-import { authRoutes } from './auth';
+import { authRoutes, requireUser } from './auth';
+import { dataRoutes } from './data';
 import { ApiError, STATUS, type ErrorBody } from './errors';
 import { createLogger, type Logger } from './log';
 import { createRateLimiter } from './rateLimit';
@@ -24,6 +25,23 @@ export interface AppDeps {
 export const MAX_BODY_BYTES = 1024 * 1024;
 const REQUEST_TIMEOUT_MS = 8000;
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/** SQLSTATE do Postgres ou código da biblioteca (QUEUE_TIMEOUT, CONNECT_TIMEOUT...). */
+function dbErrorCode(err: unknown): string | null {
+  const code = (err as { code?: unknown } | null)?.code;
+  return typeof code === 'string' ? code : null;
+}
+const INVALID_DATA_CODES = new Set(['23514', '23502', '22P02', '22007', '22008', '22001', '22003']);
+const UNAVAILABLE_CODES = new Set([
+  'QUEUE_TIMEOUT',
+  'CONNECT_TIMEOUT',
+  'CONNECTION_CLOSED',
+  'CONNECTION_ENDED',
+  'CONNECTION_DESTROYED',
+  'ECONNREFUSED',
+  '53300',
+  '57P01',
+]);
 
 function clientIp(c: Context, trustProxy: boolean): string {
   if (trustProxy) {
@@ -96,15 +114,17 @@ export function createApp({ sql, config, log = createLogger() }: AppDeps) {
     await next();
   });
 
-  app.use(
-    '/api/*',
-    bodyLimit({
-      maxSize: MAX_BODY_BYTES,
-      onError: () => {
-        throw new ApiError('payload_too_large', 'Corpo da requisição grande demais.');
-      },
-    })
-  );
+  const globalBodyLimit = bodyLimit({
+    maxSize: MAX_BODY_BYTES,
+    onError: () => {
+      throw new ApiError('payload_too_large', 'Corpo da requisição grande demais.');
+    },
+  });
+  app.use('/api/*', async (c, next) => {
+    // A importação tem limite próprio (5 MB) na rota dela.
+    if (c.req.path === '/api/v1/data/import') return next();
+    return globalBodyLimit(c, next);
+  });
 
   app.get('/api/v1/health', async (c) => {
     try {
@@ -116,6 +136,7 @@ export function createApp({ sql, config, log = createLogger() }: AppDeps) {
   });
 
   app.route('/api/v1/auth', authRoutes(sql, config));
+  app.route('/api/v1/data', dataRoutes(sql, requireUser(sql, config)));
 
   app.notFound((c) => {
     const body: ErrorBody = {
@@ -131,6 +152,15 @@ export function createApp({ sql, config, log = createLogger() }: AppDeps) {
       apiError = err;
     } else if (err instanceof HTTPException && err.status === 504) {
       apiError = new ApiError('timeout', 'A requisição demorou demais.');
+    } else if (dbErrorCode(err) && INVALID_DATA_CODES.has(dbErrorCode(err) ?? '')) {
+      // Regra do banco recusou (check, not null, data inválida): erro de quem mandou.
+      apiError = new ApiError('invalid_request', 'Dados inválidos.');
+    } else if (dbErrorCode(err) === '57014' || dbErrorCode(err) === 'QUERY_TIMEOUT') {
+      apiError = new ApiError('timeout', 'A requisição demorou demais.');
+    } else if (UNAVAILABLE_CODES.has(dbErrorCode(err) ?? '')) {
+      apiError = new ApiError('unavailable', 'Banco indisponível. Tente de novo em instantes.', {
+        retryAfter: 5,
+      });
     } else {
       // Erro inesperado: detalhe só no log, nunca para o cliente.
       log.error('unhandled', { requestId, error: err instanceof Error ? err.stack : String(err) });
