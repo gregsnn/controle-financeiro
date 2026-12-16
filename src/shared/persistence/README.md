@@ -9,10 +9,10 @@ fora de `dexie/**`.
 financeRepository.ts          contrato (EntityRepository por entidade + settings/meta)
 financeRepository.contract.ts suíte de testes que toda implementação deve passar
 schema.ts                     emptyFinanceData() e versão do formato
-dexie/db.ts                   banco IndexedDB (versões 1, 3, 5 e 6) e migração v5 → v6
+dexie/db.ts                   banco IndexedDB (versão 7)
 dexie/dexieFinanceRepository  implementação local (padrão do app)
 memory/                       implementação em memória (testes e referência)
-backup/                       export v3 / import v2 e v3 (validação antes de gravar)
+backup/                       export e import v3 (validação antes de gravar)
 ```
 
 ## Regras do contrato
@@ -24,12 +24,12 @@ backup/                       export v3 / import v2 e v3 (validação antes de g
   Encerrar fixa/receita (`endMonth`) e parcela (`closedAt`) é regra de domínio e fica no store.
 - `replaceAll` (import) e `clearAll` (reset) são atômicos.
 
-## Migração v6
+## Migração v7
 
-Roda na abertura do banco, numa transação só (erro aborta e o banco fica em v5):
-snapshot de todas as tabelas em `backups['pre-v6']`, `updatedAt`/`deletedAt` em todas as
-entidades, `settings.cardBills` → tabela `cards` (com `order`) e tema `premium` → `dark`.
-Para recuperar dados do snapshot: `db.backups.get('pre-v6')` no console do navegador.
+A versão 7 é a única declarada. Ao abrir um banco v6, troca nomes de cartão pelo id
+(`domain/legacyCleanup.ts`), apaga a tabela `backups` e tira do `settings` o que não é
+mais usado. A mesma limpeza roda ao importar um backup. Sai quando os dados forem para o
+servidor.
 
 ## Como plugar um backend (RestFinanceRepository)
 

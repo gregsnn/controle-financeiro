@@ -113,12 +113,18 @@ describe('capture preview and executor', () => {
         'Fonte Pichau comprado em 25 de fevereiro, parcela 3x de 304,20 no cartao Santander',
         {
           ...captureTestContext,
-          cards: [...captureTestContext.cards, { id: 'santander', name: 'Santander', dueDay: 30 }],
+          cards: [
+            ...captureTestContext.cards,
+            { id: 'santander', name: 'Santander', dueDay: 30, closingDay: 24 },
+          ],
         }
       ).draft,
       {
         currentMonthKey: '2026-05',
-        cards: [...captureTestContext.cards, { id: 'santander', name: 'Santander', dueDay: 30 }],
+        cards: [
+          ...captureTestContext.cards,
+          { id: 'santander', name: 'Santander', dueDay: 30, closingDay: 24 },
+        ],
       },
       mockedActions
     );
@@ -162,11 +168,17 @@ describe('capture preview and executor', () => {
     await executeCaptureDraft(
       parseCaptureInput('Geladeira, 10x de 320,89, comprado em 5 de Julho de 2025, Santander', {
         ...captureTestContext,
-        cards: [...captureTestContext.cards, { id: 'santander', name: 'Santander', dueDay: 30 }],
+        cards: [
+          ...captureTestContext.cards,
+          { id: 'santander', name: 'Santander', dueDay: 30, closingDay: 24 },
+        ],
       }).draft,
       {
         currentMonthKey: '2026-05',
-        cards: [...captureTestContext.cards, { id: 'santander', name: 'Santander', dueDay: 30 }],
+        cards: [
+          ...captureTestContext.cards,
+          { id: 'santander', name: 'Santander', dueDay: 30, closingDay: 24 },
+        ],
       },
       mockedActions
     );

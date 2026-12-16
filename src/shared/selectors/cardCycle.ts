@@ -8,7 +8,7 @@ import type {
 } from '../domain/types';
 import { addMonths, daysInMonth, parseMonthKey } from '../lib/dates';
 import { buildMonthView } from './buildMonth';
-import { getExpenseCard } from './summarySelectors';
+import { getExpenseCard } from './expenseCard';
 
 /**
  * Ciclo aberto e fatura projetada por cartão (spec, "Fatura projetada"). Funções puras

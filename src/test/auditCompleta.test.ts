@@ -32,7 +32,7 @@ import {
 import { CaptureReviewModal } from '../features/capture/components/CaptureReviewModal';
 import { CaptureSheet } from '../features/capture/components/CaptureSheet';
 import { parseReceiptCaptureSource } from '../features/capture/engine/ocr/receiptParser';
-import { getExpenseCard } from '../shared/selectors/summarySelectors';
+import { getExpenseCard } from '../shared/selectors/expenseCard';
 import { isAnyModalOpen, ModalShell } from '../shared/ui/modals';
 import App from '../app/App';
 import { ToastHost } from '../shared/ui/Toast';

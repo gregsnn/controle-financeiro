@@ -4,7 +4,7 @@ import type {
   MonthViewFixedExpense,
   MonthViewVariableExpense,
 } from '../../../shared/domain/types';
-import { getExpenseCard } from '../../../shared/selectors/summarySelectors';
+import { getExpenseCard } from '../../../shared/selectors/expenseCard';
 import { CARD_LABELS, CATEGORY_LABELS } from '../../../shared/ui/constants';
 import { formatMoney } from '../../../shared/lib/utils';
 import { formatPercent } from '../../../shared/lib/format/intl';

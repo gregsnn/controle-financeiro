@@ -9,7 +9,7 @@ import { effectiveDay } from '../../../../shared/lib/dates';
 import { normalizeCardName } from '../../../../shared/lib/i18n';
 import { createFinanceId } from '../../../../shared/lib/ids';
 import { selectMonthFixedExpenseAmounts } from '../../../../shared/selectors/monthOverrideSelectors';
-import { getExpenseCard } from '../../../../shared/selectors/summarySelectors';
+import { getExpenseCard } from '../../../../shared/selectors/expenseCard';
 import { useFinanceActions, useFinanceSelector } from '../../../../shared/state/hooks';
 import {
   selectCards,

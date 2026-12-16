@@ -1,11 +1,5 @@
 import type { MonthOverride, OverrideType } from '../types';
 
-interface OverrideIdentity {
-  type: OverrideType;
-  itemId: string;
-  monthKey: string;
-}
-
 interface OverrideMatch {
   type?: OverrideType;
   itemId?: string;
@@ -25,13 +19,6 @@ export function filterByMonthAndType(
   type: OverrideType
 ): MonthOverride[] {
   return (monthOverrides || []).filter((override) => matchOverride(override, { type, monthKey }));
-}
-
-export function findOverride(
-  monthOverrides: MonthOverride[],
-  identity: OverrideIdentity
-): MonthOverride | undefined {
-  return monthOverrides.find((override) => matchOverride(override, identity));
 }
 
 export function toAmountRecord(

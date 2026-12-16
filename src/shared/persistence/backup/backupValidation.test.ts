@@ -42,7 +42,8 @@ function backup(overrides: Partial<ExportData['data']> = {}): ExportData {
       monthOverrides: [
         { id: 'o1', type: 'cardBillAmount', itemId: 'card_1', monthKey: '2026-12', amount: 300 },
       ],
-      settings: { theme: 'default', cardBills: [{ id: 'card_1', name: 'Inter', dueDay: 10 }] },
+      cards: [{ id: 'card_1', name: 'Inter', dueDay: 10 }],
+      settings: { theme: 'light' },
       meta: {},
       ...overrides,
     },
@@ -107,8 +108,8 @@ describe('validateBackup', () => {
     ],
     [
       'closingDay fora de 1..31',
-      { settings: { cardBills: [{ id: 'c', name: 'C', closingDay: 0 }] } },
-      'cardBills[0].closingDay',
+      { cards: [{ id: 'c', name: 'C', closingDay: 0 }] },
+      'cards[0].closingDay',
     ],
     ['tabela que não é lista', { revenues: {} as unknown as unknown[] }, 'revenues'],
   ])('rejeita %s', (_label, overrides, expectedPath) => {

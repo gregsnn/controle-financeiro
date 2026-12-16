@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { emptyFinanceData, financeSchemaVersion } from './schema';
 
 describe('schema', () => {
-  it('versão do schema acompanha o banco (v6)', () => {
-    expect(financeSchemaVersion).toBe(6);
+  it('versão do schema acompanha o banco (v7)', () => {
+    expect(financeSchemaVersion).toBe(7);
   });
 
   it('estado vazio tem todas as coleções, tema claro e meta', () => {
