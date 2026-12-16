@@ -132,7 +132,6 @@ export const ENTITY_INPUTS = {
 export type ApiEntityName = keyof typeof ENTITY_INPUTS;
 export const API_ENTITY_NAMES = Object.keys(ENTITY_INPUTS) as ApiEntityName[];
 
-
 export const batchInput = <T extends z.ZodType>(item: T) =>
   z.strictObject({ items: z.array(item).min(1).max(MAX_BATCH) });
 

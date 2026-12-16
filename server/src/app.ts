@@ -1,4 +1,5 @@
 import { getConnInfo } from '@hono/node-server/conninfo';
+import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
@@ -25,6 +26,9 @@ export interface AppDeps {
 export const MAX_BODY_BYTES = 1024 * 1024;
 const REQUEST_TIMEOUT_MS = 8000;
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+const JSDELIVR = 'https://cdn.jsdelivr.net';
+/** Arquivos com hash no nome (o Vite troca o nome a cada mudança): cache de um ano. */
+const IMMUTABLE = 'public, max-age=31536000, immutable';
 
 /** SQLSTATE do Postgres ou código da biblioteca (QUEUE_TIMEOUT, CONNECT_TIMEOUT...). */
 function dbErrorCode(err: unknown): string | null {
@@ -83,11 +87,15 @@ export function createApp({ sql, config, log = createLogger() }: AppDeps) {
     secureHeaders({
       contentSecurityPolicy: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'", "'wasm-unsafe-eval'"],
-        styleSrc: ["'self'", "'unsafe-inline'"],
+        // Fonte Geist (Google Fonts) e o leitor de recibos (tesseract.js baixa o motor e os
+        // dados de idioma do jsDelivr na primeira foto).
+        scriptSrc: ["'self'", "'wasm-unsafe-eval'", JSDELIVR],
+        styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+        fontSrc: ["'self'", 'https://fonts.gstatic.com'],
         imgSrc: ["'self'", 'data:', 'blob:'],
-        workerSrc: ["'self'", 'blob:'],
-        connectSrc: ["'self'"],
+        workerSrc: ["'self'", 'blob:', JSDELIVR],
+        connectSrc: ["'self'", JSDELIVR, 'https://tessdata.projectnaptha.com'],
+        manifestSrc: ["'self'"],
         frameAncestors: ["'none'"],
         baseUri: ["'self'"],
         formAction: ["'self'"],
@@ -137,6 +145,28 @@ export function createApp({ sql, config, log = createLogger() }: AppDeps) {
 
   app.route('/api/v1/auth', authRoutes(sql, config));
   app.route('/api/v1/data', dataRoutes(sql, requireUser(sql, config)));
+
+  if (config.staticDir) {
+    const root = config.staticDir;
+    const cacheFor = (path: string) => (path.includes('/assets/') ? IMMUTABLE : 'no-cache');
+    const isApi = (c: Context) => c.req.path === '/api' || c.req.path.startsWith('/api/');
+    const files = serveStatic({
+      root,
+      onFound: (path, c) => {
+        c.header('Cache-Control', cacheFor(path));
+      },
+    });
+    // Navegação do app (`/`, `/qualquer-coisa`): sempre o index.html, que nunca fica em cache.
+    const page = serveStatic({
+      root,
+      path: 'index.html',
+      onFound: (_path, c) => {
+        c.header('Cache-Control', 'no-cache');
+      },
+    });
+    app.on(['GET', 'HEAD'], '*', async (c, next) => (isApi(c) ? next() : files(c, next)));
+    app.on(['GET', 'HEAD'], '*', async (c, next) => (isApi(c) ? next() : page(c, next)));
+  }
 
   app.notFound((c) => {
     const body: ErrorBody = {
