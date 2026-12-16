@@ -17,10 +17,10 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   const databaseUrl = env.DATABASE_URL;
   if (!databaseUrl) throw new Error('DATABASE_URL não definida');
   const production = env.NODE_ENV === 'production';
-  const appOrigin = env.APP_ORIGIN ?? (production ? '' : 'http://localhost:5173');
+  const appOrigin = env.APP_ORIGIN ?? (production ? '' : 'http://localhost:3000');
   if (!appOrigin) throw new Error('APP_ORIGIN não definida');
   return {
-    port: Number(env.PORT ?? 3000),
+    port: Number(env.PORT ?? 8787),
     databaseUrl,
     appOrigin,
     cookieSecure: env.COOKIE_SECURE ? env.COOKIE_SECURE === 'true' : production,

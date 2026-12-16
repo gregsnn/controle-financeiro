@@ -31,7 +31,8 @@ Fica em `server/` (Node 22, Hono, Postgres via `postgres`, migrações em `serve
 
 ```bash
 cp .env.example .env     # ajuste DATABASE_URL e TEST_DATABASE_URL
-npm run server:dev       # sobe a API em http://localhost:3000 e aplica as migrações
+npm run server:dev       # sobe a API em http://localhost:8787 e aplica as migrações
+npm run dev              # o app (porta 3000) repassa /api para a API
 npm run test:server      # testes da API contra o Postgres de TEST_DATABASE_URL
 ```
 

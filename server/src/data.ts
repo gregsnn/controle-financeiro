@@ -202,8 +202,8 @@ export function dataRoutes(sql: Sql, requireUser: MiddlewareHandler<AppEnv>) {
       for (const name of API_ENTITY_NAMES) {
         await tx`delete from ${tx(TABLES[name].table)} where user_id = ${userId}`;
       }
-      await tx`update user_settings set last_reset_at = now(), updated_at = now()
-        where user_id = ${userId}`;
+      await tx`update user_settings set theme = 'light', last_backup_at = null,
+        last_reset_at = now(), updated_at = now() where user_id = ${userId}`;
     });
     return c.body(null, 204);
   });

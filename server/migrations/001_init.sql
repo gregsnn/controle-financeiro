@@ -1,6 +1,7 @@
 -- Contas, sessões e os dados financeiros de cada pessoa.
 -- Dinheiro sempre em centavos inteiros; mês em 'YYYY-MM'; dia como date (sem hora).
--- updated_at é gravado pelo servidor; deleted_at marca a exclusão lógica.
+-- updated_at é gravado pelo servidor; deleted_at marca a exclusão lógica. Os dois em
+-- milissegundos (timestamptz(3)), a mesma precisão do JavaScript, para o `since` ser exato.
 
 create table users (
   id uuid primary key default gen_random_uuid(),
@@ -41,8 +42,8 @@ create table cards (
   closing_day day_of_month,
   created_on date,
   sort_order integer not null default 0,
-  updated_at timestamptz not null default now(),
-  deleted_at timestamptz,
+  updated_at timestamptz(3) not null default now(),
+  deleted_at timestamptz(3),
   primary key (user_id, id)
 );
 
@@ -60,8 +61,8 @@ create table fixed_expenses (
   end_month month_key,
   notes text not null default '' check (length(notes) <= 1000),
   recurring boolean,
-  updated_at timestamptz not null default now(),
-  deleted_at timestamptz,
+  updated_at timestamptz(3) not null default now(),
+  deleted_at timestamptz(3),
   primary key (user_id, id)
 );
 
@@ -77,8 +78,8 @@ create table variable_expenses (
   card_id text check (length(card_id) between 1 and 64),
   paid boolean not null,
   notes text not null default '' check (length(notes) <= 1000),
-  updated_at timestamptz not null default now(),
-  deleted_at timestamptz,
+  updated_at timestamptz(3) not null default now(),
+  deleted_at timestamptz(3),
   primary key (user_id, id)
 );
 
@@ -94,8 +95,8 @@ create table installments (
   start_month month_key not null,
   active boolean not null default true,
   closed_at month_key,
-  updated_at timestamptz not null default now(),
-  deleted_at timestamptz,
+  updated_at timestamptz(3) not null default now(),
+  deleted_at timestamptz(3),
   primary key (user_id, id)
 );
 
@@ -110,8 +111,8 @@ create table revenues (
   recurring boolean not null default true,
   end_month month_key,
   notes text not null default '' check (length(notes) <= 1000),
-  updated_at timestamptz not null default now(),
-  deleted_at timestamptz,
+  updated_at timestamptz(3) not null default now(),
+  deleted_at timestamptz(3),
   primary key (user_id, id)
 );
 
@@ -127,8 +128,8 @@ create table month_overrides (
   name text check (length(name) <= 120),
   hidden boolean,
   paid boolean,
-  updated_at timestamptz not null default now(),
-  deleted_at timestamptz,
+  updated_at timestamptz(3) not null default now(),
+  deleted_at timestamptz(3),
   primary key (user_id, id)
 );
 

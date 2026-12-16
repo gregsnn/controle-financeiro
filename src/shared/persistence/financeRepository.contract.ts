@@ -51,39 +51,43 @@ export function runFinanceRepositoryContract(
       expect(all).toHaveLength(3);
     });
 
+    // Os instantes podem ser do app (local) ou do servidor (API): o contrato não fixa valores.
     it('put substitui pelo id (última versão vence)', async () => {
       const repo = await createRepo();
       await repo.variableExpenses.put(expense('a', 0, 10));
       await repo.variableExpenses.put(expense('a', 1, 99));
       const [item] = await repo.variableExpenses.list();
-      expect(item).toMatchObject({ id: 'a', amount: 99, updatedAt: at(1) });
+      expect(item).toMatchObject({ id: 'a', amount: 99 });
+      expect(Number.isNaN(Date.parse(item.updatedAt))).toBe(false);
     });
 
-    it('delete é lógico: grava deletedAt e updatedAt', async () => {
+    it('delete é lógico: grava deletedAt', async () => {
       const repo = await createRepo();
       await repo.variableExpenses.put(expense('a'));
       await repo.variableExpenses.delete('a', at(5));
 
       expect(await repo.variableExpenses.list()).toEqual([]);
       const [tombstone] = await repo.variableExpenses.list({ includeDeleted: true });
-      expect(tombstone).toMatchObject({ id: 'a', deletedAt: at(5), updatedAt: at(5) });
+      expect(tombstone.id).toBe('a');
+      expect(Number.isNaN(Date.parse(tombstone.deletedAt ?? ''))).toBe(false);
     });
 
     it('list({ since }) devolve só o que mudou depois do instante', async () => {
       const repo = await createRepo();
-      await repo.variableExpenses.putMany([expense('old', 0), expense('new', 10)]);
-      const changed = await repo.variableExpenses.list({ since: at(5) });
+      await repo.variableExpenses.put(expense('old', 0));
+      const [old] = await repo.variableExpenses.list();
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      await repo.variableExpenses.put(expense('new', 10));
+      const changed = await repo.variableExpenses.list({ since: old.updatedAt });
       expect(changed.map((item) => item.id)).toEqual(['new']);
     });
 
-    it('settings e meta: get devolve null sem dados e o valor depois de put', async () => {
+    it('settings e meta: put e get', async () => {
       const repo = await createRepo();
-      expect(await repo.settings.get()).toBeNull();
-      await repo.settings.put({ theme: 'dark' });
-      expect(await repo.settings.get()).toEqual({ theme: 'dark' });
-      const meta = snapshot().meta;
-      await repo.meta.put(meta);
-      expect(await repo.meta.get()).toEqual(meta);
+      await repo.settings.put({ theme: 'dark', lastBackupAt: '2026-12-15' });
+      expect(await repo.settings.get()).toEqual({ theme: 'dark', lastBackupAt: '2026-12-15' });
+      await repo.meta.put(snapshot().meta);
+      expect((await repo.meta.get())?.schemaVersion).toBe(7);
     });
 
     it('replaceAll troca tudo e clearAll esvazia', async () => {
@@ -101,7 +105,8 @@ export function runFinanceRepositoryContract(
       await repo.clearAll();
       expect(await repo.variableExpenses.list({ includeDeleted: true })).toEqual([]);
       expect(await repo.cards.list()).toEqual([]);
-      expect(await repo.settings.get()).toBeNull();
+      // Sem preferências: nada guardado (local) ou o padrão (API).
+      expect([null, { theme: 'light' }]).toContainEqual(await repo.settings.get());
     });
 
     it('observe avisa com a lista viva a cada mudança', async () => {

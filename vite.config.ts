@@ -10,5 +10,7 @@ export default defineConfig({
   server: {
     port: 3000,
     open: true,
+    // API local (npm run server:dev) no mesmo endereço do app, como em produção.
+    proxy: { '/api': 'http://localhost:8787' },
   },
 });
