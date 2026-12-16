@@ -36,10 +36,13 @@ export function StoreProvider({ children, store: injected }: StoreProviderProps)
     void store.actions.hydrate();
   }, [store]);
 
-  // O app pode ficar aberto (ou em segundo plano) depois da meia-noite: ao voltar, recalcula hoje.
+  // O app pode ficar aberto (ou em segundo plano) depois da meia-noite: ao voltar, recalcula
+  // hoje. Com servidor, também traz o que mudou em outro aparelho.
   useEffect(() => {
     const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') store.actions.refreshToday();
+      if (document.visibilityState !== 'visible') return;
+      store.actions.refreshToday();
+      void store.actions.pull();
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('focus', onVisibilityChange);

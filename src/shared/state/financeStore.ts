@@ -7,19 +7,36 @@ import {
   type OverrideIdentity,
   type UpsertOverrideParams,
 } from '../domain/reducers';
-import type {
-  CardBillItem,
-  EntityName,
-  FinanceData,
-  FinanceEntities,
-  MonthOverride,
-  Theme,
+import {
+  ENTITY_NAMES,
+  type Card,
+  type CardBillItem,
+  type EntityName,
+  type FinanceData,
+  type FinanceEntities,
+  type MonthOverride,
+  type Synced,
+  type Theme,
 } from '../domain/types';
 import { toLocalDate, toMonthKey } from '../lib/dates';
-import type { FinanceRepository } from '../persistence/financeRepository';
+import type {
+  FinanceRepository,
+  RemoteChanges,
+  RemoteSync,
+} from '../persistence/financeRepository';
 import { emptyFinanceData } from '../persistence/schema';
 import { createEntityActions } from './entityActions';
-import { loadFinanceData, stamp, toSnapshot, type CrudEntity, type EntityLists } from './storeData';
+import {
+  loadFinanceData,
+  normalizeEntity,
+  normalizeFinanceData,
+  normalizeMeta,
+  normalizeSettings,
+  stamp,
+  toSnapshot,
+  type CrudEntity,
+  type EntityLists,
+} from './storeData';
 import { createWriteQueue, type WriteQueue } from './writeQueue';
 
 export type { CrudEntity } from './storeData';
@@ -33,7 +50,7 @@ export interface StoreState {
   viewMonth: string;
   /** Data local de hoje (`YYYY-MM-DD`), base da margem e do ciclo dos cartões. */
   today: string;
-  /** A última gravação no navegador falhou (as alterações seguem pendentes). */
+  /** A última gravação falhou (as alterações seguem pendentes). */
   saveFailed: boolean;
 }
 
@@ -69,6 +86,11 @@ export interface FinanceActions {
   reset(): Promise<void>;
   /** Grava o pendente (antes de exportar). */
   flush(): Promise<void>;
+  /**
+   * Com servidor: traz o que mudou em outro aparelho desde a última busca. Itens com
+   * alteração local ainda não gravada ficam como estão. Sem servidor, não faz nada.
+   */
+  pull(): Promise<void>;
 }
 
 export interface FinanceStore {
@@ -81,6 +103,8 @@ export interface FinanceStoreOptions {
   now?: () => Date;
   queue?: WriteQueue;
   writeDelayMs?: number;
+  /** Modo com servidor: carga numa chamada só e `pull` das mudanças de outros aparelhos. */
+  remote?: RemoteSync;
 }
 
 export function createFinanceStore(
@@ -98,6 +122,12 @@ export function createFinanceStore(
     saveFailed: false,
   };
   let hydration: Promise<void> | null = null;
+  const remote = opts.remote ?? null;
+  /** Até quando já temos as mudanças do servidor (`since` da próxima busca). */
+  let remoteCursor: string | null = null;
+  let pulling: Promise<void> | null = null;
+  /** Muda a cada import/"apagar tudo": uma busca iniciada antes deles é descartada. */
+  let generation = 0;
   const pendingActions: Array<() => void> = [];
 
   const set = (partial: Partial<StoreState>) => {
@@ -137,10 +167,42 @@ export function createFinanceStore(
     await queue.recover?.().catch((error: unknown) => {
       console.warn('Falha ao recuperar gravações pendentes:', error);
     });
-    const { data, storedMeta } = await loadFinanceData(repo);
-    set({ status: 'ready', data });
-    if (!storedMeta) queue.putMeta(data.meta);
+    if (remote) {
+      const snapshot = await remote.pull(null);
+      remoteCursor = snapshot.cursor;
+      set({ status: 'ready', data: normalizeFinanceData(snapshot) });
+    } else {
+      const { data, storedMeta } = await loadFinanceData(repo);
+      set({ status: 'ready', data });
+      if (!storedMeta) queue.putMeta(data.meta);
+    }
     pendingActions.splice(0).forEach((op) => op());
+  };
+
+  /** Junta as mudanças remotas, sem passar por cima do que ainda não foi gravado aqui. */
+  const applyRemote = (changes: RemoteChanges) => {
+    const lists: EntityLists = state.data;
+    const next: Partial<FinanceData> = {};
+    for (const entity of ENTITY_NAMES) {
+      const incoming = (changes.lists[entity] as Synced<FinanceEntities[EntityName]>[]).filter(
+        (item) => !queue.isUnsaved(entity, item.id)
+      );
+      if (incoming.length === 0) continue;
+      const deletedIds = incoming.filter((item) => item.deletedAt).map((item) => item.id);
+      const upserts = incoming
+        .filter((item) => !item.deletedAt)
+        .map((item) => normalizeEntity(entity, item));
+      const merged = removeById(
+        upsertManyById(lists[entity] as FinanceEntities[EntityName][], upserts),
+        deletedIds
+      );
+      Object.assign(next, { [entity]: entity === 'cards' ? sortCards(merged as Card[]) : merged });
+    }
+    if (changes.settings && !queue.hasUnsavedSettings()) {
+      next.settings = normalizeSettings(changes.settings);
+    }
+    if (changes.meta) next.meta = normalizeMeta(changes.meta);
+    if (Object.keys(next).length > 0) setData(next);
   };
 
   const actions: FinanceActions = {
@@ -200,6 +262,7 @@ export function createFinanceStore(
       const snapshot = toSnapshot(data, now().toISOString());
       // Grava antes o pendente: se a importação falhar, nenhuma edição se perde.
       await queue.flush();
+      generation += 1;
       await queue.run(() => repo.replaceAll(snapshot));
       // Escritas agendadas durante o import são de dados anteriores a ele: descarta.
       queue.cancel();
@@ -208,6 +271,7 @@ export function createFinanceStore(
 
     async reset() {
       await queue.flush();
+      generation += 1;
       await queue.run(() => repo.clearAll());
       queue.cancel();
       const empty = emptyFinanceData();
@@ -218,6 +282,25 @@ export function createFinanceStore(
 
     flush() {
       return queue.flush();
+    },
+
+    pull() {
+      if (!remote || state.status !== 'ready' || remoteCursor === null) return Promise.resolve();
+      pulling ??= (async () => {
+        try {
+          const started = generation;
+          const changes = await remote.pull(remoteCursor);
+          // Um import ou "apagar tudo" no meio da busca troca tudo: descarta o resultado.
+          if (started !== generation) return;
+          remoteCursor = changes.cursor;
+          applyRemote(changes);
+        } catch (error) {
+          console.warn('Falha ao buscar mudanças do servidor:', error);
+        } finally {
+          pulling = null;
+        }
+      })();
+      return pulling;
     },
   };
 

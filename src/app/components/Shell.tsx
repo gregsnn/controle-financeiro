@@ -5,6 +5,7 @@ import { useIsDesktop } from '../../shared/ui/hooks/useMediaQuery';
 import { Icon } from '../../shared/ui/icons/Icon';
 import { t } from '../i18n';
 import type { RouteId } from '../navigation';
+import { useSession } from '../../features/auth';
 import { BottomNav } from './BottomNav';
 import { MonthStepper } from './MonthStepper';
 import { OverflowMenu } from './OverflowMenu';
@@ -23,6 +24,7 @@ interface ShellProps {
     onShortcuts?: () => void;
     onImportFile: (file: File) => void;
     onReset: () => void;
+    account?: { email: string; onLogout: () => void };
   };
   children: ReactNode;
 }
@@ -43,14 +45,15 @@ function ThemeButton() {
   );
 }
 
-/** Aviso fixo enquanto a gravação local estiver falhando (a fila tenta de novo). */
+/** Aviso fixo enquanto a gravação estiver falhando (a fila tenta de novo). */
 export function SaveErrorBanner() {
   const failed = useFinanceSelector(selectSaveFailed);
+  const server = useSession() !== null;
   if (!failed) return null;
   return (
     <p className="save-error" role="alert">
       <Icon name="warn" />
-      {t('save.failed')}
+      {t(server ? 'save.failedServer' : 'save.failed')}
     </p>
   );
 }

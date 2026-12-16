@@ -1,11 +1,12 @@
-import {
-  MAX_BATCH,
-  type ApiEntity,
-  type ApiEntityName,
-  type ApiImport,
-  type ApiMeta,
-  type ApiSettings,
+import type {
+  ApiEntity,
+  ApiEntityName,
+  ApiImport,
+  ApiMeta,
+  ApiSettings,
+  ApiSnapshot,
 } from '../../api/contract';
+import { MAX_BATCH } from '../../api/limits';
 import {
   ENTITY_NAMES,
   type EntityName,
@@ -20,6 +21,8 @@ import type {
   FinanceRepository,
   FinanceSnapshot,
   ListOptions,
+  RemoteChanges,
+  RemoteSync,
 } from '../financeRepository';
 import type { ApiClient } from './apiClient';
 import { MAPPERS, settingsFromApi, settingsToApi } from './mapping';
@@ -87,7 +90,7 @@ function entityRepository<K extends EntityName & ApiEntityName>(
  * `FinanceRepository` sobre a API própria. O servidor é dono dos instantes (`updatedAt`,
  * `deletedAt`) e da meta: o que o app manda nesses campos só diz "excluído ou não".
  */
-export class RestFinanceRepository implements FinanceRepository {
+export class RestFinanceRepository implements FinanceRepository, RemoteSync {
   readonly fixedExpenses: EntityRepositories['fixedExpenses'];
   readonly variableExpenses: EntityRepositories['variableExpenses'];
   readonly installments: EntityRepositories['installments'];
@@ -116,6 +119,26 @@ export class RestFinanceRepository implements FinanceRepository {
       get: async (): Promise<Meta> => api<ApiMeta>('/data/meta'),
       // A meta é do servidor (data de criação da conta, último "apagar tudo").
       put: async () => undefined,
+    };
+  }
+
+  /** Tudo numa chamada (`since` nulo) ou só o que mudou depois de `since`, com excluídos. */
+  async pull(since: string | null): Promise<RemoteChanges> {
+    const path = since ? `/data?since=${encodeURIComponent(since)}` : '/data';
+    const snapshot = await this.api<ApiSnapshot>(path);
+    const lists = Object.fromEntries(
+      ENTITY_NAMES.map((name) => [
+        name,
+        (snapshot[name] as unknown[]).map((item) =>
+          (MAPPERS[name] as unknown as { fromApi(value: unknown): unknown }).fromApi(item)
+        ),
+      ])
+    ) as RemoteChanges['lists'];
+    return {
+      lists,
+      settings: settingsFromApi(snapshot.settings),
+      meta: snapshot.meta,
+      cursor: snapshot.cursor,
     };
   }
 

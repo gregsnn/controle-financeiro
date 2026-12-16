@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { MAX_BATCH } from './limits';
+
+export { MAX_BATCH };
 
 /**
  * Contrato da API v1 (fonte única). O servidor valida com estes esquemas; o app importa só
@@ -129,8 +132,6 @@ export const ENTITY_INPUTS = {
 export type ApiEntityName = keyof typeof ENTITY_INPUTS;
 export const API_ENTITY_NAMES = Object.keys(ENTITY_INPUTS) as ApiEntityName[];
 
-/** Máximo de itens por PUT em lote. */
-export const MAX_BATCH = 500;
 
 export const batchInput = <T extends z.ZodType>(item: T) =>
   z.strictObject({ items: z.array(item).min(1).max(MAX_BATCH) });

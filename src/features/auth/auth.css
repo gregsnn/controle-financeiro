@@ -1,0 +1,116 @@
+/* Tela de entrar e criar conta (modo com servidor). */
+.auth {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: var(--s-5) var(--s-4);
+  background: var(--canvas);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 420px;
+  display: grid;
+  gap: var(--s-5);
+  padding: var(--s-6) var(--s-5);
+  border: 1px solid var(--divider);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.auth-head {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.auth-head h1 {
+  font-size: var(--t-28);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.auth-head p {
+  font-size: var(--t-16);
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.auth-notice {
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-md);
+  background: var(--brand-soft);
+  color: var(--brand-soft-ink);
+  font-size: var(--t-14);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.auth-form {
+  display: grid;
+  gap: var(--s-4);
+}
+
+.auth-password {
+  position: relative;
+}
+
+.field .auth-password input {
+  padding-right: calc(var(--touch) + var(--s-1));
+}
+
+.auth-reveal {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: var(--touch);
+  height: 100%;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-md);
+  color: var(--ink-2);
+}
+
+.auth-reveal:focus-visible,
+.auth-switch button:focus-visible {
+  outline: var(--focus-ring) solid var(--focus);
+  outline-offset: 2px;
+}
+
+.auth-submit {
+  width: 100%;
+  font-size: var(--t-16);
+}
+
+.auth-submit:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.auth-switch {
+  text-align: center;
+  font-size: var(--t-14);
+  color: var(--ink-2);
+}
+
+.auth-switch button {
+  min-height: var(--touch);
+  padding: 0 var(--s-1);
+  font-weight: 600;
+  color: var(--brand-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 479px) {
+  .auth {
+    place-items: start center;
+    padding-top: var(--s-6);
+  }
+
+  .auth-card {
+    padding: var(--s-5) var(--s-4);
+  }
+}
