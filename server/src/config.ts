@@ -9,6 +9,8 @@ export interface Config {
   dbPoolMax: number;
   /** Atrás de um proxy (Render, Fly...): o IP real vem do cabeçalho X-Forwarded-For. */
   trustProxy: boolean;
+  /** Se definida, só estes e-mails podem criar conta (o app é para poucas pessoas). */
+  allowedEmails: string[] | null;
 }
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
@@ -24,5 +26,10 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     cookieSecure: env.COOKIE_SECURE ? env.COOKIE_SECURE === 'true' : production,
     dbPoolMax: Number(env.DB_POOL_MAX ?? 10),
     trustProxy: env.TRUST_PROXY === 'true',
+    allowedEmails: env.ALLOWED_EMAILS
+      ? env.ALLOWED_EMAILS.split(',')
+          .map((item) => item.trim().toLowerCase())
+          .filter(Boolean)
+      : null,
   };
 }

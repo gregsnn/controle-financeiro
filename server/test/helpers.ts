@@ -14,6 +14,7 @@ export const testConfig: Config = {
   cookieSecure: true,
   dbPoolMax: 5,
   trustProxy: false,
+  allowedEmails: null,
 };
 
 /** App de teste com banco real; fecha o pool ao fim do arquivo. */

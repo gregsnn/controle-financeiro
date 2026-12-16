@@ -6,6 +6,7 @@ import { secureHeaders } from 'hono/secure-headers';
 import { timeout } from 'hono/timeout';
 import type { Config } from './config';
 import type { Sql } from './db';
+import { authRoutes } from './auth';
 import { ApiError, STATUS, type ErrorBody } from './errors';
 import { createLogger, type Logger } from './log';
 import { createRateLimiter } from './rateLimit';
@@ -113,6 +114,8 @@ export function createApp({ sql, config, log = createLogger() }: AppDeps) {
     }
     return c.json({ ok: true });
   });
+
+  app.route('/api/v1/auth', authRoutes(sql, config));
 
   app.notFound((c) => {
     const body: ErrorBody = {
