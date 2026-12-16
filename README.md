@@ -25,6 +25,16 @@ npm run format       # Prettier
 O pre-commit (Husky) roda typecheck, lint e testes. O CI roda tudo isso, mais build,
 tamanho do bundle e `npm audit`, e só publica se passar.
 
+## Servidor (API + Postgres)
+
+Fica em `server/` (Node 22, Hono, Postgres via `postgres`, migrações em `server/migrations`).
+
+```bash
+cp .env.example .env     # ajuste DATABASE_URL e TEST_DATABASE_URL
+npm run server:dev       # sobe a API em http://localhost:3000 e aplica as migrações
+npm run test:server      # testes da API contra o Postgres de TEST_DATABASE_URL
+```
+
 ## Onde está cada coisa
 
 Ver [ARCHITECTURE.md](ARCHITECTURE.md).

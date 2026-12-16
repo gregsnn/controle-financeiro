@@ -1,0 +1,149 @@
+import { getConnInfo } from '@hono/node-server/conninfo';
+import { Hono, type Context } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { HTTPException } from 'hono/http-exception';
+import { secureHeaders } from 'hono/secure-headers';
+import { timeout } from 'hono/timeout';
+import type { Config } from './config';
+import type { Sql } from './db';
+import { ApiError, STATUS, type ErrorBody } from './errors';
+import { createLogger, type Logger } from './log';
+import { createRateLimiter } from './rateLimit';
+
+export interface AppEnv {
+  Variables: { requestId: string; clientIp: string; userId?: string };
+}
+
+export interface AppDeps {
+  sql: Sql;
+  config: Config;
+  log?: Logger;
+}
+
+export const MAX_BODY_BYTES = 1024 * 1024;
+const REQUEST_TIMEOUT_MS = 8000;
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+function clientIp(c: Context, trustProxy: boolean): string {
+  if (trustProxy) {
+    // O proxy acrescenta o IP de quem chamou no fim da lista; o resto pode ser forjado.
+    const forwarded = c.req.header('x-forwarded-for')?.split(',').pop()?.trim();
+    if (forwarded) return forwarded;
+  }
+  try {
+    return getConnInfo(c).remote.address ?? 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
+
+export function createApp({ sql, config, log = createLogger() }: AppDeps) {
+  const app = new Hono<AppEnv>();
+  const perIp = createRateLimiter({ limit: 300, windowMs: 60_000 });
+
+  // Id da requisição e uma linha de log por requisição (sem corpo, sem query string).
+  app.use('*', async (c, next) => {
+    const started = performance.now();
+    const requestId = crypto.randomUUID();
+    c.set('requestId', requestId);
+    c.set('clientIp', clientIp(c, config.trustProxy));
+    c.header('X-Request-Id', requestId);
+    await next();
+    log.info('request', {
+      requestId,
+      method: c.req.method,
+      path: c.req.path,
+      status: c.res.status,
+      ms: Math.round(performance.now() - started),
+      userId: c.get('userId'),
+    });
+  });
+
+  app.use(
+    '*',
+    secureHeaders({
+      contentSecurityPolicy: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", "'wasm-unsafe-eval'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        imgSrc: ["'self'", 'data:', 'blob:'],
+        workerSrc: ["'self'", 'blob:'],
+        connectSrc: ["'self'"],
+        frameAncestors: ["'none'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
+        objectSrc: ["'none'"],
+      },
+      strictTransportSecurity: config.cookieSecure ? 'max-age=31536000; includeSubDomains' : false,
+      xFrameOptions: 'DENY',
+      referrerPolicy: 'no-referrer',
+    })
+  );
+
+  app.use('/api/*', timeout(REQUEST_TIMEOUT_MS));
+
+  app.use('/api/*', async (c, next) => {
+    perIp.hit(`ip:${c.get('clientIp')}`);
+    // CSRF: escrita só vinda do próprio app (o cookie já é SameSite=Lax; isto é a 2ª barreira).
+    if (!SAFE_METHODS.has(c.req.method)) {
+      const origin = c.req.header('origin');
+      if (origin !== config.appOrigin) {
+        throw new ApiError('forbidden', 'Origem não permitida.');
+      }
+    }
+    c.header('Cache-Control', 'no-store');
+    await next();
+  });
+
+  app.use(
+    '/api/*',
+    bodyLimit({
+      maxSize: MAX_BODY_BYTES,
+      onError: () => {
+        throw new ApiError('payload_too_large', 'Corpo da requisição grande demais.');
+      },
+    })
+  );
+
+  app.get('/api/v1/health', async (c) => {
+    try {
+      await sql`select 1`;
+    } catch {
+      throw new ApiError('unavailable', 'Banco indisponível.');
+    }
+    return c.json({ ok: true });
+  });
+
+  app.notFound((c) => {
+    const body: ErrorBody = {
+      error: { code: 'not_found', message: 'Rota não encontrada.', requestId: c.get('requestId') },
+    };
+    return c.json(body, 404);
+  });
+
+  app.onError((err, c) => {
+    const requestId = c.get('requestId');
+    let apiError: ApiError;
+    if (err instanceof ApiError) {
+      apiError = err;
+    } else if (err instanceof HTTPException && err.status === 504) {
+      apiError = new ApiError('timeout', 'A requisição demorou demais.');
+    } else {
+      // Erro inesperado: detalhe só no log, nunca para o cliente.
+      log.error('unhandled', { requestId, error: err instanceof Error ? err.stack : String(err) });
+      apiError = new ApiError('internal', 'Erro interno. Tente de novo.');
+    }
+    if (apiError.retryAfter) c.header('Retry-After', String(apiError.retryAfter));
+    const body: ErrorBody = {
+      error: {
+        code: apiError.code,
+        message: apiError.message,
+        ...(apiError.details === undefined ? {} : { details: apiError.details }),
+        requestId,
+      },
+    };
+    return c.json(body, STATUS[apiError.code]);
+  });
+
+  return app;
+}
