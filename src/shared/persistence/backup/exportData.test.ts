@@ -116,7 +116,7 @@ describe('exportData.ts - buildFinanceDataFromBackup', () => {
       },
     });
 
-    expect(state.meta.createdAt).toBeInstanceOf(Date);
+    expect(Number.isNaN(Date.parse(state.meta.createdAt))).toBe(false);
   });
 
   it('handles backup with multiple revenues', () => {
@@ -240,8 +240,8 @@ describe('exportData.ts - buildFinanceDataFromBackup', () => {
       },
     });
 
-    expect(state.meta.createdAt.toISOString()).toContain('2025-12-15');
-    expect(state.meta.lastResetAt?.toISOString()).toContain('2026-01-10');
+    expect(state.meta.createdAt).toBe(createdAtString);
+    expect(state.meta.lastResetAt).toBe(lastResetAtString);
   });
 
   it('handles lastResetAt as null correctly', () => {
@@ -300,8 +300,7 @@ describe('exportData.ts - buildFinanceDataFromBackup', () => {
 
     // When date string is invalid, toDate returns the fallback (base.meta.createdAt)
     // which is a valid Date from emptyFinanceState
-    expect(state.meta.createdAt).toBeInstanceOf(Date);
-    expect(!Number.isNaN(state.meta.createdAt.getTime())).toBe(true);
+    expect(Number.isNaN(Date.parse(state.meta.createdAt))).toBe(false);
   });
 
   it('merges backup settings with default settings', () => {
@@ -380,8 +379,8 @@ describe('exportData.ts - buildExportData', () => {
       settings: { theme: 'light' },
       meta: {
         schemaVersion: financeSchemaVersion,
-        createdAt: new Date('2026-01-01'),
-        lastResetAt: new Date('2026-02-01'),
+        createdAt: '2026-01-01T00:00:00.000Z',
+        lastResetAt: '2026-02-01T00:00:00.000Z',
       },
     };
 
@@ -523,7 +522,7 @@ describe('exportData.ts - Data integrity round-trip', () => {
 
     expect(firstImport.fixedExpenses[0].name).toBe(secondImport.fixedExpenses[0].name);
     expect(firstImport.fixedExpenses[0].amount).toBe(secondImport.fixedExpenses[0].amount);
-    expect(firstImport.meta.createdAt.getTime()).toBe(secondImport.meta.createdAt.getTime());
+    expect(firstImport.meta.createdAt).toBe(secondImport.meta.createdAt);
   });
 });
 

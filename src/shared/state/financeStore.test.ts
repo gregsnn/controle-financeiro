@@ -308,7 +308,7 @@ describe('financeStore', () => {
     await store.actions.reset();
     const { data } = store.getState();
     expect(data.fixedExpenses).toEqual([]);
-    expect(data.meta.lastResetAt).toBeInstanceOf(Date);
+    expect(data.meta.lastResetAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
 
     store.actions.add('variableExpenses', { name: 'Mercado', amount: 50 });
     expect(store.getState().data.variableExpenses[0]).toMatchObject({ name: 'Mercado' });

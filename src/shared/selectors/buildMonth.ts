@@ -12,6 +12,7 @@ import type {
   VariableExpense,
 } from '../domain/types';
 import { effectiveDay, monthDiff, toLocalDate } from '../lib/dates';
+import { fromCents, toCents } from '../lib/money';
 import { isMonthInRange, monthKey } from '../lib/utils';
 
 interface OverrideWithHidden extends MonthOverride {
@@ -111,8 +112,8 @@ export function buildMonthView(state: BuildMonthParams, monthDate: Date | null =
     // Skip hidden items but still count total
     if (!(finalItem as MonthViewFixedExpense & { hidden?: boolean }).hidden) {
       fixedExpenses.push(finalItem);
-      despesasFixasTotal += Number(finalItem.amount || 0);
-      despesasFixasPagasTotal += finalItem.paid ? Number(finalItem.amount || 0) : 0;
+      despesasFixasTotal += toCents(finalItem.amount);
+      despesasFixasPagasTotal += finalItem.paid ? toCents(finalItem.amount) : 0;
     }
   }
 
@@ -124,8 +125,8 @@ export function buildMonthView(state: BuildMonthParams, monthDate: Date | null =
       paid: item.paid === true,
     };
     variableExpenses.push(finalItem);
-    despesasVariaveisTotal += Number(finalItem.amount || 0);
-    despesasVariaveisPagasTotal += finalItem.paid ? Number(finalItem.amount || 0) : 0;
+    despesasVariaveisTotal += toCents(finalItem.amount);
+    despesasVariaveisPagasTotal += finalItem.paid ? toCents(finalItem.amount) : 0;
   }
 
   const revenues: MonthViewRevenue[] = [];
@@ -174,7 +175,7 @@ export function buildMonthView(state: BuildMonthParams, monthDate: Date | null =
     // Skip hidden revenue items (but apply overrides to others)
     if (!final.hidden) {
       revenues.push(final);
-      receitasTotal += Number(final.amount || 0);
+      receitasTotal += toCents(final.amount);
     }
   }
 
@@ -205,24 +206,29 @@ export function buildMonthView(state: BuildMonthParams, monthDate: Date | null =
     // Only add if current installment is still within range
     if (finalItem.currentInstallment <= finalItem.totalInstallments) {
       installments.push(finalItem);
-      installmentsTotal += Number(finalItem.installmentValue || 0);
-      installmentsPaidTotal += finalItem.paid ? Number(finalItem.installmentValue || 0) : 0;
+      installmentsTotal += toCents(finalItem.installmentValue);
+      installmentsPaidTotal += finalItem.paid ? toCents(finalItem.installmentValue) : 0;
     }
   }
 
   // totals computed during population loops above
 
+  // Somas em centavos (sem erro de arredondamento), devolvidas em reais.
   const totals = {
-    receitas: receitasTotal,
-    despesasFixas: despesasFixasTotal,
-    despesasVariaveis: despesasVariaveisTotal,
-    installments: installmentsTotal,
-    fixedExpensesPaid: despesasFixasPagasTotal,
-    variableExpensesPaid: despesasVariaveisPagasTotal,
-    installmentsPaid: installmentsPaidTotal,
-    despesasPaid: despesasFixasPagasTotal + despesasVariaveisPagasTotal + installmentsPaidTotal,
-    despesas: despesasFixasTotal + despesasVariaveisTotal + installmentsTotal,
-    saldo: receitasTotal - despesasFixasTotal - despesasVariaveisTotal - installmentsTotal,
+    receitas: fromCents(receitasTotal),
+    despesasFixas: fromCents(despesasFixasTotal),
+    despesasVariaveis: fromCents(despesasVariaveisTotal),
+    installments: fromCents(installmentsTotal),
+    fixedExpensesPaid: fromCents(despesasFixasPagasTotal),
+    variableExpensesPaid: fromCents(despesasVariaveisPagasTotal),
+    installmentsPaid: fromCents(installmentsPaidTotal),
+    despesasPaid: fromCents(
+      despesasFixasPagasTotal + despesasVariaveisPagasTotal + installmentsPaidTotal
+    ),
+    despesas: fromCents(despesasFixasTotal + despesasVariaveisTotal + installmentsTotal),
+    saldo: fromCents(
+      receitasTotal - despesasFixasTotal - despesasVariaveisTotal - installmentsTotal
+    ),
   };
 
   return {

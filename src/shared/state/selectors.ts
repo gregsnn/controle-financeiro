@@ -20,6 +20,7 @@ import {
 import { selectDailySpend } from '../selectors/dailySpend';
 import { selectMonthMargin } from '../selectors/monthMargin';
 import type { StoreState } from './financeStore';
+import { sumMoney } from '../lib/money';
 
 /** Seletores do store: todos devolvem a mesma referência enquanto a fatia não muda. */
 
@@ -181,7 +182,7 @@ const monthMargin = memoizeByRefs(
       monthView: view,
       monthKey: viewMonth,
       today,
-      billGap: gaps.reduce((total, item) => total + Math.round(item.gap * 100), 0) / 100,
+      billGap: sumMoney(gaps.map((item) => item.gap)),
       firstUse: first,
     })
 );

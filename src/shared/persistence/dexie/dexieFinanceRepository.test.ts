@@ -115,7 +115,7 @@ describe('store + Dexie (IndexedDB)', () => {
 
     expect(await repo.fixedExpenses.list({ includeDeleted: true })).toEqual([]);
     expect(await repo.variableExpenses.list({ includeDeleted: true })).toEqual([]);
-    expect(store.getState().data.meta.lastResetAt).toBeInstanceOf(Date);
+    expect(store.getState().data.meta.lastResetAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
 
     store.actions.add('variableExpenses', { name: 'Mercado', amount: 50 });
     await store.actions.flush();

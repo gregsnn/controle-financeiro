@@ -211,7 +211,7 @@ export function createFinanceStore(
       await queue.run(() => repo.clearAll());
       queue.cancel();
       const empty = emptyFinanceData();
-      const data = { ...empty, meta: { ...empty.meta, lastResetAt: now() } };
+      const data = { ...empty, meta: { ...empty.meta, lastResetAt: now().toISOString() } };
       set({ status: 'ready', data });
       queue.putMeta(data.meta);
     },

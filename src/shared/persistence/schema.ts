@@ -15,7 +15,7 @@ export function emptyFinanceData(): FinanceData {
     settings: { theme: 'light' },
     meta: {
       schemaVersion: financeSchemaVersion,
-      createdAt: new Date(),
+      createdAt: new Date().toISOString(),
       lastResetAt: null,
     },
   };

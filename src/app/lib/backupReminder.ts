@@ -30,7 +30,7 @@ export function backupStatus(data: FinanceData, today: string): BackupStatus {
       data.installments.length +
       data.cards.length >
     0;
-  const created = data.meta.createdAt instanceof Date ? data.meta.createdAt : new Date();
+  const created = new Date(data.meta.createdAt);
   const since = last ?? toLocalDate(Number.isNaN(created.getTime()) ? new Date() : created);
   const days = Math.max(0, dayNumber(today) - dayNumber(since));
   const hint = !last

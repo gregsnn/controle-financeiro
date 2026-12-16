@@ -14,6 +14,7 @@ import {
 import { sortCards } from '../domain/reducers';
 import type { EntityName, FinanceData, FinanceEntities, Meta, Synced } from '../domain/types';
 import type { FinanceRepository, FinanceSnapshot } from '../persistence/financeRepository';
+import { toIsoInstant } from '../persistence/backup/exportData';
 import { emptyFinanceData } from '../persistence/schema';
 
 /** Entidades com CRUD direto pela UI. */
@@ -91,7 +92,13 @@ export async function loadFinanceData(
       theme: settings?.theme === 'dark' ? 'dark' : empty.settings.theme,
       ...readSettingsExtras(settings),
     },
-    meta: meta ? { ...empty.meta, ...meta } : empty.meta,
+    meta: meta
+      ? {
+          schemaVersion: meta.schemaVersion ?? empty.meta.schemaVersion,
+          createdAt: toIsoInstant(meta.createdAt) ?? empty.meta.createdAt,
+          lastResetAt: toIsoInstant(meta.lastResetAt),
+        }
+      : empty.meta,
   };
   return { data, storedMeta: meta ?? null };
 }

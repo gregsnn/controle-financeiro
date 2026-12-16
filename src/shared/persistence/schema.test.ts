@@ -20,7 +20,7 @@ describe('schema', () => {
     }
     expect(empty.settings).toEqual({ theme: 'light' });
     expect(empty.meta.schemaVersion).toBe(financeSchemaVersion);
-    expect(empty.meta.createdAt).toBeInstanceOf(Date);
+    expect(Number.isNaN(Date.parse(empty.meta.createdAt))).toBe(false);
     expect(empty.meta.lastResetAt).toBeNull();
   });
 

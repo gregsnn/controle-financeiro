@@ -41,18 +41,11 @@ function toRecord(value: unknown): Record<string, unknown> {
   return isRecord(value) ? value : {};
 }
 
-function toDate(value: unknown, fallback: Date): Date {
-  if (value instanceof Date && !Number.isNaN(value.getTime())) return value;
-  if (typeof value === 'string' || typeof value === 'number') {
-    const parsed = new Date(value);
-    if (!Number.isNaN(parsed.getTime())) return parsed;
-  }
-  return fallback;
-}
-
-function toNullableDate(value: unknown): Date | null {
-  if (value === null || value === undefined || value === '') return null;
-  return toDate(value, new Date(NaN));
+/** Instante ISO válido (texto ou `Date`), ou `null`. */
+export function toIsoInstant(value: unknown): string | null {
+  const date =
+    value instanceof Date ? value : typeof value === 'string' && value ? new Date(value) : null;
+  return date && !Number.isNaN(date.getTime()) ? date.toISOString() : null;
 }
 
 const records = (list: unknown[]) => list.filter(isRecord);
@@ -81,8 +74,8 @@ export function buildFinanceDataFromBackup(input: unknown): FinanceData {
     },
     meta: {
       schemaVersion: financeSchemaVersion,
-      createdAt: toDate(meta.createdAt, base.meta.createdAt),
-      lastResetAt: toNullableDate(meta.lastResetAt),
+      createdAt: toIsoInstant(meta.createdAt) ?? base.meta.createdAt,
+      lastResetAt: toIsoInstant(meta.lastResetAt),
     },
   };
 }

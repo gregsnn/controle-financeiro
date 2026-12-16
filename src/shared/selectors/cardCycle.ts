@@ -9,6 +9,7 @@ import type {
 import { addMonths, daysInMonth, parseMonthKey } from '../lib/dates';
 import { buildMonthView } from './buildMonth';
 import { getExpenseCard } from './expenseCard';
+import { toCents } from '../lib/money';
 
 /**
  * Ciclo aberto e fatura projetada por cartão (spec, "Fatura projetada"). Funções puras
@@ -262,7 +263,7 @@ export function projectCardBill(
     });
   });
 
-  const launchedCents = items.reduce((total, item) => total + Math.round(item.amount * 100), 0);
+  const launchedCents = items.reduce((total, item) => total + toCents(item.amount), 0);
   const manualOverride = data.monthOverrides.find(
     (override) =>
       !override.deletedAt &&
@@ -306,7 +307,7 @@ export function selectCardBillGaps(
     if (cycleBillMonth(cycle) !== monthKey) return;
     const bill = projectCardBill(card, cycle, data);
     if (bill.manual === null) return;
-    const gapCents = Math.round(bill.manual * 100) - Math.round(bill.launched * 100);
+    const gapCents = toCents(bill.manual) - toCents(bill.launched);
     if (gapCents <= 0) return;
     gaps.push({
       cardId: card.id,
@@ -348,8 +349,6 @@ export interface BillStatus {
   /** Lançado acima do informado (o informado ficou para trás). */
   launchedAboveInformed: number;
 }
-
-const toCents = (value: number) => Math.round(value * 100);
 
 /** O ciclo já fechou em `today`? Sem fechamento, o ciclo é o mês-calendário. */
 export const cycleHasClosed = (cycle: OpenCycle, today: string) =>

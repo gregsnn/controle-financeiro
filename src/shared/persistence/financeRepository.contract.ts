@@ -30,7 +30,7 @@ function snapshot(): FinanceSnapshot {
     monthOverrides: [],
     cards: [{ id: 'c1', name: 'Inter', order: 0, updatedAt: at(0), deletedAt: null }],
     settings: { theme: 'dark' },
-    meta: { schemaVersion: 6, createdAt: new Date(Date.UTC(2026, 0, 1)), lastResetAt: null },
+    meta: { schemaVersion: 7, createdAt: '2026-01-01T00:00:00.000Z', lastResetAt: null },
   };
 }
 
