@@ -134,16 +134,21 @@ export async function generateExportLink(data: FinanceData, flush: Flush): Promi
 
 /**
  * Baixa o backup JSON do estado em memória, depois de gravar o pendente. Devolve o nome do
- * arquivo, para o aviso de confirmação (USO-22).
+ * arquivo, para o aviso de confirmação (USO-22). `day` é o dia do app (o mesmo que fica
+ * guardado como último backup).
  */
-export async function downloadJSON(data: FinanceData, flush: Flush): Promise<string> {
+export async function downloadJSON(
+  data: FinanceData,
+  flush: Flush,
+  day: string = toLocalDate()
+): Promise<string> {
   await flush();
   const backup = buildExportData(data);
   const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  const fileName = `controle-financeiro-backup-${toLocalDate()}.json`;
+  const fileName = `controle-financeiro-backup-${day}.json`;
   a.download = fileName;
   a.click();
   URL.revokeObjectURL(url);

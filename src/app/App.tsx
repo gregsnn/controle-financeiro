@@ -152,8 +152,9 @@ export default function App() {
     },
     onDownload: async () => {
       try {
-        const file = await downloadJSON(store.getState().data, store.actions.flush);
-        store.actions.markBackup(store.getState().today);
+        const { data, today } = store.getState();
+        const file = await downloadJSON(data, store.actions.flush, today);
+        store.actions.markBackup(today);
         notify(t('backup.saved', { file }));
       } catch (error) {
         console.error('Erro ao baixar o backup:', error);
